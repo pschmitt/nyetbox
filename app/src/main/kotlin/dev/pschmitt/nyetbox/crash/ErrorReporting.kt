@@ -1,6 +1,7 @@
 package dev.pschmitt.nyetbox.crash
 
 import android.content.Context
+import androidx.core.content.edit
 import dagger.hilt.android.qualifiers.ApplicationContext
 import dev.pschmitt.nyetbox.BuildConfig
 import dev.pschmitt.nyetbox.data.repository.SettingsRepository
@@ -64,7 +65,7 @@ constructor(
 
     @Synchronized
     fun setEnabled(enabled: Boolean) {
-        prefs.edit().putBoolean("enabled", enabled).apply()
+        prefs.edit { putBoolean("enabled", enabled) }
         enabledState.value = enabled
         if (enabled) start()
         else if (running) {
