@@ -41,9 +41,12 @@ okhttp = "5.4.0"
 retrofit = "3.0.0"
 retrofit-kotlinx-serialization-converter = "1.0.0"
 timber = "5.0.1"
+sentry = "8.64.0"
+sentry-gradle-plugin = "6.26.0"
 zxing-core = "3.5.4"
 
 [libraries]
+sentry-android = { group = "io.sentry", name = "sentry-android", version.ref = "sentry" }
 aboutlibraries-compose-m3 = { group = "com.mikepenz", name = "aboutlibraries-compose-m3", version.ref = "aboutlibraries" }
 androidx-activity = { group = "androidx.activity", name = "activity", version.ref = "androidx-activity" }
 androidx-benchmark-macro-junit4 = { group = "androidx.benchmark", name = "benchmark-macro-junit4", version.ref = "androidx-baselineprofile" }
@@ -106,6 +109,7 @@ timber = { group = "com.jakewharton.timber", name = "timber", version.ref = "tim
 zxing-core = { group = "com.google.zxing", name = "core", version.ref = "zxing-core" }
 
 [plugins]
+sentry = { id = "io.sentry.android.gradle", version.ref = "sentry-gradle-plugin" }
 aboutlibraries = { id = "com.mikepenz.aboutlibraries.plugin.android", version.ref = "aboutlibraries" }
 android-application = { id = "com.android.application", version.ref = "android-plugin" }
 android-test = { id = "com.android.test", version.ref = "android-plugin" }

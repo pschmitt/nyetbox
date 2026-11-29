@@ -19,6 +19,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.ArrowForward
+import androidx.compose.material.icons.filled.BugReport
 import androidx.compose.material.icons.filled.CloudOff
 import androidx.compose.material.icons.filled.Devices
 import androidx.compose.material.icons.filled.Palette
@@ -66,6 +67,7 @@ fun SettingsScreen(
     viewModel: SettingsViewModel = hiltViewModel(),
 ) {
     val offlineMode by viewModel.settingsRepository.offlineMode.collectAsStateWithLifecycle()
+    val errorReportingEnabled by viewModel.errorReporting.enabled.collectAsStateWithLifecycle()
     Scaffold(
         modifier = Modifier.testTag("e2e-settings-screen"),
         topBar = {
@@ -106,6 +108,17 @@ fun SettingsScreen(
                 listOf(SettingsCategory.Camera, SettingsCategory.Printing).forEach { category ->
                     SettingsCategoryRow(category, onCategoryClick)
                 }
+            }
+            SettingsGroupCard(title = "Diagnostics", icon = Icons.Default.BugReport) {
+                SettingsToggleItem(
+                    checked = errorReportingEnabled,
+                    onCheckedChange = viewModel.errorReporting::setEnabled,
+                    leadingContent = { Icon(Icons.Default.BugReport, contentDescription = null) },
+                    headlineContent = { Text("Send error reports") },
+                    supportingContent = {
+                        Text("Send crash diagnostics to Sentry. Paused in offline mode.")
+                    },
+                )
             }
             SettingsGroupCard(title = "Appearance & Interaction", icon = Icons.Default.Palette) {
                 listOf(

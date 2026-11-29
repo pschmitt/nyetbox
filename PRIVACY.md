@@ -2,8 +2,7 @@
 
 This privacy policy pertains to the Nyetbox app.
 
-Nyetbox does not collect or transmit any personal information to the developer or any third
-party. The app's inventory, authentication, media, and document traffic goes directly between
+The app's inventory, authentication, media, and document traffic goes directly between
 your device and the NetBox instance you configure in Settings, using the API token you provide.
 The dashboard may also fetch the public NetBox news feed from `netboxlabs.com`; this request does
 not include your NetBox URL, API token, inventory, or other account data. Links to GitHub,
@@ -16,8 +15,12 @@ The app caches the device inventory it fetches from your NetBox instance in a lo
 (Room/SQLite) for offline use. This cache never leaves your device and is cleared when you
 disconnect in Settings or uninstall the app.
 
-No analytics, automatic crash reporting, or advertising SDKs are included. If the app crashes, a
-diagnostic report is kept locally and can only be shared if you explicitly copy or send it.
+The app sends crash reports to Sentry by default; turn off **Send error reports** in Settings to
+disable them. Reports are paused in offline mode. They include crash types, stack traces, app and
+device diagnostics; exception messages, request data, user data, breadcrumbs and local variables are
+removed before sending. Sentry receives the network address used to submit a report. No analytics
+or advertising SDKs are included. A separate diagnostic report is kept locally and can only be
+shared if you explicitly copy or send it.
 Photos and other files are read only when you explicitly choose them for an upload or share action,
 and are sent only to the configured NetBox instance when you confirm that action.
 

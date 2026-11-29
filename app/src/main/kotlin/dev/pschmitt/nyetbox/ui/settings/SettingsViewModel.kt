@@ -59,6 +59,7 @@ class SettingsViewModel
 @Inject
 constructor(
     val settingsRepository: SettingsRepository,
+    val errorReporting: dev.pschmitt.nyetbox.crash.ErrorReporting,
     private val deviceRepository: DeviceRepository,
     private val api: GenericNetBoxApi,
     private val syncScheduler: SyncScheduler,

@@ -40,6 +40,7 @@
         android:theme="@style/Theme.Nyetbox"
         android:usesCleartextTraffic="true"
         tools:targetApi="34">
+        <meta-data android:name="io.sentry.auto-init" android:value="false" />
 
         <!-- usesCleartextTraffic=true: self-hosted NetBox instances are frequently plain HTTP on
              a local network. Deliberate choice for this app's target audience (homelab/NetBox

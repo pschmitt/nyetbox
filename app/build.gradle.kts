@@ -9,6 +9,22 @@ plugins {
     // at build time from the module's resolved dependency graph - the `.android` plugin variant
     // hooks into the Android build automatically, no manual export task or extra config needed.
     alias(libs.plugins.aboutlibraries)
+    alias(libs.plugins.sentry)
+}
+
+sentry {
+    org.set("brknlol")
+    projectName.set("nyetbox")
+    includeProguardMapping.set(true)
+    autoUploadProguardMapping.set(!System.getenv("SENTRY_AUTH_TOKEN").isNullOrBlank())
+    uploadNativeSymbols.set(false)
+    includeNativeSources.set(false)
+    includeSourceContext.set(false)
+    includeDependenciesReport.set(false)
+    telemetry.set(false)
+    ignoredBuildTypes.set(setOf("debug"))
+    tracingInstrumentation { enabled.set(false) }
+    autoInstallation { enabled.set(false) }
 }
 
 ksp {
@@ -129,6 +145,7 @@ android {
 baselineProfile { automaticGenerationDuringBuild = false }
 
 dependencies {
+    implementation(libs.sentry.android)
     implementation(libs.androidx.activity)
     implementation(libs.androidx.activity.compose)
     implementation(libs.androidx.core)

@@ -8,6 +8,7 @@ import coil3.PlatformContext
 import coil3.SingletonImageLoader
 import dagger.hilt.android.HiltAndroidApp
 import dev.pschmitt.nyetbox.crash.CrashReportInstaller
+import dev.pschmitt.nyetbox.crash.ErrorReporting
 import dev.pschmitt.nyetbox.data.backup.BackupScheduler
 import dev.pschmitt.nyetbox.sync.SyncHistoryRepository
 import dev.pschmitt.nyetbox.sync.SyncNotifier
@@ -24,6 +25,7 @@ class NyetboxApp : Application(), Configuration.Provider, SingletonImageLoader.F
     @Inject lateinit var syncHistoryRepository: SyncHistoryRepository
     @Inject lateinit var backupScheduler: BackupScheduler
     @Inject lateinit var imageLoader: ImageLoader
+    @Inject lateinit var errorReporting: ErrorReporting
 
     override val workManagerConfiguration: Configuration
         get() = Configuration.Builder().setWorkerFactory(workerFactory).build()
@@ -32,6 +34,7 @@ class NyetboxApp : Application(), Configuration.Provider, SingletonImageLoader.F
         instance = this
         super.onCreate()
         CrashReportInstaller.install(this)
+        errorReporting.start()
         if (BuildConfig.DEBUG) {
             Timber.plant(Timber.DebugTree())
         }
