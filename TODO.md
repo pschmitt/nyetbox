@@ -13,6 +13,9 @@ Status: mostly done, 2026-11-29 - remote unit tests and debug/release APK builds
 uploaded the release mapping and v1.5.14 reached GitHub and Play. The release APK was installed
 on the Zenfone. Its existing debug APK has a different signing key; the tablet and Pixel 5 were
 unreachable. The separate screenshot refresh failed while seeding the NetBox documents plugin.
+An emulator test exercised the settings controller: an enabled synthetic event reached Sentry,
+and a disabled event was suppressed. The test did not exercise the settings UI. Sentry removed
+the submitted IP address but retained coarse location inferred from it.
 
 ## NBC-453: publish tagged releases to closed (alpha) testing too, not just internal
 

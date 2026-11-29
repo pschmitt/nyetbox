@@ -18,8 +18,9 @@ disconnect in Settings or uninstall the app.
 The app sends crash reports to Sentry by default; turn off **Send error reports** in Settings to
 disable them. Reports are paused in offline mode. They include crash types, stack traces, app and
 device diagnostics; exception messages, request data, user data, breadcrumbs and local variables are
-removed before sending. Sentry receives the network address used to submit a report. No analytics
-or advertising SDKs are included. A separate diagnostic report is kept locally and can only be
+removed before sending. Sentry receives the network address used to submit a report and may retain
+a coarse location inferred from it; the project is configured not to store the address itself. No
+analytics or advertising SDKs are included. A separate diagnostic report is kept locally and can only be
 shared if you explicitly copy or send it.
 Photos and other files are read only when you explicitly choose them for an upload or share action,
 and are sent only to the configured NetBox instance when you confirm that action.
