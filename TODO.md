@@ -6,11 +6,13 @@ numbered sequentially (never reuse or renumber an id). See `AGENTS.md` for the f
 ## NBC-456: privacy-conscious Sentry crash reporting
 
 - [x] Add optional crash reporting with an in-app control, offline-mode support, and event scrubbing.
-- [ ] Configure the Sentry project and release mapping upload.
+- [x] Configure the Sentry project and release mapping upload.
 - [ ] Verify privacy behavior and the Android build, then deploy to the app's test devices.
 
-Status: in progress, 2026-11-29 - debug unit tests and debug/release APK builds passed on a
-remote worker. Mapping upload credentials and on-device verification remain.
+Status: mostly done, 2026-11-29 - remote unit tests and debug/release APK builds passed; CI
+uploaded the release mapping and v1.5.14 reached GitHub and Play. The release APK was installed
+on the Zenfone. Its existing debug APK has a different signing key; the tablet and Pixel 5 were
+unreachable. The separate screenshot refresh failed while seeding the NetBox documents plugin.
 
 ## NBC-453: publish tagged releases to closed (alpha) testing too, not just internal
 
