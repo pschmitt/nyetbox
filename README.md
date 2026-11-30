@@ -2,6 +2,10 @@
   <img src="docs/images/nyetbox-icon.svg" alt="Nyetbox app icon" width="128">
 </p>
 
+<p align="center">
+  <a href="https://build.brkn.lol/badge/nyetbox"><img src="https://build.brkn.lol/badge/nyetbox.svg" alt="circus"></a>
+</p>
+
 <h1 align="center">Nyetbox</h1>
 
 Nyetbox is a native Android companion app for a self-hosted
