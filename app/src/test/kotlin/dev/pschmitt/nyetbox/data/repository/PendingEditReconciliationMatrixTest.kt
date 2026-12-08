@@ -57,12 +57,14 @@ class PendingEditReconciliationMatrixTest(
                 server = server(if (failure == Failure.Conflict) "v2" else "v1"),
                 failures = failure.apiFailure()?.let { mapOf(failure.operation() to it) }.orEmpty(),
             )
+        pending.cacheSink = objectDao
         val repository =
             PendingEditRepository(
                 api,
                 pending,
                 GenericObjectRepository(api, objectDao, Json, SyncIssueReporter()),
                 Json,
+                SyncIssueReporter(),
             )
         val pendingEdit = pendingEdit()
         pending.upsert(pendingEdit)

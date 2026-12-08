@@ -25,7 +25,7 @@ constructor(
 ) : ViewModel() {
     val changes: StateFlow<List<PendingEditEntity>> =
         repository
-            .observeQueuedMutations()
+            .observeQueuedAndRejected()
             .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
 
     val count: StateFlow<Int> =
@@ -51,6 +51,12 @@ constructor(
         when (edit.state) {
             PendingEditEntity.CREATE_QUEUED -> "Created offline"
             PendingEditEntity.DELETE_QUEUED -> "Deleted offline"
+            PendingEditEntity.REJECTED ->
+                when (edit.originalKind) {
+                    PendingEditEntity.CREATE_QUEUED -> "Create rejected by NetBox"
+                    PendingEditEntity.DELETE_QUEUED -> "Delete rejected by NetBox"
+                    else -> "Edit rejected by NetBox"
+                }
             else -> "Edited offline"
         }
 
