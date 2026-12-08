@@ -18,10 +18,12 @@ import dev.pschmitt.nyetbox.data.repository.GestureTarget
 import dev.pschmitt.nyetbox.data.repository.NavBarItem
 import dev.pschmitt.nyetbox.data.repository.NetBoxCredentials
 import dev.pschmitt.nyetbox.data.repository.NetBoxUserIdentity
+import dev.pschmitt.nyetbox.data.repository.PendingEditRepository
 import dev.pschmitt.nyetbox.data.repository.PrintSettings
 import dev.pschmitt.nyetbox.data.repository.ScannerLens
 import dev.pschmitt.nyetbox.data.repository.ScannerRearLens
 import dev.pschmitt.nyetbox.data.repository.ScannerResolution
+import dev.pschmitt.nyetbox.data.repository.ServerProfile
 import dev.pschmitt.nyetbox.data.repository.SettingsRepository
 import dev.pschmitt.nyetbox.data.schema.jsonInt
 import dev.pschmitt.nyetbox.sync.SyncOverview
@@ -37,6 +39,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.drop
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
@@ -69,6 +72,7 @@ constructor(
     private val cacheDatabaseManager: CacheDatabaseManager,
     private val fileDownloadRepository: FileDownloadRepository,
     private val widgetUpdater: WidgetUpdater,
+    private val pendingEditRepository: PendingEditRepository,
 ) : ViewModel() {
 
     private val _isLoadingCurrentUser = MutableStateFlow(false)
@@ -174,8 +178,9 @@ constructor(
         val profile = settingsRepository.serverProfiles.value.firstOrNull { it.id == id } ?: return
         viewModelScope.launch {
             syncScheduler.cancelForServerSwitch()
-            cacheDatabaseManager.switchTo(profile)
-            settingsRepository.switchServer(id)
+            // Database and credentials flip together (NBC-466): never the new cache with the old
+            // server's token, or vice versa.
+            cacheDatabaseManager.switchTo(profile) { settingsRepository.switchServer(id) }
             refreshCacheCounts()
             if (!settingsRepository.offlineMode.value) {
                 syncScheduler.schedulePeriodic()
@@ -191,8 +196,7 @@ constructor(
             runCatching { settingsRepository.addServer(baseUrl, token, displayName) }.getOrNull()
                 ?: return
         viewModelScope.launch {
-            cacheDatabaseManager.switchTo(profile)
-            settingsRepository.switchServer(profile.id)
+            cacheDatabaseManager.switchTo(profile) { settingsRepository.switchServer(profile.id) }
             if (settingsRepository.offlineMode.value) {
                 refreshCacheCounts()
                 return@launch
@@ -206,11 +210,14 @@ constructor(
                     cacheDatabaseManager.delete(profile)
                     fileDownloadRepository.deletePersistentCache(profile)
                     settingsRepository.removeServer(profile.id)
-                    previousId?.let { settingsRepository.switchServer(it) }
                     previousId?.let { id ->
                         settingsRepository.serverProfiles.value
                             .firstOrNull { it.id == id }
-                            ?.let { cacheDatabaseManager.switchTo(it) }
+                            ?.let { previous ->
+                                cacheDatabaseManager.switchTo(previous) {
+                                    settingsRepository.switchServer(id)
+                                }
+                            }
                     }
                     _errorMessage.value = it.connectionMessage()
                 }
@@ -218,15 +225,40 @@ constructor(
         }
     }
 
+    /**
+     * Whether saving [baseUrl] over profile [id] points it at a different NetBox host, which makes
+     * its cache (and outbox) meaningless (NBC-466). A token change alone keeps the cache.
+     */
+    fun updateWipesCache(id: String, baseUrl: String): Boolean {
+        val previous = settingsRepository.serverProfiles.value.firstOrNull { it.id == id }
+        return previous != null && serverHostChanged(previous.baseUrl, baseUrl)
+    }
+
+    /** How many local changes a cache wipe would discard (shown in the edit dialog). */
+    suspend fun queuedMutationCount(): Int =
+        pendingEditRepository.observeQueuedMutationCount().first()
+
     fun updateServer(id: String, baseUrl: String, token: String, displayName: String?) {
         val previous = settingsRepository.serverProfiles.value.firstOrNull { it.id == id } ?: return
+        val wipe = serverHostChanged(previous.baseUrl, baseUrl)
         val profile = settingsRepository.updateServer(id, baseUrl, token, displayName) ?: return
-        if (settingsRepository.activeServerId.value != id) return
+        val isActive = settingsRepository.activeServerId.value == id
+        if (wipe) syncScheduler.cancelForServerSwitch()
+        if (!isActive) {
+            if (wipe) viewModelScope.launch { wipeCache(profile, isActive = false) }
+            return
+        }
         viewModelScope.launch {
             cacheDatabaseManager.switchTo(profile)
-            if (settingsRepository.offlineMode.value) return@launch
+            if (settingsRepository.offlineMode.value) {
+                if (wipe) wipeCache(profile, isActive = true)
+                return@launch
+            }
             lookupCurrentUser(profile.credentials)
                 .onSuccess {
+                    // Only wipe once the new server answered: a failed edit is rolled back below
+                    // and must leave the old cache untouched.
+                    if (wipe) wipeCache(profile, isActive = true)
                     settingsRepository.setCurrentUser(it)
                     syncScheduler.syncNow()
                 }
@@ -237,10 +269,19 @@ constructor(
                         previous.token,
                         previous.displayName,
                     )
+                    if (wipe) syncScheduler.schedulePeriodic()
                     _errorMessage.value = it.connectionMessage()
                 }
             refreshCacheCounts()
         }
+    }
+
+    /** Drops the profile's cache DB (rows, outbox, sync state), media files and sync timestamps. */
+    private suspend fun wipeCache(profile: ServerProfile, isActive: Boolean) {
+        cacheDatabaseManager.reset(profile)
+        fileDownloadRepository.deletePersistentCache(profile)
+        if (isActive) settingsRepository.resetSyncState()
+        if (isActive) refreshCacheCounts()
     }
 
     fun removeServer(id: String, onNoServers: () -> Unit = {}) {
@@ -567,3 +608,10 @@ constructor(
 internal fun parseNetBoxServerVersion(status: JsonObject): String =
     status["netbox-version"]?.jsonPrimitive?.contentOrNull?.takeIf { it.isNotBlank() }
         ?: error("The NetBox status endpoint did not return a server version")
+
+/** Whether two NetBox base URLs name different hosts (scheme and path are ignored). */
+internal fun serverHostChanged(oldBaseUrl: String, newBaseUrl: String): Boolean {
+    fun hostOf(url: String) =
+        url.trim().substringAfter("://").substringBefore('/').substringAfterLast('@').lowercase()
+    return hostOf(oldBaseUrl) != hostOf(newBaseUrl)
+}

@@ -299,6 +299,11 @@ class SettingsRepository @Inject constructor(@ApplicationContext context: Contex
 
     private val settingsJson = Json { ignoreUnknownKeys = true }
 
+    // NBC-466: must run before anything reads a full-sync timestamp.
+    init {
+        resetFullSyncTimestampsOnce()
+    }
+
     private val _serverProfiles = MutableStateFlow(loadServerProfiles())
     val serverProfiles: StateFlow<List<ServerProfile>> = _serverProfiles.asStateFlow()
 
@@ -735,6 +740,41 @@ class SettingsRepository @Inject constructor(@ApplicationContext context: Contex
         }
         editor.apply()
         _syncIssue.value = null
+    }
+
+    /**
+     * Forgets every sync timestamp of the active server profile (NBC-466): used when the profile's
+     * cache is wiped because it now points at a different NetBox, so the next pass is a full first
+     * sync instead of an incremental one against data that no longer exists.
+     */
+    fun resetSyncState() {
+        val editor =
+            prefs
+                .edit()
+                .remove(serverScopedKey(KEY_LAST_FULL_SYNC_AT))
+                .remove(serverScopedKey(KEY_LAST_SUCCESSFUL_SYNC))
+                .remove(serverScopedKey(KEY_CHANGE_NOTIFICATION_CURSOR))
+                .remove(serverScopedKey(KEY_LAST_SYNC_SUMMARY_DURATION))
+        if (_activeServerId.value == LEGACY_SERVER_ID) {
+            editor.remove(KEY_LAST_SUCCESSFUL_SYNC)
+        }
+        editor.apply()
+        _lastSuccessfulSyncAt.value = null
+        _lastSyncSummary.value = null
+        clearSyncIssue()
+    }
+
+    /**
+     * Room schema 20 (NBC-466): migrations 17-19 added columns (`relatedObjectId`, `frontImageUrl`)
+     * that only a full pass backfills, and the per-endpoint watermarks start empty. Room cannot
+     * touch these preferences from a migration, so on the first launch after the upgrade every
+     * profile's full-sync timestamp is dropped and the next pass is a full one.
+     */
+    private fun resetFullSyncTimestampsOnce() {
+        if (prefs.getInt(KEY_SYNC_STATE_VERSION, 0) >= SYNC_STATE_VERSION) return
+        val editor = prefs.edit()
+        fullSyncTimestampKeys(prefs.all.keys).forEach { editor.remove(it) }
+        editor.putInt(KEY_SYNC_STATE_VERSION, SYNC_STATE_VERSION).apply()
     }
 
     fun recordSuccessfulSync() {
@@ -1644,6 +1684,9 @@ class SettingsRepository @Inject constructor(@ApplicationContext context: Contex
         const val KEY_SYNC_ONLY_WHEN_CHARGING = "sync_only_when_charging"
         const val KEY_SYNC_INTERVAL_HOURS = "sync_interval_hours"
         const val KEY_LAST_FULL_SYNC_AT = "last_full_sync_at"
+        const val KEY_SYNC_STATE_VERSION = "sync_state_version"
+        /** Bump when a Room migration needs every profile re-synced in full (see NBC-466). */
+        const val SYNC_STATE_VERSION = 20
         const val KEY_CHANGE_NOTIFICATIONS_ENABLED = "change_notifications_enabled"
         const val KEY_CHANGE_NOTIFICATION_FILTERS = "change_notification_filters"
         const val KEY_CHANGE_NOTIFICATION_CURSOR = "change_notification_cursor"
@@ -1703,3 +1746,9 @@ class SettingsRepository @Inject constructor(@ApplicationContext context: Contex
     private fun objectTypeAccentKey(endpointPath: String): String =
         KEY_OBJECT_TYPE_ACCENT_PREFIX + endpointPath
 }
+
+/** Every preference key holding a full-sync timestamp, for any server profile (NBC-466). */
+internal fun fullSyncTimestampKeys(
+    keys: Collection<String>,
+    baseKey: String = "last_full_sync_at",
+): List<String> = keys.filter { it == baseKey || it.startsWith("$baseKey:") }
