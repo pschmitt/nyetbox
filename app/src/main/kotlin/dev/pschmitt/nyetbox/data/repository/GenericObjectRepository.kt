@@ -10,6 +10,7 @@ import dev.pschmitt.nyetbox.data.schema.jsonString
 import dev.pschmitt.nyetbox.sync.SyncIssueReporter
 import javax.inject.Inject
 import javax.inject.Singleton
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 import kotlinx.serialization.json.Json
@@ -22,6 +23,7 @@ import kotlinx.serialization.json.booleanOrNull
 import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.intOrNull
 import kotlinx.serialization.json.jsonPrimitive
+import retrofit2.HttpException
 import timber.log.Timber
 
 private const val CONTENT_TYPES_ENDPOINT_PATH = "api/contenttypes/content-types/"
@@ -192,30 +194,63 @@ constructor(
             rows.associate { it.id to it.frontImageUrl }
         }
 
+    /**
+     * Refreshes one object from the server. A pending local change (queued edit/create/delete,
+     * conflict or rejection) is never overwritten by the server copy (NBC-458); a 404 removes the
+     * cached row unless it has a pending change (NBC-465).
+     */
     suspend fun refreshObject(endpointPath: String, id: Int): Result<NetBoxObjectEntity> =
-        runCatching {
+        try {
             val entity = api.getObject("$endpointPath$id/").toEntity(endpointPath)
-            dao.upsert(entity)
-            entity
+            Result.success(
+                if (dao.upsertRespectingPending(entity)) entity
+                else dao.getById(endpointPath, id) ?: entity
+            )
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (error: Exception) {
+            if (
+                error is HttpException && error.code() == 404 && id !in dao.pendingIds(endpointPath)
+            ) {
+                dao.delete(endpointPath, id)
+            }
+            Result.failure(error)
         }
 
     suspend fun syncAll(
         endpointPath: String,
         pageSize: Int = 200,
         filters: Map<String, String> = emptyMap(),
-    ): Result<Int> = runCatching {
+    ): Result<Int> = syncAllWithStats(endpointPath, pageSize, filters).map { it.upserted }
+
+    /**
+     * Walks [endpointPath] page by page and upserts everything (NBC-457). The offset advances by
+     * the number of rows the server actually returned, not by the requested [pageSize]: a server
+     * that caps `limit` lower than requested would otherwise skip rows between pages. The returned
+     * [ListSyncStats] lets the caller tell a complete walk from a partial one.
+     */
+    suspend fun syncAllWithStats(
+        endpointPath: String,
+        pageSize: Int = 200,
+        filters: Map<String, String> = emptyMap(),
+    ): Result<ListSyncStats> = runCatching {
         var offset = 0
-        var total = 0
+        var upserted = 0
+        var fetched = 0
+        var reported = 0
         while (true) {
             val page =
-                api.listObjects(
-                    endpointPath,
-                    buildMap {
-                        put("limit", pageSize.toString())
-                        put("offset", offset.toString())
-                        putAll(filters)
-                    },
-                )
+                fetchPageWithRetry(pageSize) { limit ->
+                    api.listObjects(
+                        endpointPath,
+                        buildMap {
+                            put("limit", limit.toString())
+                            put("offset", offset.toString())
+                            putAll(filters)
+                        },
+                    )
+                }
+            reported = page.count
             if (page.results.isEmpty()) break
             var skippedCount = 0
             val entities =
@@ -239,13 +274,14 @@ constructor(
                     "Skipped $skippedCount record(s) from $endpointPath because they have no numeric id"
                 )
             }
-            dao.upsertAll(entities)
-            total += entities.size
-            offset += pageSize
+            dao.upsertAllRespectingPending(entities)
+            upserted += entities.size
+            fetched += page.results.size
+            offset += page.results.size
             if (page.next == null) break
         }
-        Timber.i("Synced %d objects from %s", total, endpointPath)
-        total
+        Timber.i("Synced %d objects from %s", upserted, endpointPath)
+        ListSyncStats(upserted, fetched, reported)
     }
 
     /**
@@ -275,10 +311,6 @@ constructor(
                 }
             candidates.filter { it.matchesRelation(json, relationKey, filterValue) }.map { it.id }
         }
-
-    /** The incremental-sync watermark for this endpoint - see [NetBoxObjectDao.maxLastUpdated]. */
-    suspend fun lastUpdatedWatermark(endpointPath: String): String? =
-        dao.maxLastUpdated(endpointPath)
 
     /** See [NetBoxObjectDao.pruneStale]. Call only after a full sync of this endpoint succeeds. */
     suspend fun pruneStale(endpointPath: String, cutoff: Long) {
@@ -331,13 +363,19 @@ constructor(
      */
     suspend fun cacheSearchResults(endpointPath: String, objects: List<JsonObject>) {
         if (objects.isEmpty()) return
-        dao.upsertAll(objects.map { it.toEntity(endpointPath) })
+        dao.upsertAllRespectingPending(objects.map { it.toEntity(endpointPath) })
     }
 
     /** Writes a locally merged object into the same cache used by the detail screen. */
     suspend fun cacheLocalObject(endpointPath: String, objectJson: JsonObject) {
         dao.upsert(objectJson.toEntity(endpointPath))
     }
+
+    /**
+     * The cache row [cacheLocalObject] would write, for callers that persist it transactionally.
+     */
+    fun localEntity(endpointPath: String, objectJson: JsonObject): NetBoxObjectEntity =
+        objectJson.toEntity(endpointPath)
 
     suspend fun removeCachedObject(endpointPath: String, id: Int) {
         dao.delete(endpointPath, id)

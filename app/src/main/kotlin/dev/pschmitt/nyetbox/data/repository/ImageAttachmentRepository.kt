@@ -28,8 +28,7 @@ constructor(private val api: NetBoxApi, private val dao: ImageAttachmentDao) {
                 api.listImageAttachments(objectType, objectId).results.map {
                     it.toEntity(objectType, objectId)
                 }
-            dao.clearFor(objectType, objectId)
-            dao.upsertAll(entities)
+            dao.replaceFor(objectType, objectId, entities)
             entities
         }
 
@@ -47,8 +46,7 @@ constructor(private val api: NetBoxApi, private val dao: ImageAttachmentDao) {
             if (page.next == null || page.results.isEmpty()) break
             offset += page.results.size
         }
-        dao.clearForObjectType(objectType)
-        dao.upsertAll(entities)
+        dao.replaceForObjectType(objectType, entities)
         entities
     }
 }

@@ -67,8 +67,7 @@ constructor(
             // documents) whenever one app is temporarily unavailable.
             error("Directory discovery failed for: ${failedApps.joinToString(", ")}")
         }
-        dao.clear()
-        dao.upsertAll(models)
+        dao.replaceAll(models)
         models.size
     }
 

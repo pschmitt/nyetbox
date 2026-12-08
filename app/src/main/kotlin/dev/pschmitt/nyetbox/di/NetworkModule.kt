@@ -73,6 +73,10 @@ object NetworkModule {
                     else HttpLoggingInterceptor.Level.NONE
             }
         return OkHttpClient.Builder()
+            // OkHttp's 10s default read timeout is too tight for a 200-row list page on a loaded
+            // or remote NetBox (NBC-464); a timed-out page is retried once with a smaller limit
+            // (see fetchPageWithRetry), but should rarely need to be.
+            .readTimeout(30, java.util.concurrent.TimeUnit.SECONDS)
             // Rewrites scheme/host/path to the configured instance - added first so auth/logging
             // see the real request.
             .addInterceptor(dynamicBaseUrlInterceptor)
