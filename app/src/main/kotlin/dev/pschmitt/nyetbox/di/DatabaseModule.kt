@@ -20,6 +20,7 @@ import dev.pschmitt.nyetbox.data.db.ObjectChangeDao
 import dev.pschmitt.nyetbox.data.db.PendingEditDao
 import dev.pschmitt.nyetbox.data.db.RackElevationDao
 import dev.pschmitt.nyetbox.data.db.RecentVisitDao
+import dev.pschmitt.nyetbox.data.db.SyncStateDao
 import javax.inject.Singleton
 
 @Module
@@ -77,6 +78,10 @@ object DatabaseModule {
     @Provides
     fun provideNewsDao(manager: CacheDatabaseManager): NewsDao =
         DynamicDaoProxy.create(NewsDao::class.java, manager) { it.newsDao() }
+
+    @Provides
+    fun provideSyncStateDao(manager: CacheDatabaseManager): SyncStateDao =
+        DynamicDaoProxy.create(SyncStateDao::class.java, manager) { it.syncStateDao() }
 
     @Provides
     fun provideCableTraceDao(manager: CacheDatabaseManager): CableTraceDao =

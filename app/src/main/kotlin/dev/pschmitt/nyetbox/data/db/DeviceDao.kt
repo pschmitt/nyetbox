@@ -4,6 +4,7 @@ import androidx.room.Dao
 import androidx.room.Insert
 import androidx.room.OnConflictStrategy
 import androidx.room.Query
+import androidx.room.Transaction
 import kotlinx.coroutines.flow.Flow
 
 /**
@@ -75,13 +76,38 @@ interface DeviceDao {
     @Query("SELECT COUNT(*) FROM devices") fun observeCount(): Flow<Int>
 
     /**
-     * The incremental-sync watermark - see
-     * [dev.pschmitt.nyetbox.data.db.NetBoxObjectDao.maxLastUpdated].
+     * See [dev.pschmitt.nyetbox.data.db.NetBoxObjectDao.pruneStale] (NBC-458: outbox rows are
+     * kept).
      */
-    @Query("SELECT MAX(lastUpdated) FROM devices") suspend fun maxLastUpdated(): String?
+    @Query(
+        """
+        DELETE FROM devices
+        WHERE syncedAt < :cutoff
+          AND NOT EXISTS (
+              SELECT 1 FROM pending_edits p
+              WHERE p.endpointPath = 'api/dcim/devices/' AND p.id = devices.id
+          )
+        """
+    )
+    suspend fun pruneStale(cutoff: Long)
 
-    /** See [dev.pschmitt.nyetbox.data.db.NetBoxObjectDao.pruneStale]. */
-    @Query("DELETE FROM devices WHERE syncedAt < :cutoff") suspend fun pruneStale(cutoff: Long)
+    @Query("SELECT id FROM pending_edits WHERE endpointPath = 'api/dcim/devices/'")
+    suspend fun pendingDeviceIds(): List<Int>
+
+    /** See [dev.pschmitt.nyetbox.data.db.NetBoxObjectDao.upsertAllRespectingPending]. */
+    @Transaction
+    suspend fun upsertAllRespectingPending(devices: List<DeviceEntity>) {
+        val pending = pendingDeviceIds().toHashSet()
+        val writable = devices.filterNot { it.id in pending }
+        if (writable.isNotEmpty()) upsertAll(writable)
+    }
+
+    @Transaction
+    suspend fun upsertRespectingPending(device: DeviceEntity): Boolean {
+        if (device.id in pendingDeviceIds()) return false
+        upsert(device)
+        return true
+    }
 
     /**
      * Count of cached devices in [rackId] whose [DeviceEntity.syncedAt] is at or after [cutoff] -

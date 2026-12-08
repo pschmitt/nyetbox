@@ -4,6 +4,7 @@ import androidx.room.Dao
 import androidx.room.Insert
 import androidx.room.OnConflictStrategy
 import androidx.room.Query
+import androidx.room.Transaction
 import kotlinx.coroutines.flow.Flow
 
 /** See [NetBoxObjectEntity.frontImageUrl] - a thumbnail-only projection, no `json` column. */
@@ -142,19 +143,53 @@ interface NetBoxObjectDao {
     @Query("SELECT * FROM netbox_objects") suspend fun getAll(): List<NetBoxObjectEntity>
 
     /**
-     * The most recent `last_updated` value cached for this endpoint - the incremental-sync
-     * watermark. NetBox's ISO-8601 UTC timestamps sort correctly as plain TEXT, so MAX() works
-     * without parsing.
-     */
-    @Query("SELECT MAX(lastUpdated) FROM netbox_objects WHERE endpointPath = :endpointPath")
-    suspend fun maxLastUpdated(endpointPath: String): String?
-
-    /**
      * Removes rows for this endpoint not touched by the full sync pass that started at [cutoff] -
      * i.e. objects the server no longer has. Only call this after a full (unfiltered) sync of this
-     * endpoint has just completed successfully; every row it touched was re-stamped with a fresh
-     * syncedAt, so anything older is stale.
+     * endpoint has just completed successfully and fetched everything the server reported; every
+     * row it touched was re-stamped with a fresh syncedAt, so anything older is stale.
+     *
+     * Rows with a local outbox entry (queued create/edit/delete, conflict, rejected) are never
+     * pruned (NBC-458): a queued create's negative-id placeholder is not on the server yet.
      */
-    @Query("DELETE FROM netbox_objects WHERE endpointPath = :endpointPath AND syncedAt < :cutoff")
+    @Query(
+        """
+        DELETE FROM netbox_objects
+        WHERE endpointPath = :endpointPath AND syncedAt < :cutoff
+          AND NOT EXISTS (
+              SELECT 1 FROM pending_edits p
+              WHERE p.endpointPath = netbox_objects.endpointPath AND p.id = netbox_objects.id
+          )
+        """
+    )
     suspend fun pruneStale(endpointPath: String, cutoff: Long)
+
+    /** Ids with an outbox row for this endpoint - server data must never overwrite these. */
+    @Query("SELECT id FROM pending_edits WHERE endpointPath = :endpointPath")
+    suspend fun pendingIds(endpointPath: String): List<Int>
+
+    /**
+     * Like [upsertAll], but skips every (endpoint, id) that has a local outbox row (NBC-458), so a
+     * sync, targeted refresh or search result can neither clobber a pending local edit nor
+     * resurrect an object whose DELETE is still queued. Runs in one transaction so the check and
+     * the write cannot interleave with a concurrent queueing.
+     */
+    @Transaction
+    suspend fun upsertAllRespectingPending(objects: List<NetBoxObjectEntity>) {
+        if (objects.isEmpty()) return
+        val pending = HashSet<Pair<String, Int>>()
+        objects
+            .map { it.endpointPath }
+            .distinct()
+            .forEach { endpoint -> pendingIds(endpoint).forEach { pending += endpoint to it } }
+        val writable = objects.filterNot { (it.endpointPath to it.id) in pending }
+        if (writable.isNotEmpty()) upsertAll(writable)
+    }
+
+    /** Single-object twin of [upsertAllRespectingPending]; returns whether the row was written. */
+    @Transaction
+    suspend fun upsertRespectingPending(obj: NetBoxObjectEntity): Boolean {
+        if (obj.id in pendingIds(obj.endpointPath)) return false
+        upsert(obj)
+        return true
+    }
 }

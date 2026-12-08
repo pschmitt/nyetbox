@@ -4,6 +4,7 @@ import androidx.room.Dao
 import androidx.room.Insert
 import androidx.room.OnConflictStrategy
 import androidx.room.Query
+import androidx.room.Transaction
 import kotlinx.coroutines.flow.Flow
 
 @Dao
@@ -25,4 +26,25 @@ interface ImageAttachmentDao {
 
     @Query("DELETE FROM image_attachments WHERE objectType = :objectType")
     suspend fun clearForObjectType(objectType: String)
+
+    /** Replaces one object's attachments atomically (NBC-465). */
+    @Transaction
+    suspend fun replaceFor(
+        objectType: String,
+        objectId: Int,
+        attachments: List<ImageAttachmentEntity>,
+    ) {
+        clearFor(objectType, objectId)
+        upsertAll(attachments)
+    }
+
+    /** Replaces every attachment of an object type atomically (NBC-465). */
+    @Transaction
+    suspend fun replaceForObjectType(
+        objectType: String,
+        attachments: List<ImageAttachmentEntity>,
+    ) {
+        clearForObjectType(objectType)
+        upsertAll(attachments)
+    }
 }
