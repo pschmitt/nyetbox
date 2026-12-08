@@ -1,5 +1,6 @@
 package dev.pschmitt.nyetbox.ui.common
 
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.RowScope
@@ -36,8 +37,9 @@ fun ItemDetailScaffold(
     Scaffold(
         snackbarHost = { SnackbarHost(snackbarHostState) },
         topBar = topBar,
-        content = content,
-    )
+    ) { padding ->
+        Box(Modifier.fillMaxSize().centeredMaxWidth()) { content(padding) }
+    }
 }
 
 /** Shared transparent detail app bar with the editing-aware back/cancel affordance. */

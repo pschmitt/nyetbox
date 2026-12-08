@@ -4,7 +4,6 @@ import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Intent
 import android.net.Uri
-import android.widget.Toast
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -33,8 +32,6 @@ import androidx.compose.material.icons.filled.Share
 import androidx.compose.material.icons.filled.Storage
 import androidx.compose.material.icons.filled.UploadFile
 import androidx.compose.material.icons.filled.Visibility
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
@@ -46,7 +43,6 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -71,8 +67,11 @@ import dev.pschmitt.nyetbox.data.repository.CachedDocument
 import dev.pschmitt.nyetbox.data.repository.DeleteSubmission
 import dev.pschmitt.nyetbox.data.repository.RackFace
 import dev.pschmitt.nyetbox.data.repository.hiddenFieldObjectKey
+import dev.pschmitt.nyetbox.ui.common.AppMessages
 import dev.pschmitt.nyetbox.ui.common.CommentCard
+import dev.pschmitt.nyetbox.ui.common.DeleteConfirmationDialog
 import dev.pschmitt.nyetbox.ui.common.FieldActionDialog
+import dev.pschmitt.nyetbox.ui.common.ImageAttachmentEntitySaver
 import dev.pschmitt.nyetbox.ui.common.ImageViewerDialog
 import dev.pschmitt.nyetbox.ui.common.ImageViewerItem
 import dev.pschmitt.nyetbox.ui.common.ItemDetailScaffold
@@ -80,6 +79,7 @@ import dev.pschmitt.nyetbox.ui.common.ItemDetailTab
 import dev.pschmitt.nyetbox.ui.common.ItemDetailTabLayout
 import dev.pschmitt.nyetbox.ui.common.ItemDetailTopBar
 import dev.pschmitt.nyetbox.ui.common.JournalEntryEditorDialog
+import dev.pschmitt.nyetbox.ui.common.JournalEntryUiSaver
 import dev.pschmitt.nyetbox.ui.common.MatterPairingCodeDialog
 import dev.pschmitt.nyetbox.ui.common.MediaCarousel
 import dev.pschmitt.nyetbox.ui.common.MediaUploadDialog
@@ -87,9 +87,11 @@ import dev.pschmitt.nyetbox.ui.common.MediaUploadKind
 import dev.pschmitt.nyetbox.ui.common.NyetboxCard
 import dev.pschmitt.nyetbox.ui.common.PrintLabelDialog
 import dev.pschmitt.nyetbox.ui.common.PrintLabelRequest
+import dev.pschmitt.nyetbox.ui.common.PrintLabelRequestSaver
 import dev.pschmitt.nyetbox.ui.common.SuppressiblePullToRefreshBox
 import dev.pschmitt.nyetbox.ui.common.SvgDiagramView
 import dev.pschmitt.nyetbox.ui.common.SyncPulseIcon
+import dev.pschmitt.nyetbox.ui.common.deleteResultMessage
 import dev.pschmitt.nyetbox.ui.common.detailAccentFor
 import dev.pschmitt.nyetbox.ui.common.displayName
 import dev.pschmitt.nyetbox.ui.common.fileViewIntent
@@ -167,30 +169,40 @@ fun GenericDetailScreen(
     val snackbarHostState = remember { SnackbarHostState() }
 
     var copiedMessage by remember { mutableStateOf<String?>(null) }
-    var printRequest by remember { mutableStateOf<PrintLabelRequest?>(null) }
-    var showMediaUpload by remember { mutableStateOf(false) }
-    var mediaUploadInitialKind by remember { mutableStateOf<MediaUploadKind?>(null) }
-    var mediaUploadInitialUri by remember { mutableStateOf<Uri?>(null) }
-    var imageAttachmentAction by remember { mutableStateOf<ImageAttachmentEntity?>(null) }
-    var imageAttachmentToEdit by remember { mutableStateOf<ImageAttachmentEntity?>(null) }
-    var showJournalEditor by remember { mutableStateOf(false) }
-    var journalEditorEntry by remember { mutableStateOf<JournalEntryUi?>(null) }
+    var printRequest by
+        rememberSaveable(stateSaver = PrintLabelRequestSaver) {
+            mutableStateOf<PrintLabelRequest?>(null)
+        }
+    var showMediaUpload by rememberSaveable { mutableStateOf(false) }
+    var mediaUploadInitialKind by rememberSaveable { mutableStateOf<MediaUploadKind?>(null) }
+    var mediaUploadInitialUri by rememberSaveable { mutableStateOf<Uri?>(null) }
+    var imageAttachmentAction by
+        rememberSaveable(stateSaver = ImageAttachmentEntitySaver) {
+            mutableStateOf<ImageAttachmentEntity?>(null)
+        }
+    var imageAttachmentToEdit by
+        rememberSaveable(stateSaver = ImageAttachmentEntitySaver) {
+            mutableStateOf<ImageAttachmentEntity?>(null)
+        }
+    var showJournalEditor by rememberSaveable { mutableStateOf(false) }
+    var journalEditorEntry by
+        rememberSaveable(stateSaver = JournalEntryUiSaver) { mutableStateOf<JournalEntryUi?>(null) }
     var imageViewer by remember { mutableStateOf<Pair<List<ImageViewerItem>, Int>?>(null) }
-    var matterPairingCode by remember { mutableStateOf<String?>(null) }
+    var matterPairingCode by rememberSaveable { mutableStateOf<String?>(null) }
     var actionMenuExpanded by remember { mutableStateOf(false) }
-    var showDeleteConfirmation by remember { mutableStateOf(false) }
-    var showHiddenFields by remember { mutableStateOf(false) }
-    var showRackElevationSvg by remember { mutableStateOf(false) }
-    var showTraceSvg by remember { mutableStateOf(false) }
-    var fieldActionLabel by remember { mutableStateOf<String?>(null) }
+    var showDeleteConfirmation by rememberSaveable { mutableStateOf(false) }
+    var showHiddenFields by rememberSaveable { mutableStateOf(false) }
+    var showRackElevationSvg by rememberSaveable { mutableStateOf(false) }
+    var showTraceSvg by rememberSaveable { mutableStateOf(false) }
+    var fieldActionLabel by rememberSaveable { mutableStateOf<String?>(null) }
     var pendingEdits by remember { mutableStateOf<Map<String, Pair<EditFieldKind, String>>?>(null) }
     var pendingEditFieldKey by remember { mutableStateOf<String?>(null) }
     var focusedEditFieldKey by remember { mutableStateOf<String?>(null) }
     var focusedEditValue by remember { mutableStateOf("") }
-    var routeFocusHandled by remember { mutableStateOf(false) }
-    var automaticEditStarted by remember { mutableStateOf(false) }
+    var routeFocusHandled by rememberSaveable { mutableStateOf(false) }
+    var automaticEditStarted by rememberSaveable { mutableStateOf(false) }
     var selectedTab by rememberSaveable { mutableIntStateOf(0) }
-    var openChangelogRequested by remember { mutableStateOf(false) }
+    var openChangelogRequested by rememberSaveable { mutableStateOf(false) }
     val hiddenObjectKey = hiddenFieldObjectKey(viewModel.route.endpointPath)
     val isRouteFocusedEditor = viewModel.route.focusFieldKey != null
     val hiddenFieldsForObject = hiddenFieldKeys.filter { it.startsWith("$hiddenObjectKey/") }
@@ -349,7 +361,7 @@ fun GenericDetailScreen(
 
     LaunchedEffect(refreshToastMessage) {
         refreshToastMessage?.let {
-            Toast.makeText(context, it, Toast.LENGTH_SHORT).show()
+            snackbarHostState.showSnackbar(it)
             viewModel.refreshToastShown()
         }
     }
@@ -363,8 +375,9 @@ fun GenericDetailScreen(
     }
 
     LaunchedEffect(deleteResult) {
-        if (deleteResult != null) {
+        deleteResult?.let { result ->
             showDeleteConfirmation = false
+            AppMessages.post(deleteResultMessage(result))
             viewModel.deleteResultShown()
             onBack()
         }
@@ -1048,49 +1061,12 @@ fun GenericDetailScreen(
         }
     }
     if (showDeleteConfirmation) {
-        AlertDialog(
-            onDismissRequest = { if (!isDeleting) showDeleteConfirmation = false },
-            icon = {
-                Icon(
-                    Icons.Default.Delete,
-                    contentDescription = null,
-                    tint = MaterialTheme.colorScheme.error,
-                )
-            },
-            title = { Text("Delete ${title ?: "item"}?") },
-            text = {
-                Text(
-                    "This removes the item from NetBox. The cached copy will be removed now; " +
-                        "if you are offline, the deletion will be uploaded when sync resumes."
-                )
-            },
-            confirmButton = {
-                TextButton(
-                    onClick = viewModel::delete,
-                    enabled = !isDeleting,
-                    colors =
-                        ButtonDefaults.textButtonColors(
-                            contentColor = MaterialTheme.colorScheme.error
-                        ),
-                ) {
-                    if (isDeleting) {
-                        CircularProgressIndicator(
-                            modifier = Modifier.size(18.dp),
-                            strokeWidth = 2.dp,
-                        )
-                    } else {
-                        Text("Delete")
-                    }
-                }
-            },
-            dismissButton = {
-                TextButton(
-                    onClick = { showDeleteConfirmation = false },
-                    enabled = !isDeleting,
-                ) {
-                    Text("Cancel")
-                }
-            },
+        DeleteConfirmationDialog(
+            title = "Delete ${title ?: "item"}?",
+            noun = "item",
+            isDeleting = isDeleting,
+            onConfirm = viewModel::delete,
+            onDismiss = { showDeleteConfirmation = false },
         )
     }
     printRequest?.let { request ->

@@ -30,6 +30,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.unit.dp
 import dev.pschmitt.nyetbox.data.db.RackElevationEntity
@@ -170,7 +171,7 @@ private fun RackFaceOverview(
                                     Text(
                                         firstSlot.deviceDisplay ?: "Device #$deviceId",
                                         style = MaterialTheme.typography.labelMedium,
-                                        color = Color(0xFF263238),
+                                        color = MaterialTheme.colorScheme.onSurface,
                                         maxLines = 2,
                                     )
                                 }
@@ -201,17 +202,13 @@ private fun mergeRackSlots(slots: List<RackElevationEntity>): List<RackElevation
     return blocks
 }
 
+@Composable
 private fun rackDeviceColor(deviceId: Int): Color {
-    val palette =
-        listOf(
-            Color(0xFFDDEBFF),
-            Color(0xFFE3F4E7),
-            Color(0xFFFFE5D0),
-            Color(0xFFEDE0FF),
-            Color(0xFFFFF0B3),
-            Color(0xFFD9F4F0),
-            Color(0xFFFFDDE4),
-            Color(0xFFE4E8F0),
-        )
+    val scheme = MaterialTheme.colorScheme
+    // Theme-derived palette (so dark mode gets dark blocks): the three accent containers, then
+    // softer blends of them with the surface for more distinct neighbours.
+    val containers =
+        listOf(scheme.primaryContainer, scheme.secondaryContainer, scheme.tertiaryContainer)
+    val palette = containers + containers.map { lerp(scheme.surface, it, 0.55f) }
     return palette[Math.floorMod(deviceId, palette.size)]
 }

@@ -22,9 +22,12 @@ import dev.pschmitt.nyetbox.sync.SyncScheduler
 import dev.pschmitt.nyetbox.ui.navigation.Route
 import javax.inject.Inject
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
@@ -56,6 +59,16 @@ constructor(
 
     private val _values = MutableStateFlow<Map<String, String>>(emptyMap())
     val values: StateFlow<Map<String, String>> = _values.asStateFlow()
+
+    /** The form values as first initialised (defaults/parent device), to detect unsaved input. */
+    private val initialValues = MutableStateFlow<Map<String, String>?>(null)
+
+    /** True once the user changed any field away from its initial value. */
+    val isDirty: StateFlow<Boolean> =
+        combine(_values, initialValues) { current, initial ->
+                initial != null && current != initial
+            }
+            .stateIn(viewModelScope, SharingStarted.Eagerly, false)
 
     private val _isLoading = MutableStateFlow(true)
     val isLoading: StateFlow<Boolean> = _isLoading.asStateFlow()
@@ -253,6 +266,7 @@ constructor(
                     else -> field.defaultValue.asFormValue()
                 }
         }
+        initialValues.value = _values.value
         viewModelScope.launch { loadReferenceOptions(definitions) }
         viewModelScope.launch { loadCustomChoices(definitions) }
     }

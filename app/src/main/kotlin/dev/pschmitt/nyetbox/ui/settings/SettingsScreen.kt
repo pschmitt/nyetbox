@@ -58,6 +58,7 @@ import dev.pschmitt.nyetbox.qrsetup.QrBitmap
 import dev.pschmitt.nyetbox.qrsetup.QrConfigCodec
 import dev.pschmitt.nyetbox.qrsetup.QrConfigEnvelope
 import dev.pschmitt.nyetbox.ui.common.PrintSettingsViewModel
+import dev.pschmitt.nyetbox.ui.common.centeredMaxWidth
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -84,6 +85,7 @@ fun SettingsScreen(
         Column(
             Modifier.fillMaxSize()
                 .padding(padding)
+                .centeredMaxWidth()
                 .verticalScroll(rememberScrollState())
                 .padding(horizontal = 16.dp, vertical = 16.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp),
@@ -500,6 +502,7 @@ fun SettingsCategoryScreen(
         Column(
             Modifier.fillMaxSize()
                 .padding(padding)
+                .centeredMaxWidth()
                 .verticalScroll(rememberScrollState())
                 .padding(horizontal = 16.dp, vertical = 16.dp)
         ) {

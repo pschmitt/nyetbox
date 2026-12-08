@@ -39,6 +39,7 @@ import dev.pschmitt.nyetbox.ui.common.NetBoxResponsiveScaffold
 import dev.pschmitt.nyetbox.ui.common.NetBoxSectionHeader
 import dev.pschmitt.nyetbox.ui.common.NyetboxCard
 import dev.pschmitt.nyetbox.ui.common.NyetboxListItem
+import dev.pschmitt.nyetbox.ui.common.centeredMaxWidth
 import dev.pschmitt.nyetbox.ui.directory.AppIcons
 import dev.pschmitt.nyetbox.ui.directory.DirectoryViewModel
 import dev.pschmitt.nyetbox.ui.navigation.Route
@@ -136,7 +137,7 @@ fun AddItemScreen(
         },
         bottomBar = { NetBoxBottomBar(onNavigate = onNavigate) },
     ) { padding ->
-        Column(modifier = Modifier.fillMaxSize().padding(padding)) {
+        Column(modifier = Modifier.fillMaxSize().padding(padding).centeredMaxWidth()) {
             ModernSearchField(
                 value = query,
                 onValueChange = { query = it },

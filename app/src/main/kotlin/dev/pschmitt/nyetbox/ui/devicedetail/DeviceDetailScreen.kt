@@ -4,7 +4,6 @@ import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Intent
 import android.net.Uri
-import android.widget.Toast
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
@@ -37,8 +36,6 @@ import androidx.compose.material.icons.filled.Print
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Share
 import androidx.compose.material.icons.filled.Visibility
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
@@ -56,6 +53,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -74,11 +72,14 @@ import dev.pschmitt.nyetbox.data.repository.CachedDocument
 import dev.pschmitt.nyetbox.data.repository.DeleteSubmission
 import dev.pschmitt.nyetbox.data.repository.hiddenFieldPreferenceKey
 import dev.pschmitt.nyetbox.data.schema.NetBoxRef
+import dev.pschmitt.nyetbox.ui.common.AppMessages
 import dev.pschmitt.nyetbox.ui.common.AssetTagBadge
 import dev.pschmitt.nyetbox.ui.common.CollapsibleCommentCard
 import dev.pschmitt.nyetbox.ui.common.CommentCard
+import dev.pschmitt.nyetbox.ui.common.DeleteConfirmationDialog
 import dev.pschmitt.nyetbox.ui.common.DetailTrailingActions
 import dev.pschmitt.nyetbox.ui.common.FieldActionDialog
+import dev.pschmitt.nyetbox.ui.common.ImageAttachmentEntitySaver
 import dev.pschmitt.nyetbox.ui.common.ImageViewerDialog
 import dev.pschmitt.nyetbox.ui.common.ImageViewerItem
 import dev.pschmitt.nyetbox.ui.common.ImageViewerMetadataLink
@@ -87,6 +88,7 @@ import dev.pschmitt.nyetbox.ui.common.ItemDetailTab
 import dev.pschmitt.nyetbox.ui.common.ItemDetailTabLayout
 import dev.pschmitt.nyetbox.ui.common.ItemDetailTopBar
 import dev.pschmitt.nyetbox.ui.common.JournalEntryEditorDialog
+import dev.pschmitt.nyetbox.ui.common.JournalEntryUiSaver
 import dev.pschmitt.nyetbox.ui.common.MatterPairingCodeDialog
 import dev.pschmitt.nyetbox.ui.common.MediaCarousel
 import dev.pschmitt.nyetbox.ui.common.MediaUploadDialog
@@ -96,10 +98,12 @@ import dev.pschmitt.nyetbox.ui.common.NyetboxDetailsCard
 import dev.pschmitt.nyetbox.ui.common.NyetboxListItem
 import dev.pschmitt.nyetbox.ui.common.PrintLabelDialog
 import dev.pschmitt.nyetbox.ui.common.PrintLabelRequest
+import dev.pschmitt.nyetbox.ui.common.PrintLabelRequestSaver
 import dev.pschmitt.nyetbox.ui.common.RemoteThumbnail
 import dev.pschmitt.nyetbox.ui.common.StatusChip
 import dev.pschmitt.nyetbox.ui.common.SuppressiblePullToRefreshBox
 import dev.pschmitt.nyetbox.ui.common.SyncPulseIcon
+import dev.pschmitt.nyetbox.ui.common.deleteResultMessage
 import dev.pschmitt.nyetbox.ui.common.detailAccentFor
 import dev.pschmitt.nyetbox.ui.common.displayName
 import dev.pschmitt.nyetbox.ui.common.fileViewIntent
@@ -165,7 +169,7 @@ fun DeviceDetailScreen(
     val customFieldRows by viewModel.customFieldRows.collectAsStateWithLifecycle()
     val isDownloading by viewModel.isDownloading.collectAsStateWithLifecycle()
     val fileToOpen by viewModel.fileToOpen.collectAsStateWithLifecycle()
-    var selectedTab by remember { mutableIntStateOf(0) }
+    var selectedTab by rememberSaveable { mutableIntStateOf(0) }
     val relatedCounts = DEVICE_RELATED_TABS.map { tab ->
         when (tab.endpointPath) {
             JOURNAL_TAB_ENDPOINT_PATH -> journalEntries.size
@@ -205,20 +209,30 @@ fun DeviceDetailScreen(
     // Full-screen image viewer state (NBC-20) - which item list + which index within it is open,
     // shared by both the device-type front/rear photos and the image-attachment row below.
     var imageViewer by remember { mutableStateOf<Pair<List<ImageViewerItem>, Int>?>(null) }
-    var matterPairingCode by remember { mutableStateOf<String?>(null) }
+    var matterPairingCode by rememberSaveable { mutableStateOf<String?>(null) }
     var copiedMessage by remember { mutableStateOf<String?>(null) }
-    var printRequest by remember { mutableStateOf<PrintLabelRequest?>(null) }
+    var printRequest by
+        rememberSaveable(stateSaver = PrintLabelRequestSaver) {
+            mutableStateOf<PrintLabelRequest?>(null)
+        }
     var actionMenuExpanded by remember { mutableStateOf(false) }
-    var showDeleteConfirmation by remember { mutableStateOf(false) }
-    var showMediaUpload by remember { mutableStateOf(false) }
-    var mediaUploadInitialKind by remember { mutableStateOf<MediaUploadKind?>(null) }
-    var mediaUploadInitialUri by remember { mutableStateOf<Uri?>(null) }
-    var imageAttachmentAction by remember { mutableStateOf<ImageAttachmentEntity?>(null) }
-    var imageAttachmentToEdit by remember { mutableStateOf<ImageAttachmentEntity?>(null) }
-    var showJournalEditor by remember { mutableStateOf(false) }
-    var journalEditorEntry by remember { mutableStateOf<JournalEntryUi?>(null) }
-    var showHiddenFields by remember { mutableStateOf(false) }
-    var fieldActionLabel by remember { mutableStateOf<String?>(null) }
+    var showDeleteConfirmation by rememberSaveable { mutableStateOf(false) }
+    var showMediaUpload by rememberSaveable { mutableStateOf(false) }
+    var mediaUploadInitialKind by rememberSaveable { mutableStateOf<MediaUploadKind?>(null) }
+    var mediaUploadInitialUri by rememberSaveable { mutableStateOf<Uri?>(null) }
+    var imageAttachmentAction by
+        rememberSaveable(stateSaver = ImageAttachmentEntitySaver) {
+            mutableStateOf<ImageAttachmentEntity?>(null)
+        }
+    var imageAttachmentToEdit by
+        rememberSaveable(stateSaver = ImageAttachmentEntitySaver) {
+            mutableStateOf<ImageAttachmentEntity?>(null)
+        }
+    var showJournalEditor by rememberSaveable { mutableStateOf(false) }
+    var journalEditorEntry by
+        rememberSaveable(stateSaver = JournalEntryUiSaver) { mutableStateOf<JournalEntryUi?>(null) }
+    var showHiddenFields by rememberSaveable { mutableStateOf(false) }
+    var fieldActionLabel by rememberSaveable { mutableStateOf<String?>(null) }
     val hiddenFieldsForDevice = hiddenFieldKeys.filter { it.startsWith("device/") }
     val isFieldVisible: (String) -> Boolean = { label ->
         showHiddenFields || hiddenFieldPreferenceKey("api/dcim/devices/", label) !in hiddenFieldKeys
@@ -280,7 +294,7 @@ fun DeviceDetailScreen(
 
     LaunchedEffect(refreshToastMessage) {
         refreshToastMessage?.let {
-            Toast.makeText(context, it, Toast.LENGTH_SHORT).show()
+            snackbarHostState.showSnackbar(it)
             viewModel.refreshToastShown()
         }
     }
@@ -294,8 +308,9 @@ fun DeviceDetailScreen(
     }
 
     LaunchedEffect(deleteResult) {
-        if (deleteResult != null) {
+        deleteResult?.let { result ->
             showDeleteConfirmation = false
+            AppMessages.post(deleteResultMessage(result))
             viewModel.deleteResultShown()
             onDeleted()
         }
@@ -1025,49 +1040,12 @@ fun DeviceDetailScreen(
         MatterPairingCodeDialog(code = code, onDismiss = { matterPairingCode = null })
     }
     if (showDeleteConfirmation) {
-        AlertDialog(
-            onDismissRequest = { if (!isDeleting) showDeleteConfirmation = false },
-            icon = {
-                Icon(
-                    Icons.Default.Delete,
-                    contentDescription = null,
-                    tint = MaterialTheme.colorScheme.error,
-                )
-            },
-            title = { Text("Delete ${device?.name ?: "device"}?") },
-            text = {
-                Text(
-                    "This removes the device from NetBox. The cached copy will be removed now; " +
-                        "if you are offline, the deletion will be uploaded when sync resumes."
-                )
-            },
-            confirmButton = {
-                androidx.compose.material3.TextButton(
-                    onClick = viewModel::delete,
-                    enabled = !isDeleting,
-                    colors =
-                        ButtonDefaults.textButtonColors(
-                            contentColor = MaterialTheme.colorScheme.error
-                        ),
-                ) {
-                    if (isDeleting) {
-                        CircularProgressIndicator(
-                            modifier = Modifier.size(18.dp),
-                            strokeWidth = 2.dp,
-                        )
-                    } else {
-                        Text("Delete")
-                    }
-                }
-            },
-            dismissButton = {
-                androidx.compose.material3.TextButton(
-                    onClick = { showDeleteConfirmation = false },
-                    enabled = !isDeleting,
-                ) {
-                    Text("Cancel")
-                }
-            },
+        DeleteConfirmationDialog(
+            title = "Delete ${device?.name ?: "device"}?",
+            noun = "device",
+            isDeleting = isDeleting,
+            onConfirm = viewModel::delete,
+            onDismiss = { showDeleteConfirmation = false },
         )
     }
     printRequest?.let { request ->

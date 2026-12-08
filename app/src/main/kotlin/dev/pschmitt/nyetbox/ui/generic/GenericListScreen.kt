@@ -1,17 +1,14 @@
 package dev.pschmitt.nyetbox.ui.generic
 
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.ChevronRight
 import androidx.compose.material.icons.filled.Menu
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -35,12 +32,11 @@ import dev.pschmitt.nyetbox.data.repository.parseGlobalSearchQuery
 import dev.pschmitt.nyetbox.data.schema.assetTagStateFromRawJson
 import dev.pschmitt.nyetbox.ui.common.AssetTagBadge
 import dev.pschmitt.nyetbox.ui.common.MissingAssetTagBadge
-import dev.pschmitt.nyetbox.ui.common.ModernSearchField
 import dev.pschmitt.nyetbox.ui.common.NetBoxBottomBar
 import dev.pschmitt.nyetbox.ui.common.NetBoxResponsiveScaffold
 import dev.pschmitt.nyetbox.ui.common.RemoteThumbnail
 import dev.pschmitt.nyetbox.ui.common.SearchHighlightedText
-import dev.pschmitt.nyetbox.ui.common.SuppressiblePullToRefreshBox
+import dev.pschmitt.nyetbox.ui.common.SearchableRefreshableList
 import dev.pschmitt.nyetbox.ui.common.detailAccentFor
 import dev.pschmitt.nyetbox.ui.directory.AppIcons
 import dev.pschmitt.nyetbox.ui.navigation.Route
@@ -93,54 +89,27 @@ fun GenericListScreen(
         },
         bottomBar = { NetBoxBottomBar(onNavigate = onNavigate) },
     ) { padding ->
-        Box(Modifier.padding(padding).fillMaxSize()) {
-            SuppressiblePullToRefreshBox(
-                // Keep the gesture active, but don't duplicate the global sync progress indicator.
-                isRefreshing = false,
-                onRefresh = viewModel::refresh,
-                modifier = Modifier.fillMaxSize(),
-            ) {
-                Column(Modifier.fillMaxSize()) {
-                    ModernSearchField(
-                        value = query,
-                        onValueChange = viewModel::onQueryChange,
-                        placeholder = "Search ${viewModel.route.label.lowercase()}",
-                        modifier =
-                            Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp),
-                    )
-                    if (objects.isEmpty()) {
-                        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                            Text(
-                                if (isRefreshing) "Loading…"
-                                else "Nothing cached yet - pull to sync",
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            )
-                        }
-                    } else {
-                        LazyColumn(
-                            modifier = Modifier.weight(1f),
-                            contentPadding = PaddingValues(horizontal = 16.dp, vertical = 4.dp),
-                            verticalArrangement = Arrangement.spacedBy(10.dp),
-                        ) {
-                            items(objects, key = { it.id }) { obj ->
-                                ObjectRow(
-                                    obj = obj,
-                                    icon = rowIcon,
-                                    iconTint = rowColor,
-                                    highlightQuery = highlightQuery,
-                                    onClick = { onObjectClick(obj.id) },
-                                )
-                            }
-                        }
-                    }
-                }
-            }
-            FloatingActionButton(
-                onClick = onCreateClick,
-                modifier = Modifier.align(Alignment.BottomEnd).padding(16.dp),
-            ) {
-                Icon(Icons.Default.Add, contentDescription = "Create ${viewModel.route.label}")
-            }
+        SearchableRefreshableList(
+            items = objects,
+            itemKey = { it.id },
+            query = query,
+            onQueryChange = viewModel::onQueryChange,
+            searchPlaceholder = "Search ${viewModel.route.label.lowercase()}",
+            onRefresh = viewModel::refresh,
+            isRefreshing = isRefreshing,
+            loadingText = "Loading…",
+            emptyText = "Nothing cached yet - pull to sync",
+            createContentDescription = "Create ${viewModel.route.label}",
+            onCreateClick = onCreateClick,
+            modifier = Modifier.padding(padding),
+        ) { obj ->
+            ObjectRow(
+                obj = obj,
+                icon = rowIcon,
+                iconTint = rowColor,
+                highlightQuery = highlightQuery,
+                onClick = { onObjectClick(obj.id) },
+            )
         }
     }
 }

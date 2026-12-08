@@ -10,6 +10,7 @@ import dev.pschmitt.nyetbox.data.repository.DeviceTypeRepository
 import dev.pschmitt.nyetbox.data.repository.SettingsRepository
 import dev.pschmitt.nyetbox.sync.SyncScheduler
 import dev.pschmitt.nyetbox.sync.SyncStatusRepository
+import dev.pschmitt.nyetbox.ui.common.OFFLINE_REFRESH_MESSAGE
 import javax.inject.Inject
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -31,7 +32,7 @@ class DeviceListViewModel
 constructor(
     private val deviceRepository: DeviceRepository,
     private val deviceTypeRepository: DeviceTypeRepository,
-    settingsRepository: SettingsRepository,
+    private val settingsRepository: SettingsRepository,
     private val syncScheduler: SyncScheduler,
     syncStatusRepository: SyncStatusRepository,
 ) : ViewModel() {
@@ -73,6 +74,10 @@ constructor(
     }
 
     fun refresh() {
+        if (settingsRepository.offlineMode.value) {
+            _errorMessage.value = OFFLINE_REFRESH_MESSAGE
+            return
+        }
         syncScheduler.syncNow()
     }
 

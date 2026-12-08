@@ -61,6 +61,7 @@ import dev.pschmitt.nyetbox.data.api.NAMED_API_TOKEN_PREFIX
 import dev.pschmitt.nyetbox.data.api.composeNamedApiToken
 import dev.pschmitt.nyetbox.data.api.parseNamedApiToken
 import dev.pschmitt.nyetbox.scanner.NetBoxTarget
+import dev.pschmitt.nyetbox.ui.common.centeredMaxWidth
 
 private enum class TokenEntryMode {
     Split,
@@ -202,6 +203,7 @@ fun OnboardingScreen(
                 Modifier.padding(padding)
                     .padding(24.dp)
                     .fillMaxSize()
+                    .centeredMaxWidth()
                     // Edge-to-edge (enableEdgeToEdge() in MainActivity) opts out of the legacy
                     // windowSoftInputMode=adjustResize behavior, so without this the keyboard
                     // overlaps the fields below the fold instead of the content shifting up.

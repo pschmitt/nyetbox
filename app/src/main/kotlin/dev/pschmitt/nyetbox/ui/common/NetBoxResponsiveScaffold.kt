@@ -6,13 +6,26 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.compositionLocalOf
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import dev.pschmitt.nyetbox.ui.navigation.Route
 
 /** True while a screen is being laid out with the tablet navigation rail. */
@@ -41,9 +54,23 @@ fun NetBoxResponsiveScaffold(
     BoxWithConstraints(modifier = modifier.fillMaxSize()) {
         val useNavigationRail = maxWidth >= 600.dp
         CompositionLocalProvider(LocalUseNavigationRail provides useNavigationRail) {
+            val appMessageHost = remember { SnackbarHostState() }
+            val pendingMessage by AppMessages.pending.collectAsState()
+            val lifecycleState by
+                LocalLifecycleOwner.current.lifecycle.currentStateFlow.collectAsState()
+            // Show a message posted by a screen that was just popped, but only once this screen is
+            // actually resumed (not while it is still the one animating away).
+            LaunchedEffect(pendingMessage, lifecycleState) {
+                if (pendingMessage != null && lifecycleState == Lifecycle.State.RESUMED) {
+                    AppMessages.take()?.let { appMessageHost.showSnackbar(it) }
+                }
+            }
             Scaffold(
                 topBar = topBar,
-                snackbarHost = snackbarHost,
+                snackbarHost = {
+                    snackbarHost()
+                    SnackbarHost(appMessageHost)
+                },
                 bottomBar = { if (!useNavigationRail) bottomBar() },
             ) { padding ->
                 Row(Modifier.fillMaxSize()) {
@@ -63,3 +90,13 @@ fun NetBoxResponsiveScaffold(
         }
     }
 }
+
+/** Widest a single-column content area (detail, settings, forms) grows on tablets. */
+val ContentMaxWidth = 840.dp
+
+/**
+ * Centers this element horizontally and caps its width at [max]. Apply after any `fillMaxSize()` /
+ * inset padding so wide tablet windows don't stretch single-column content edge to edge.
+ */
+fun Modifier.centeredMaxWidth(max: Dp = ContentMaxWidth): Modifier =
+    this.wrapContentWidth(Alignment.CenterHorizontally).widthIn(max = max).fillMaxWidth()

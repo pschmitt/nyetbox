@@ -1,18 +1,15 @@
 package dev.pschmitt.nyetbox.ui.devices
 
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.ChevronRight
 import androidx.compose.material.icons.filled.Menu
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -36,13 +33,12 @@ import dev.pschmitt.nyetbox.data.db.DeviceEntity
 import dev.pschmitt.nyetbox.data.repository.parseGlobalSearchQuery
 import dev.pschmitt.nyetbox.ui.common.AssetTagBadge
 import dev.pschmitt.nyetbox.ui.common.MissingAssetTagBadge
-import dev.pschmitt.nyetbox.ui.common.ModernSearchField
 import dev.pschmitt.nyetbox.ui.common.NetBoxBottomBar
 import dev.pschmitt.nyetbox.ui.common.NetBoxResponsiveScaffold
 import dev.pschmitt.nyetbox.ui.common.RemoteThumbnail
 import dev.pschmitt.nyetbox.ui.common.SearchHighlightedText
+import dev.pschmitt.nyetbox.ui.common.SearchableRefreshableList
 import dev.pschmitt.nyetbox.ui.common.StatusChip
-import dev.pschmitt.nyetbox.ui.common.SuppressiblePullToRefreshBox
 import dev.pschmitt.nyetbox.ui.common.detailAccentFor
 import dev.pschmitt.nyetbox.ui.directory.AppIcons
 import dev.pschmitt.nyetbox.ui.navigation.Route
@@ -98,60 +94,30 @@ fun DeviceListScreen(
         },
         bottomBar = { NetBoxBottomBar(onNavigate = onNavigate) },
     ) { padding ->
-        Box(Modifier.padding(padding).fillMaxSize()) {
-            SuppressiblePullToRefreshBox(
-                // Keep the gesture active, but don't duplicate the global sync progress indicator.
-                isRefreshing = false,
-                onRefresh = viewModel::refresh,
-                modifier = Modifier.fillMaxSize(),
-            ) {
-                Column(Modifier.fillMaxSize()) {
-                    ModernSearchField(
-                        value = query,
-                        onValueChange = viewModel::onQueryChange,
-                        placeholder = "Search devices",
-                        modifier =
-                            Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp),
-                    )
-                    if (devices.isEmpty()) {
-                        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                            Text(
-                                if (isRefreshing) "Loading devices…"
-                                else "No devices cached yet - pull to sync",
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            )
-                        }
-                    } else {
-                        LazyColumn(
-                            state = listState,
-                            modifier = Modifier.weight(1f).testTag("e2e-device-list"),
-                            contentPadding = PaddingValues(horizontal = 16.dp, vertical = 4.dp),
-                            verticalArrangement = Arrangement.spacedBy(10.dp),
-                        ) {
-                            items(
-                                items = devices,
-                                key = { it.id },
-                                contentType = { "device-row" },
-                            ) { device ->
-                                DeviceRow(
-                                    device = device,
-                                    frontImageUrl =
-                                        deviceTypeImages[device.deviceTypeId]?.frontImageUrl,
-                                    fallbackTint = rowColor,
-                                    highlightQuery = highlightQuery,
-                                    onClick = { onDeviceClick(device.id) },
-                                )
-                            }
-                        }
-                    }
-                }
-            }
-            FloatingActionButton(
-                onClick = onCreateClick,
-                modifier = Modifier.align(Alignment.BottomEnd).padding(16.dp),
-            ) {
-                Icon(Icons.Default.Add, contentDescription = "Create device")
-            }
+        SearchableRefreshableList(
+            items = devices,
+            itemKey = { it.id },
+            query = query,
+            onQueryChange = viewModel::onQueryChange,
+            searchPlaceholder = "Search devices",
+            onRefresh = viewModel::refresh,
+            isRefreshing = isRefreshing,
+            loadingText = "Loading devices…",
+            emptyText = "No devices cached yet - pull to sync",
+            createContentDescription = "Create device",
+            onCreateClick = onCreateClick,
+            modifier = Modifier.padding(padding),
+            listModifier = Modifier.testTag("e2e-device-list"),
+            listState = listState,
+            itemContentType = { "device-row" },
+        ) { device ->
+            DeviceRow(
+                device = device,
+                frontImageUrl = deviceTypeImages[device.deviceTypeId]?.frontImageUrl,
+                fallbackTint = rowColor,
+                highlightQuery = highlightQuery,
+                onClick = { onDeviceClick(device.id) },
+            )
         }
     }
 }

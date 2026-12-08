@@ -33,6 +33,7 @@ import dev.pschmitt.nyetbox.data.repository.isTopologyPluginModel
 import dev.pschmitt.nyetbox.data.schema.NetBoxRef
 import dev.pschmitt.nyetbox.data.topology.TopologyGraph
 import dev.pschmitt.nyetbox.sync.TargetedSyncEngine
+import dev.pschmitt.nyetbox.ui.common.OFFLINE_REFRESH_MESSAGE
 import dev.pschmitt.nyetbox.ui.common.REFRESH_QUEUED_TOAST
 import dev.pschmitt.nyetbox.ui.common.shouldShowRefreshQueuedToast
 import dev.pschmitt.nyetbox.ui.common.targetedSyncToast
@@ -445,7 +446,12 @@ constructor(
      * part of that generic link graph, so they're refreshed alongside it here.
      */
     fun refresh(showConfirmation: Boolean = false) {
-        if (settingsRepository.offlineMode.value) return
+        if (settingsRepository.offlineMode.value) {
+            // Only tell the user when they asked for a refresh (pull / menu), not for the silent
+            // post-upload refresh.
+            if (showConfirmation) _errorMessage.value = OFFLINE_REFRESH_MESSAGE
+            return
+        }
         viewModelScope.launch {
             if (shouldShowRefreshQueuedToast(showConfirmation, offlineMode = false)) {
                 _refreshToastMessage.value = REFRESH_QUEUED_TOAST
@@ -581,7 +587,10 @@ constructor(
             documentRepository
                 .delete(document.id, settingsRepository.offlineMode.value)
                 .onSuccess { _documentDeleteResult.value = it }
-                .onFailure { Timber.w(it, "Couldn't delete NetBox document %d", document.id) }
+                .onFailure {
+                    Timber.w(it, "Couldn't delete NetBox document %d", document.id)
+                    _errorMessage.value = it.message ?: "Couldn't delete document"
+                }
             _isDeleting.value = false
         }
     }

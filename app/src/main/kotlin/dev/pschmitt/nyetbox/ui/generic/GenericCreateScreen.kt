@@ -1,5 +1,6 @@
 package dev.pschmitt.nyetbox.ui.generic
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -48,6 +49,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -64,8 +66,10 @@ import dev.pschmitt.nyetbox.data.repository.CreateFieldDefinition
 import dev.pschmitt.nyetbox.data.repository.choiceSearchFieldLabel
 import dev.pschmitt.nyetbox.data.repository.choiceSearchHint
 import dev.pschmitt.nyetbox.data.repository.choiceSearchMatches
+import dev.pschmitt.nyetbox.ui.common.DiscardChangesDialog
 import dev.pschmitt.nyetbox.ui.common.NyetboxSectionCard
 import dev.pschmitt.nyetbox.ui.common.RemoteThumbnail
+import dev.pschmitt.nyetbox.ui.common.centeredMaxWidth
 import dev.pschmitt.nyetbox.ui.directory.AppIcons
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -88,12 +92,27 @@ fun GenericCreateScreen(
         createdId?.let { onCreated(viewModel.route.endpointPath, it, createdDisplay) }
     }
 
+    val isDirty by viewModel.isDirty.collectAsStateWithLifecycle()
+    var showDiscardDialog by rememberSaveable { mutableStateOf(false) }
+    val guardBack = isDirty && createdId == null
+    val requestBack: () -> Unit = { if (guardBack) showDiscardDialog = true else onBack() }
+    BackHandler(enabled = guardBack) { showDiscardDialog = true }
+    if (showDiscardDialog) {
+        DiscardChangesDialog(
+            onDiscard = {
+                showDiscardDialog = false
+                onBack()
+            },
+            onKeepEditing = { showDiscardDialog = false },
+        )
+    }
+
     Scaffold(
         topBar = {
             TopAppBar(
                 title = { Text("Create ${viewModel.route.label}") },
                 navigationIcon = {
-                    IconButton(onClick = onBack) {
+                    IconButton(onClick = requestBack) {
                         Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
                     }
                 },
@@ -111,7 +130,7 @@ fun GenericCreateScreen(
                 }
             else ->
                 LazyColumn(
-                    modifier = Modifier.padding(padding).fillMaxSize(),
+                    modifier = Modifier.padding(padding).fillMaxSize().centeredMaxWidth(),
                     contentPadding = PaddingValues(16.dp),
                     verticalArrangement = Arrangement.spacedBy(16.dp),
                 ) {

@@ -20,3 +20,5 @@ internal fun targetedSyncToast(primarySucceeded: Boolean, failureCount: Int): St
         failureCount == 1 -> "Synced with 1 issue"
         else -> "Synced with $failureCount issues"
     }
+
+internal const val OFFLINE_REFRESH_MESSAGE = "Offline mode is on - showing cached data"

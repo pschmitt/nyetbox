@@ -109,7 +109,7 @@ fun PendingChangesScreen(
                 item {
                     Button(onClick = { confirmAll = true }) {
                         Icon(Icons.Default.DeleteSweep, contentDescription = null)
-                        Text(" Revert all")
+                        Text("Revert all", modifier = Modifier.padding(start = 8.dp))
                     }
                 }
                 items(changes, key = { "${it.endpointPath}:${it.id}" }) { change ->

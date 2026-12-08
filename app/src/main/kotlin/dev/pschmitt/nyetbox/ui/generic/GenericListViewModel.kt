@@ -10,6 +10,7 @@ import dev.pschmitt.nyetbox.data.repository.GenericObjectRepository
 import dev.pschmitt.nyetbox.data.repository.SettingsRepository
 import dev.pschmitt.nyetbox.sync.SyncScheduler
 import dev.pschmitt.nyetbox.sync.SyncStatusRepository
+import dev.pschmitt.nyetbox.ui.common.OFFLINE_REFRESH_MESSAGE
 import dev.pschmitt.nyetbox.ui.navigation.Route
 import javax.inject.Inject
 import kotlinx.coroutines.Dispatchers
@@ -32,7 +33,7 @@ class GenericListViewModel
 constructor(
     savedStateHandle: SavedStateHandle,
     private val repository: GenericObjectRepository,
-    settingsRepository: SettingsRepository,
+    private val settingsRepository: SettingsRepository,
     private val syncScheduler: SyncScheduler,
     syncStatusRepository: SyncStatusRepository,
 ) : ViewModel() {
@@ -76,6 +77,10 @@ constructor(
     }
 
     fun refresh() {
+        if (settingsRepository.offlineMode.value) {
+            _errorMessage.value = OFFLINE_REFRESH_MESSAGE
+            return
+        }
         syncScheduler.syncNow()
     }
 

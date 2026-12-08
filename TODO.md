@@ -3,6 +3,105 @@
 Running backlog/changelog for Nyetbox. One `## NBC-N:` entry per feature or fix,
 numbered sequentially (never reuse or renumber an id). See `AGENTS.md` for the full convention.
 
+## NBC-467: scanner opens results cache-first
+
+- [x] `ScannerViewModel` no longer awaits `refreshDevice`/`refreshObject` before emitting `Found`;
+      direct-id targets open the detail screen immediately and refresh in the background (skipped
+      in offline mode).
+- [x] Asset-tag lookups read Room first; a cache miss falls back to a live lookup bounded by
+      `withTimeoutOrNull(3s)` and skipped in offline mode.
+
+Status: done, 2026-12-09 - compiles and unit tests pass on the remote build host. Not exercised on
+a physical device.
+
+## NBC-468: scanner only accepts codes of a configured server
+
+- [x] `NetBoxUrlParser.classifyScan` requires an http(s) URL's host to match a configured server
+      profile; bare integers are rejected for camera scans (`parse` still accepts them for deep
+      links and manual entry).
+- [x] A code of another configured server shows "This code belongs to server X" with a
+      "Switch to X" action that switches the cache and re-resolves the code; an unknown host shows
+      a "different NetBox server" message.
+- [x] Parser unit tests (active/other/unknown host, no servers configured, bare integer, deep
+      link, asset tag).
+
+Status: done, 2026-12-09 - parser covered by unit tests (pass on the remote build host); the
+overlay and switch action were not exercised on a device.
+
+## NBC-469: scanner feedback and one-tap "scan next"
+
+- [x] Error overlay text is white on the scrim instead of `onErrorContainer`.
+- [x] Haptic confirm on success, reject on failure (`LocalHapticFeedback`).
+- [x] Camera permission denied shows "Grant permission" and "Open app settings" buttons; the
+      permission is re-checked on resume.
+- [x] The same raw code is ignored for 4s after an error overlay is dismissed (no flash loop).
+- [x] The scanner stays on the back stack under the detail screen, so Back is a one-tap
+      "scan next" (a dedicated top-bar action was not added).
+
+Status: mostly done, 2026-12-09 - compiles; not verified on a physical device (haptics, permission
+flow and back-stack behaviour in particular).
+
+## NBC-470: offline and empty-state feedback in lists and detail screens
+
+- [x] Pull-to-refresh / refresh menu in offline mode shows "Offline mode is on - showing cached
+      data" on the detail screens and lists instead of silently returning.
+- [x] The empty state sits inside the `LazyColumn`, so "pull to sync" can be pulled.
+- [x] A non-blank query with no results shows "No matches for “q”".
+
+Status: done, 2026-12-09 - compiles and unit tests pass; not exercised on a device.
+
+## NBC-471: delete feedback and shared delete dialog
+
+- [x] Deleting an object posts "Deleted" / "Deletion queued - will sync when online" (via
+      `AppMessages`, shown by the next resumed `NetBoxResponsiveScaffold`) instead of popping
+      silently.
+- [x] Failed document deletion on the device screen surfaces an error message.
+- [x] The device and generic detail refresh confirmation uses the snackbar instead of a Toast.
+- [x] Shared `DeleteConfirmationDialog` replaces the two duplicated dialogs.
+
+Status: done, 2026-12-09 - compiles and unit tests pass; not exercised on a device.
+
+## NBC-472: list FAB clearance and shared list body
+
+- [x] 88dp bottom content padding so the last row clears the FAB.
+- [x] Device and generic lists share `SearchableRefreshableList` (search field, pull-to-refresh,
+      empty state, FAB).
+
+Status: done, 2026-12-09 - compiles; layout not checked on a device.
+
+## NBC-473: detail UI state survives rotation
+
+- [x] Dialog/sheet flags and ids in the device and generic detail screens use `rememberSaveable`;
+      print request, journal entry and image attachment use small savers
+      (`ui/common/DetailStateSavers.kt`).
+- [ ] The full-screen image viewer (list of items + index) is still plain `remember`.
+
+Status: mostly done, 2026-12-09 - compiles; restore behaviour not exercised on a device.
+
+## NBC-474: unsaved input guard
+
+- [x] Create screen: back (system and app bar) asks "Discard changes?" when any field differs from
+      its initial value (`GenericCreateViewModel.isDirty`).
+- [x] Focused-edit dialog no longer dismisses on outside tap and asks before discarding a changed
+      value; the review dialog also ignores outside taps.
+
+Status: done, 2026-12-09 - compiles; not exercised on a device.
+
+## NBC-475: tablet max content width
+
+- [x] `centeredMaxWidth()` (840dp) applied to detail screens (via `ItemDetailScaffold`), settings,
+      create/add screens and onboarding. Lists and the scanner stay full width; no list-detail.
+
+Status: done, 2026-12-09 - compiles; not checked on the tablet.
+
+## NBC-476: theme-derived colors for rack view and status chip
+
+- [x] Rack elevation block colors and text derive from `MaterialTheme.colorScheme`.
+- [x] `StatusChip` uses theme container/on-container colors (no hardcoded inventory color).
+- [x] Pending changes "Revert all" uses proper icon spacing instead of a leading space.
+
+Status: done, 2026-12-09 - compiles; dark mode not checked visually.
+
 ## NBC-456: privacy-conscious Sentry crash reporting
 
 - [x] Add optional crash reporting with an in-app control, offline-mode support, and event scrubbing.

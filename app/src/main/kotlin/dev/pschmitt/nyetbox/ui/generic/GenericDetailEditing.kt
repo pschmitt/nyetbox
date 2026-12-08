@@ -47,6 +47,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -54,7 +55,9 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.window.DialogProperties
 import dev.pschmitt.nyetbox.data.repository.choiceSearchHint
+import dev.pschmitt.nyetbox.ui.common.DiscardChangesDialog
 import dev.pschmitt.nyetbox.ui.common.NyetboxCard
 import dev.pschmitt.nyetbox.ui.common.NyetboxSectionCard
 
@@ -70,6 +73,7 @@ internal fun EditDiffDialog(
     val fieldsByKey = fields.associateBy { it.key }
     AlertDialog(
         onDismissRequest = onDismiss,
+        properties = DialogProperties(dismissOnClickOutside = false),
         icon = { Icon(Icons.Default.Edit, contentDescription = null) },
         title = { Text("Review changes") },
         text = {
@@ -524,8 +528,23 @@ internal fun FocusedEditFieldDialog(
     onDismiss: () -> Unit,
     onReview: (String) -> Unit,
 ) {
+    val initialValue = remember(field.key) { value }
+    val isDirty = value != initialValue
+    var showDiscardDialog by rememberSaveable { mutableStateOf(false) }
+    val requestDismiss: () -> Unit = { if (isDirty) showDiscardDialog = true else onDismiss() }
+    if (showDiscardDialog) {
+        DiscardChangesDialog(
+            onDiscard = {
+                showDiscardDialog = false
+                onDismiss()
+            },
+            onKeepEditing = { showDiscardDialog = false },
+        )
+    }
     AlertDialog(
-        onDismissRequest = onDismiss,
+        onDismissRequest = requestDismiss,
+        // A stray tap outside must never throw away typed input.
+        properties = DialogProperties(dismissOnClickOutside = false),
         icon = { Icon(Icons.Default.Edit, contentDescription = null) },
         title = { Text("Edit ${field.label}") },
         text = {
@@ -541,7 +560,7 @@ internal fun FocusedEditFieldDialog(
             )
         },
         dismissButton = {
-            TextButton(onClick = onDismiss) {
+            TextButton(onClick = requestDismiss) {
                 Icon(Icons.Default.Close, contentDescription = null)
                 Spacer(Modifier.width(6.dp))
                 Text("Cancel")
