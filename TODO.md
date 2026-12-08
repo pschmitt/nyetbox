@@ -102,6 +102,145 @@ Status: done, 2026-12-09 - compiles; not checked on the tablet.
 
 Status: done, 2026-12-09 - compiles; dark mode not checked visually.
 
+## NBC-466: server switch, profile edit and migration hygiene
+
+DynamicDaoProxy resolves the active database per call, but the server switch flipped database and
+credentials in separate steps; editing a profile to a different NetBox host kept the old host's
+cache and outbox; and Room migrations 17-19 only backfill their columns on a full sync that nothing
+forced.
+
+- [x] `CacheDatabaseManager.switchTo(profile, afterSwitch)` runs the credential switch inside the
+      same lock as the database swap; `SettingsViewModel` switch/add/rollback use it.
+- [x] Editing a profile's base URL to a different host wipes that profile's cache DB (rows, outbox,
+      sync state), media files and sync timestamps (`CacheDatabaseManager.reset`,
+      `SettingsRepository.resetSyncState`) and cancels running sync - only after the new server
+      answered, so a failed edit is rolled back with the old cache intact.
+- [x] First launch after the upgrade drops every profile's `last_full_sync_at` (Room cannot reach
+      the preferences from a migration) so the next pass is full and backfills `relatedObjectId` /
+      `frontImageUrl`.
+- [x] Migration 19 -> 20 (`MIGRATION_19_20`), exported schemas `19.json`/`20.json`,
+      `Migration19To20Test` (MigrationTestHelper, instrumentation - compiled, not run).
+- [ ] Warn in the edit-server dialog when queued changes would be discarded (`updateWipesCache` /
+      `queuedMutationCount` are exposed on the view model; the dialog UI is not wired).
+- [ ] Capture the server id at request start in refreshObject/targeted sync/global-search
+      refresh/pending submits and drop results if it changed (the atomic switch narrows the window
+      to one critical section; in-flight requests started before the switch can still land).
+
+Status: mostly done, 2026-12-09 - remote unit tests and `compileDebugKotlin` /
+`compileDebugAndroidTestKotlin` green; `SyncReliabilityTest` covers the host-change and
+timestamp-reset helpers. The wipe path and the instrumentation migration test were not exercised on
+a device. Only `19.json`/`20.json` were regenerated; `16`-`18.json` were never exported.
+
+## NBC-465: atomic cache rewrites, cancellation and 404 handling
+
+- [x] Delete-then-insert rewrites are single Room transactions: `NetBoxModelDao.replaceAll`
+      (directory refresh), `ImageAttachmentDao.replaceFor`/`replaceForObjectType`, and the outbox's
+      two-table writes (`PendingEditDao.putPendingAndCache`, `dropPendingAndCache`, `completeCreate`,
+      ...), including `queueCreate`.
+- [x] `refreshStats` rethrows `CancellationException` instead of swallowing it.
+- [x] `refreshObject`/`refreshDevice` delete the cached row on a 404 (unless it has a pending
+      change).
+- [x] A failing topology refresh now counts as a sync failure like every other step.
+
+Status: **done**, 2026-12-09 - remote unit tests green (`ListSyncTest` covers the 404 handling, the
+outbox tests exercise the transactional writes through the fake DAO); the Room-generated
+`@Transaction` bodies compile via KSP but were not run against a real database.
+
+## NBC-464: incremental fallback only on a rejected filter; smarter retries
+
+- [x] The unfiltered full fetch after a failed incremental one now happens only on HTTP 400/422
+      (`isFilterRejection`); a timeout, 5xx or auth error is reported as the failure it is.
+- [x] A list page that fails with an I/O error is retried once with a 50-row limit
+      (`fetchPageWithRetry`), for objects and devices.
+- [x] The main OkHttp client's read timeout is 30s (was the 10s default).
+
+Status: **done**, 2026-12-09 - remote unit tests green (`ListSyncTest` covers the retry, the
+no-retry-on-HTTP-error rule and the filter-rejection classification).
+
+## NBC-463: permanent endpoint failures no longer fail every pass
+
+- [x] A 401/403/404 on a model list endpoint is recorded per endpoint (`sync_state`), the endpoint
+      is skipped for one full-sync interval (a manual sync retries it), and it is reported as a
+      warning in the sync history - it no longer counts as a failure, so `lastFullSyncAt` and
+      `recordSuccessfulSync` are no longer blocked.
+- [x] If every attempted model endpoint is refused (>= 3), that is still a failed pass (bad token).
+
+Status: **done**, 2026-12-09 - remote unit tests green (`SyncReliabilityTest` covers the skip
+window); the end-to-end pass against a real NetBox with a forbidden model was not exercised.
+
+## NBC-462: per-endpoint sync watermark
+
+`MAX(lastUpdated)` over the cache was the incremental watermark; local edits and search results
+could push it ahead of what the server had shown.
+
+- [x] New `sync_state` table (migration 19 -> 20) holds one watermark per endpoint (and the typed
+      devices cache), written only when that endpoint's walk completed, as the endpoint pass's start
+      time minus 2 minutes (`watermarkFor`).
+- [x] Incremental passes use it; no watermark means a full fetch. The old `maxLastUpdated` DAO
+      queries are gone.
+
+Status: **done**, 2026-12-09 - remote unit tests green (`SyncReliabilityTest.watermark...`); not
+exercised against a live NetBox.
+
+## NBC-461: outbox race between uploads and new edits
+
+- [x] One mutex serializes every outbox mutation (submitEdit, deleteObject, resolveConflict,
+      queueCreate, revert, and each `syncPending` upload step); `syncPending` re-reads the row under
+      the lock, so a second edit made during an in-flight upload is applied after it instead of being
+      deleted with it.
+
+Status: **done**, 2026-12-09 - remote unit tests green (`PendingEditOutboxTest` parks an upload in
+PATCH and checks the concurrent second edit lands).
+
+## NBC-460: idempotent creates and lost PATCH responses
+
+- [x] A queued create persists an in-flight marker (`inFlightAt`) before its POST; after an
+      interrupted attempt it first looks the object up by its identifying fields (name/slug/
+      model/serial/asset tag/... plus relation ids, verified client-side) and adopts a match instead
+      of re-POSTing. Bodies with no identifying text field cannot be reconciled and are re-POSTed.
+- [x] `submitCreate` queues with the marker after an I/O error or 5xx; post-POST cache/placeholder/
+      outbox steps are one transaction.
+- [x] `submitEdit` checks the server after an I/O error on PATCH and treats a matching copy as
+      applied; a 5xx queues the edit like a create; the sync pass applies the same "already
+      applied" check before declaring a conflict.
+
+Status: **done**, 2026-12-09 - remote unit tests green (`PendingEditOutboxTest`,
+`PendingEditSupportTest`); not exercised against a live NetBox.
+
+## NBC-459: rejected uploads are kept, explained and discardable
+
+- [x] A non-retryable 4xx on a queued create/edit/delete marks the row `rejected` with the HTTP
+      status and a body excerpt, reports it through `SyncIssueReporter`, and never retries it; 408,
+      429 and 5xx stay retryable. A rejected delete restores the object to the cache.
+- [x] `hasQueuedMutations()` ignores rejected rows. The pending-changes screen lists them with the
+      error and lets the user discard them (the existing revert).
+- [x] Negative local ids: when a queued create succeeds, references to its id in the other queued
+      rows are rewritten to the real id (`remapLocalId`); a dependent create waits while its parent
+      is queued and is rejected with a clear message if the parent was rejected.
+
+Status: **done**, 2026-12-09 - remote unit tests green (`PendingEditOutboxTest`,
+`PendingEditSupportTest`); the UI change was compiled but not looked at on a device.
+
+## NBC-458: sync and refresh must not clobber the local outbox
+
+- [x] Server rows (full/targeted sync, `refreshObject`, `refreshDevice`, global-search results)
+      are skipped for any (endpoint, id) with an outbox row (`upsert...RespectingPending`), so a
+      pending edit is not overwritten and a queued delete is not resurrected.
+- [x] `pruneStale` (objects and devices) excludes rows with an outbox row, so a queued create's
+      negative-id placeholder survives a full pass.
+
+Status: **done**, 2026-12-09 - remote unit tests green (`ListSyncTest.sync never overwrites...`);
+the SQL `NOT EXISTS` prune was compiled by Room but not run against a real database.
+
+## NBC-457: paging and pruning safety
+
+- [x] List walks advance the offset by the rows actually returned (objects and devices) instead of
+      by the requested page size, so a server that caps `limit` no longer skips rows.
+- [x] A full pass only prunes an endpoint when the rows fetched reach the server's reported
+      `count` (`ListSyncStats.isComplete`, `shouldPruneAfterFetch`).
+
+Status: **done**, 2026-12-09 - remote unit tests green (`ListSyncTest`, `SyncReliabilityTest`).
+
 ## NBC-456: privacy-conscious Sentry crash reporting
 
 - [x] Add optional crash reporting with an in-app control, offline-mode support, and event scrubbing.

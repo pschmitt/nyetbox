@@ -307,13 +307,17 @@ class PendingEditRepositoryTest {
         api: FakeApi,
         pending: FakePendingEditDao,
         objectDao: FakeNetBoxObjectDao,
-    ) =
-        PendingEditRepository(
+        reporter: SyncIssueReporter = SyncIssueReporter(),
+    ): PendingEditRepository {
+        pending.cacheSink = objectDao
+        return PendingEditRepository(
             api,
             pending,
             GenericObjectRepository(api, objectDao, json, SyncIssueReporter()),
             json,
+            reporter,
         )
+    }
 
     private fun server(name: String, version: String): JsonObject =
         JsonObject(
@@ -336,6 +340,17 @@ internal class FakeApi(
     var lastPatch: JsonObject? = null
     var lastCreate: JsonObject? = null
     var lastDelete: String? = null
+    var createCalls = 0
+    var listQueries = mutableListOf<Map<String, String>>()
+
+    /** What [listObjects] returns (e.g. the object a lost-response create already made). */
+    var listResults: List<JsonObject> = emptyList()
+
+    /** When set, [patchObject] suspends until it completes (an upload that is still in flight). */
+    var patchGate: kotlinx.coroutines.CompletableDeferred<Unit>? = null
+
+    /** Apply the PATCH on the server but still fail the call: a lost response. */
+    var applyThenFailPatch = false
     private var nextCreatedId = 101
 
     override suspend fun getAuthenticationCheck(): JsonObject = error("unused")
@@ -347,7 +362,10 @@ internal class FakeApi(
     override suspend fun listObjects(
         url: String,
         query: Map<String, String>,
-    ): PagedResponseDto<JsonObject> = error("unused")
+    ): PagedResponseDto<JsonObject> {
+        listQueries += query
+        return PagedResponseDto(count = listResults.size, results = listResults)
+    }
 
     override suspend fun getObject(url: String): JsonObject {
         failures[FakeApiOperation.Get]?.let { throw it }
@@ -363,6 +381,7 @@ internal class FakeApi(
     override suspend fun getSvg(url: String): okhttp3.ResponseBody = error("unused")
 
     override suspend fun patchObject(url: String, body: JsonObject): JsonObject {
+        patchGate?.await()
         failures[FakeApiOperation.Patch]?.let { throw it }
         lastPatch = body
         server =
@@ -372,10 +391,12 @@ internal class FakeApi(
                     putAll(body)
                 }
             )
+        if (applyThenFailPatch) throw IOException("response lost")
         return server
     }
 
     override suspend fun createObject(url: String, body: JsonObject): JsonObject {
+        createCalls++
         failures[FakeApiOperation.Create]?.let { throw it }
         lastCreate = body
         return JsonObject(
@@ -458,6 +479,43 @@ internal class FakePendingEditDao : PendingEditDao {
     override suspend fun delete(endpointPath: String, id: Int) {
         edits.remove(endpointPath to id)
     }
+
+    override suspend fun clear() {
+        edits.clear()
+    }
+
+    override fun observeQueuedAndRejected(): Flow<List<PendingEditEntity>> =
+        flowOf(edits.values.filter { it.state in QUEUED_OR_REJECTED })
+
+    override fun observeRejectedCount(): Flow<Int> =
+        flowOf(edits.values.count { it.state == PendingEditEntity.REJECTED })
+
+    override suspend fun getQueuedAndRejected(): List<PendingEditEntity> =
+        edits.values.filter { it.state in QUEUED_OR_REJECTED }
+
+    override suspend fun getAllWithId(id: Int): List<PendingEditEntity> =
+        edits.values.filter { it.id == id }
+
+    /** Where the cache half of a transactional outbox write lands (the repository's object DAO). */
+    var cacheSink: NetBoxObjectDao? = null
+
+    override suspend fun upsertCached(obj: NetBoxObjectEntity) {
+        cacheSink?.upsert(obj)
+    }
+
+    override suspend fun deleteCached(endpointPath: String, id: Int) {
+        cacheSink?.delete(endpointPath, id)
+    }
+
+    private companion object {
+        val QUEUED_OR_REJECTED =
+            setOf(
+                PendingEditEntity.QUEUED,
+                PendingEditEntity.CREATE_QUEUED,
+                PendingEditEntity.DELETE_QUEUED,
+                PendingEditEntity.REJECTED,
+            )
+    }
 }
 
 internal class FakeNetBoxObjectDao : NetBoxObjectDao {
@@ -526,7 +584,11 @@ internal class FakeNetBoxObjectDao : NetBoxObjectDao {
 
     override suspend fun getAll(): List<NetBoxObjectEntity> = listOfNotNull(last)
 
-    override suspend fun maxLastUpdated(endpointPath: String): String? = null
+    /** (endpoint, id) pairs the fake reports as having an outbox row. */
+    var pending: Set<Pair<String, Int>> = emptySet()
+
+    override suspend fun pendingIds(endpointPath: String): List<Int> =
+        pending.filter { it.first == endpointPath }.map { it.second }
 
     override suspend fun pruneStale(endpointPath: String, cutoff: Long) = Unit
 }

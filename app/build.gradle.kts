@@ -51,6 +51,11 @@ android {
     compileSdk = 37
     buildToolsVersion = "37.0.0"
 
+    sourceSets {
+        // Exported Room schemas, so MigrationTestHelper can open the historical versions.
+        getByName("androidTest").assets.srcDir("$projectDir/schemas")
+    }
+
     lint {
         // Keep the known legacy findings visible without blocking CI; new findings still fail
         // the gate. Remove entries as the underlying permission/API/accessibility issues are fixed.
@@ -235,5 +240,6 @@ dependencies {
     androidTestImplementation(libs.androidx.test.runner)
     androidTestImplementation(libs.androidx.test.uiautomator)
     androidTestImplementation(libs.androidx.espresso.core)
+    androidTestImplementation(libs.androidx.room.testing)
     androidTestImplementation(libs.fastlane.screengrab)
 }

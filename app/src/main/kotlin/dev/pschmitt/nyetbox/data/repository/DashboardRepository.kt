@@ -15,6 +15,7 @@ import dev.pschmitt.nyetbox.data.schema.jsonInt
 import dev.pschmitt.nyetbox.data.schema.jsonString
 import javax.inject.Inject
 import javax.inject.Singleton
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 import kotlinx.serialization.json.Json
@@ -175,6 +176,8 @@ constructor(
     suspend fun refreshStats(): Result<Int> = runCatching {
         val entities = STAT_ENDPOINTS.mapNotNull { (endpointPath, label) ->
             runCatching { api.listObjects(endpointPath, mapOf("limit" to "1")).count }
+                // A stopped sync is not a stat that failed to load: let it propagate (NBC-465).
+                .onFailure { if (it is CancellationException) throw it }
                 .getOrNull()
                 ?.let { count ->
                     DashboardStatEntity(endpointPath, label, count, System.currentTimeMillis())

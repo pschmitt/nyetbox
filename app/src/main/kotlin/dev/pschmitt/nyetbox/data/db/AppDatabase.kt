@@ -20,8 +20,9 @@ import androidx.room.RoomDatabase
             RackElevationEntity::class,
             NewsItemEntity::class,
             CableTraceEntity::class,
+            SyncStateEntity::class,
         ],
-    version = 19,
+    version = 20,
     exportSchema = true,
 )
 abstract class AppDatabase : RoomDatabase() {
@@ -52,4 +53,6 @@ abstract class AppDatabase : RoomDatabase() {
     abstract fun newsDao(): NewsDao
 
     abstract fun cableTraceDao(): CableTraceDao
+
+    abstract fun syncStateDao(): SyncStateDao
 }

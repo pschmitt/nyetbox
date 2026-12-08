@@ -7,8 +7,10 @@ import dev.pschmitt.nyetbox.data.db.DeviceEntity
 import dev.pschmitt.nyetbox.data.db.DeviceLookup
 import javax.inject.Inject
 import javax.inject.Singleton
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
+import retrofit2.HttpException
 import timber.log.Timber
 
 /**
@@ -42,11 +44,21 @@ class DeviceRepository @Inject constructor(private val api: NetBoxApi, private v
     /** See [DeviceLookup] - backs dashboard/search list-row thumbnail, asset tag, and status. */
     fun observeDeviceLookup(): Flow<List<DeviceLookup>> = dao.observeLookup()
 
-    suspend fun refreshDevice(id: Int): Result<DeviceEntity> = runCatching {
-        val entity = api.getDevice(id).toEntity()
-        dao.upsert(entity)
-        entity
-    }
+    /** Pending local changes are never overwritten (NBC-458); a 404 drops the cached row. */
+    suspend fun refreshDevice(id: Int): Result<DeviceEntity> =
+        try {
+            val entity = api.getDevice(id).toEntity()
+            Result.success(
+                if (dao.upsertRespectingPending(entity)) entity else dao.getById(id) ?: entity
+            )
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (error: Exception) {
+            if (error is HttpException && error.code() == 404 && id !in dao.pendingDeviceIds()) {
+                dao.deleteById(id)
+            }
+            Result.failure(error)
+        }
 
     /**
      * Resolves a scanner asset-tag payload from Room first, then performs a narrow best-effort API
@@ -73,31 +85,36 @@ class DeviceRepository @Inject constructor(private val api: NetBoxApi, private v
      * about.
      */
     suspend fun syncAll(pageSize: Int = 200, lastUpdatedGte: String? = null): Result<Int> =
-        runCatching {
-            var offset = 0
-            var total = 0
-            while (true) {
-                val page =
+        syncAllWithStats(pageSize, lastUpdatedGte).map { it.upserted }
+
+    /** See [GenericObjectRepository.syncAllWithStats] - same paging and completeness contract. */
+    suspend fun syncAllWithStats(
+        pageSize: Int = 200,
+        lastUpdatedGte: String? = null,
+    ): Result<ListSyncStats> = runCatching {
+        var offset = 0
+        var total = 0
+        var reported = 0
+        while (true) {
+            val page =
+                fetchPageWithRetry(pageSize) { limit ->
                     api.listDevices(
-                        limit = pageSize,
+                        limit = limit,
                         offset = offset,
                         lastUpdatedGte = lastUpdatedGte,
                     )
-                if (page.results.isEmpty()) break
-                dao.upsertAll(page.results.map { it.toEntity() })
-                total += page.results.size
-                offset += pageSize
-                if (page.next == null) break
-            }
-            Timber.i("Synced %d devices", total)
-            total
+                }
+            reported = page.count
+            if (page.results.isEmpty()) break
+            dao.upsertAllRespectingPending(page.results.map { it.toEntity() })
+            total += page.results.size
+            // Advance by what the server actually returned, not by the requested page size.
+            offset += page.results.size
+            if (page.next == null) break
         }
-
-    /**
-     * The incremental-sync watermark - see
-     * [dev.pschmitt.nyetbox.data.db.NetBoxObjectDao.maxLastUpdated].
-     */
-    suspend fun lastUpdatedWatermark(): String? = dao.maxLastUpdated()
+        Timber.i("Synced %d devices", total)
+        ListSyncStats(upserted = total, fetched = total, reportedCount = reported)
+    }
 
     /** See [dev.pschmitt.nyetbox.data.db.NetBoxObjectDao.pruneStale]. */
     suspend fun pruneStale(cutoff: Long) {

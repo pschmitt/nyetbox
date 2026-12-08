@@ -300,3 +300,31 @@ val MIGRATION_18_19 =
             db.execSQL("ALTER TABLE `netbox_objects` ADD COLUMN `frontImageUrl` TEXT")
         }
     }
+
+/**
+ * Sync reliability (NBC-457..466): the per-endpoint sync bookkeeping table (incremental watermark
+ * and permanent-failure state), plus the outbox's rejection message and create in-flight marker.
+ *
+ * The full-sync timestamp is not a Room value (it lives in the server-scoped preferences), so it
+ * cannot be reset here: `SettingsRepository` resets it on the first launch after this upgrade, so
+ * the next pass is a full one that backfills the `relatedObjectId` / `frontImageUrl` columns added
+ * by migrations 17-19 and seeds the new watermarks.
+ */
+val MIGRATION_19_20 =
+    object : Migration(19, 20) {
+        override fun migrate(db: SupportSQLiteDatabase) {
+            db.execSQL("ALTER TABLE `pending_edits` ADD COLUMN `errorMessage` TEXT")
+            db.execSQL("ALTER TABLE `pending_edits` ADD COLUMN `inFlightAt` INTEGER")
+            db.execCreateTable(
+                """
+                CREATE TABLE IF NOT EXISTS `sync_state` (
+                    `endpointPath` TEXT NOT NULL,
+                    `watermark` TEXT,
+                    `failureCode` INTEGER,
+                    `failureAt` INTEGER,
+                    PRIMARY KEY(`endpointPath`)
+                )
+                """
+            )
+        }
+    }

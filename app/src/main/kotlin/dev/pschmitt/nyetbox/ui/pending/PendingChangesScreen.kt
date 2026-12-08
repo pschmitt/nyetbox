@@ -14,6 +14,7 @@ import androidx.compose.material.icons.filled.AddCircle
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.DeleteSweep
 import androidx.compose.material.icons.filled.Edit
+import androidx.compose.material.icons.filled.ErrorOutline
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -34,6 +35,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -117,7 +119,9 @@ fun PendingChangesScreen(
                         NyetboxListItem(
                             leadingContent = {
                                 Icon(
-                                    if (change.state == PendingEditEntity.CREATE_QUEUED) {
+                                    if (change.state == PendingEditEntity.REJECTED) {
+                                        Icons.Default.ErrorOutline
+                                    } else if (change.state == PendingEditEntity.CREATE_QUEUED) {
                                         Icons.Default.AddCircle
                                     } else if (change.state == PendingEditEntity.DELETE_QUEUED) {
                                         Icons.Default.Delete
@@ -127,13 +131,25 @@ fun PendingChangesScreen(
                             },
                             headlineContent = { Text(viewModel.display(change)) },
                             supportingContent = {
-                                Text("${viewModel.kind(change)} · ${change.endpointPath}")
+                                Text(
+                                    buildString {
+                                        append("${viewModel.kind(change)} · ${change.endpointPath}")
+                                        change.errorMessage?.let { append("\n$it") }
+                                    },
+                                    color =
+                                        if (change.state == PendingEditEntity.REJECTED) {
+                                            MaterialTheme.colorScheme.error
+                                        } else Color.Unspecified,
+                                )
                             },
                             trailingContent = {
                                 IconButton(onClick = { selected = change }) {
                                     Icon(
                                         Icons.AutoMirrored.Filled.Undo,
-                                        contentDescription = "Revert this change",
+                                        contentDescription =
+                                            if (change.state == PendingEditEntity.REJECTED) {
+                                                "Discard this rejected change"
+                                            } else "Revert this change",
                                     )
                                 }
                             },

@@ -421,7 +421,7 @@ private class InMemoryNetBoxObjectDao(initial: List<NetBoxObjectEntity> = emptyL
 
     override suspend fun getAll(): List<NetBoxObjectEntity> = objects.values.toList()
 
-    override suspend fun maxLastUpdated(endpointPath: String): String? = error("unused")
+    override suspend fun pendingIds(endpointPath: String): List<Int> = emptyList()
 
     override suspend fun pruneStale(endpointPath: String, cutoff: Long) = error("unused")
 }
