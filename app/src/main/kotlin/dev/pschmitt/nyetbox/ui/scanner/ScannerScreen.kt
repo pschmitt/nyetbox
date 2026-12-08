@@ -5,9 +5,12 @@ package dev.pschmitt.nyetbox.ui.scanner
 import android.Manifest
 import android.app.ActivityManager
 import android.content.Context
+import android.content.Intent
 import android.content.pm.PackageManager
 import android.hardware.camera2.CameraCharacteristics
+import android.net.Uri
 import android.os.Build
+import android.provider.Settings
 import android.util.Size as AndroidSize
 import android.view.MotionEvent
 import android.view.ScaleGestureDetector
@@ -30,9 +33,12 @@ import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -42,14 +48,22 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.CameraAlt
 import androidx.compose.material.icons.filled.Cameraswitch
+import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.FlashOff
 import androidx.compose.material.icons.filled.FlashOn
+import androidx.compose.material.icons.filled.NoPhotography
+import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material.icons.filled.SwapHoriz
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
@@ -69,13 +83,18 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.compose.ui.zIndex
 import androidx.core.content.ContextCompat
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.pschmitt.nyetbox.data.repository.ScannerLens
@@ -137,9 +156,39 @@ fun ScannerScreen(
         if (!hasCameraPermission) permissionLauncher.launch(Manifest.permission.CAMERA)
     }
 
+    val haptics = LocalHapticFeedback.current
     LaunchedEffect(state) {
-        val found = state as? ScanResultState.Found ?: return@LaunchedEffect
-        onTargetFound(found.target)
+        when (val current = state) {
+            is ScanResultState.Found -> {
+                haptics.performHapticFeedback(HapticFeedbackType.Confirm)
+                onTargetFound(current.target)
+                // The scanner stays on the back stack under the detail screen; consume the result
+                // so returning to it doesn't navigate again.
+                viewModel.onFoundConsumed()
+            }
+            is ScanResultState.NotRecognized,
+            is ScanResultState.NotFound,
+            is ScanResultState.OtherServer,
+            is ScanResultState.UnknownServer ->
+                haptics.performHapticFeedback(HapticFeedbackType.Reject)
+            else -> Unit
+        }
+    }
+
+    // Coming back from the detail screen ("scan next"): re-arm the scanner.
+    val lifecycleOwner = LocalLifecycleOwner.current
+    DisposableEffect(lifecycleOwner) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_RESUME) {
+                // Also picks up a permission granted in the system settings.
+                hasCameraPermission =
+                    ContextCompat.checkSelfPermission(context, Manifest.permission.CAMERA) ==
+                        PackageManager.PERMISSION_GRANTED
+                viewModel.reset()
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
     }
 
     NetBoxResponsiveScaffold(
@@ -188,10 +237,40 @@ fun ScannerScreen(
                     onZoomRatioChanged = { zoomRatio = it },
                 )
             } else {
-                Text(
-                    "Camera permission is required to scan device stickers",
+                Column(
                     modifier = Modifier.align(Alignment.Center).padding(24.dp),
-                )
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(12.dp),
+                ) {
+                    Icon(
+                        Icons.Default.NoPhotography,
+                        contentDescription = null,
+                        modifier = Modifier.size(48.dp),
+                    )
+                    Text(
+                        "Camera permission is required to scan device stickers",
+                        textAlign = TextAlign.Center,
+                    )
+                    Button(onClick = { permissionLauncher.launch(Manifest.permission.CAMERA) }) {
+                        Icon(Icons.Default.CameraAlt, contentDescription = null)
+                        Spacer(Modifier.width(8.dp))
+                        Text("Grant permission")
+                    }
+                    OutlinedButton(
+                        onClick = {
+                            context.startActivity(
+                                Intent(
+                                    Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                                    Uri.fromParts("package", context.packageName, null),
+                                )
+                            )
+                        }
+                    ) {
+                        Icon(Icons.Default.Settings, contentDescription = null)
+                        Spacer(Modifier.width(8.dp))
+                        Text("Open app settings")
+                    }
+                }
             }
 
             Column(
@@ -249,27 +328,45 @@ fun ScannerScreen(
             when (val current = state) {
                 is ScanResultState.Resolving -> ScanOverlay { CircularProgressIndicator() }
                 is ScanResultState.NotRecognized -> {
-                    ScanOverlay {
-                        Text(
-                            "That doesn't look like a NetBox device link",
-                            color = MaterialTheme.colorScheme.onErrorContainer,
-                        )
-                    }
+                    ScanMessageOverlay("That doesn't look like a NetBox device link")
                     LaunchedEffect(current) {
                         delay(1500)
                         viewModel.reset()
                     }
                 }
                 is ScanResultState.NotFound -> {
-                    ScanOverlay {
-                        Text(
-                            "No device found for asset tag ${current.assetTag}",
-                            color = MaterialTheme.colorScheme.onErrorContainer,
-                        )
-                    }
+                    ScanMessageOverlay("No device found for asset tag ${current.assetTag}")
                     LaunchedEffect(current) {
                         delay(1500)
                         viewModel.reset()
+                    }
+                }
+                is ScanResultState.UnknownServer -> {
+                    ScanMessageOverlay(
+                        "This code belongs to a different NetBox server (${current.host}) " +
+                            "that isn't configured in this app"
+                    )
+                    LaunchedEffect(current) {
+                        delay(3000)
+                        viewModel.reset()
+                    }
+                }
+                is ScanResultState.OtherServer -> {
+                    ScanMessageOverlay("This code belongs to server ${current.serverName}") {
+                        Button(onClick = { viewModel.switchToServerAndResolve(current) }) {
+                            Icon(Icons.Default.SwapHoriz, contentDescription = null)
+                            Spacer(Modifier.width(8.dp))
+                            Text("Switch to ${current.serverName}")
+                        }
+                        OutlinedButton(
+                            onClick = viewModel::reset,
+                            colors =
+                                ButtonDefaults.outlinedButtonColors(contentColor = Color.White),
+                        ) {
+                            Icon(Icons.Default.Close, contentDescription = null)
+                            Spacer(Modifier.width(8.dp))
+                            Text("Dismiss")
+                        }
                     }
                 }
                 else -> Unit
@@ -367,6 +464,21 @@ private fun ScannerControls(
                     )
                 }
             }
+        }
+    }
+}
+
+/** Readable (white on scrim) error text, optionally followed by actions. */
+@Composable
+private fun ScanMessageOverlay(message: String, actions: @Composable ColumnScope.() -> Unit = {}) {
+    ScanOverlay {
+        Column(
+            modifier = Modifier.padding(24.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            Text(message, color = Color.White, textAlign = TextAlign.Center)
+            actions()
         }
     }
 }

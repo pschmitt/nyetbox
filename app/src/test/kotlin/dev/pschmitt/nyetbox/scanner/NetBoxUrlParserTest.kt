@@ -117,4 +117,76 @@ class NetBoxUrlParserTest {
         assertNull(NetBoxUrlParser.parseAssetTag("393"))
         assertNull(NetBoxUrlParser.parseAssetTag("not a netbox url"))
     }
+
+    private val servers =
+        listOf(
+            KnownServer("a", "Prod", "https://netbox.example.com"),
+            KnownServer("b", "Lab", "https://lab.example.org/netbox/"),
+        )
+
+    @Test
+    fun `scan accepts url of the active server`() {
+        assertEquals(
+            ScanClassification.Target(NetBoxTarget.Device(5)),
+            NetBoxUrlParser.classifyScan(
+                "https://NetBox.Example.com/dcim/devices/5/",
+                servers,
+                "a",
+            ),
+        )
+    }
+
+    @Test
+    fun `scan reports url of another configured server`() {
+        assertEquals(
+            ScanClassification.OtherServer(servers[1], NetBoxTarget.Device(5)),
+            NetBoxUrlParser.classifyScan(
+                "https://lab.example.org/netbox/dcim/devices/5/",
+                servers,
+                "a",
+            ),
+        )
+    }
+
+    @Test
+    fun `scan rejects url of an unknown host`() {
+        assertEquals(
+            ScanClassification.UnknownServer("evil.example.net"),
+            NetBoxUrlParser.classifyScan("https://evil.example.net/dcim/devices/5/", servers, "a"),
+        )
+    }
+
+    @Test
+    fun `scan does not host check when no servers are configured`() {
+        assertEquals(
+            ScanClassification.Target(NetBoxTarget.Device(5)),
+            NetBoxUrlParser.classifyScan(
+                "https://any.example.net/dcim/devices/5/",
+                emptyList(),
+                null,
+            ),
+        )
+    }
+
+    @Test
+    fun `scan rejects bare integers but parse still accepts them`() {
+        assertEquals(
+            ScanClassification.NotRecognized,
+            NetBoxUrlParser.classifyScan("393", servers, "a"),
+        )
+        assertEquals(NetBoxTarget.Device(393), NetBoxUrlParser.parse("393"))
+    }
+
+    @Test
+    fun `scan accepts deep links and leaves plain asset tags to the asset tag path`() {
+        assertEquals(
+            ScanClassification.Target(NetBoxTarget.Device(393)),
+            NetBoxUrlParser.classifyScan("nyetbox://device/393", servers, "a"),
+        )
+        assertEquals(
+            ScanClassification.NotRecognized,
+            NetBoxUrlParser.classifyScan("CZN-0001", servers, "a"),
+        )
+        assertEquals("CZN-0001", NetBoxUrlParser.parseAssetTag("CZN-0001"))
+    }
 }

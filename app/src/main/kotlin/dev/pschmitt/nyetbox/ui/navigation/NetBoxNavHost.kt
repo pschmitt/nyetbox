@@ -378,9 +378,9 @@ fun NetBoxNavHost(
                                     return@ScannerScreen
                                 }
                             }
-                        navController.navigate(destination) {
-                            popUpTo(Route.Scanner()) { inclusive = true }
-                        }
+                        // Keep the scanner on the back stack so Back from the detail screen is a
+                        // one-tap "scan next".
+                        navController.navigate(destination)
                     },
                     onBack = { navController.navigateBackSafely() },
                     onNavigate = { target ->

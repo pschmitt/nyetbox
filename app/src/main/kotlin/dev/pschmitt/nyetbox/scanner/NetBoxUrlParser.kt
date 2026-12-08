@@ -19,6 +19,26 @@ sealed interface NetBoxTarget {
     data class Setup(val baseUrl: String, val token: String) : NetBoxTarget
 }
 
+/**
+ * A configured server a scanned URL can be matched against (see [NetBoxUrlParser.classifyScan]).
+ */
+data class KnownServer(val id: String, val name: String, val baseUrl: String)
+
+/** Outcome of classifying a camera-scanned payload against the configured servers. */
+sealed interface ScanClassification {
+    /** A usable target for the active server (or a non-URL payload such as a deep link). */
+    data class Target(val target: NetBoxTarget) : ScanClassification
+
+    /** A NetBox URL that belongs to a configured server which is not the active one. */
+    data class OtherServer(val server: KnownServer, val target: NetBoxTarget) : ScanClassification
+
+    /** A NetBox-looking URL whose host matches none of the configured servers. */
+    data class UnknownServer(val host: String) : ScanClassification
+
+    /** Not a NetBox link at all (a bare number, random text, ...). */
+    data object NotRecognized : ScanClassification
+}
+
 object NetBoxUrlParser {
     // Matches any NetBox object detail path, e.g. /dcim/devices/393/, /ipam/prefixes/12,
     // /plugins/netbox-documents/documents/7/ (an extra segment before the id is fine - "find"
@@ -116,6 +136,39 @@ object NetBoxUrlParser {
             NetBoxTarget.Object(endpointPath = "api/$app/$model/", id = id)
         }
     }
+
+    /**
+     * Classifies a payload read by the camera scanner. Unlike [parse] (also used for deep links,
+     * where a bare id is a legitimate shorthand), this is strict: an http(s) URL must point at one
+     * of [servers] and a bare integer is never accepted, since a stray 1D barcode would otherwise
+     * open an arbitrary device. With no [servers] configured (first-run setup) URLs are not host
+     * checked.
+     */
+    fun classifyScan(
+        raw: String,
+        servers: List<KnownServer>,
+        activeServerId: String?,
+    ): ScanClassification {
+        val trimmed = raw.trim()
+        val uri = runCatching { URI(trimmed) }.getOrNull()
+        val scheme = uri?.scheme?.lowercase()
+        if (scheme == "http" || scheme == "https") {
+            val target = parse(trimmed) ?: return ScanClassification.NotRecognized
+            val host = uri?.host?.lowercase() ?: return ScanClassification.NotRecognized
+            if (servers.isEmpty()) return ScanClassification.Target(target)
+            val matches = servers.filter { hostOf(it.baseUrl) == host }
+            if (matches.isEmpty()) return ScanClassification.UnknownServer(host)
+            if (matches.any { it.id == activeServerId }) return ScanClassification.Target(target)
+            return ScanClassification.OtherServer(matches.first(), target)
+        }
+        if (trimmed.toIntOrNull() != null) return ScanClassification.NotRecognized
+        val isDeepLinkOrSetup = scheme == "nyetbox" || QrConfigCodec.looksLikeQrConfigUri(trimmed)
+        if (!isDeepLinkOrSetup) return ScanClassification.NotRecognized
+        return parse(trimmed)?.let(ScanClassification::Target) ?: ScanClassification.NotRecognized
+    }
+
+    private fun hostOf(baseUrl: String): String? =
+        runCatching { URI(baseUrl.trim()).host?.lowercase() }.getOrNull()
 
     /** Parses the app-owned `nyetbox://` deep-link format. */
     private fun parseNyetbox(text: String): NetBoxTarget? {
