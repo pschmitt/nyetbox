@@ -3,6 +3,22 @@
 Running backlog/changelog for Nyetbox. One `## NBC-N:` entry per feature or fix,
 numbered sequentially (never reuse or renumber an id). See `AGENTS.md` for the full convention.
 
+## NBC-498: fix the Screenshots workflow (netbox-documents needs NetBox 4.6+)
+
+Status: done 2026-12-09
+
+The manual `Screenshots` workflow failed on every run since 2026-11-29 at "Seed deterministic
+screenshot records" (`GET /api/plugins/documents/documents/` answered 404 with NetBox's HTML page).
+Cause: the plugin-enabled fixture image (`ci/netbox/Dockerfile-screenshots`) was still based on NetBox
+v4.5, while Renovate had bumped `netbox-documents` to 0.8.7 (min NetBox 4.6) and
+`netbox-topology-views` to 4.7.0 (min NetBox 4.7.0); the plugins did not load on 4.5, so their API
+routes did not exist. The e2e workflow is unaffected (no plugins, its own NetBox 4.6 image).
+
+- [x] Base the screenshots image on `netboxcommunity/netbox:v4.7-5.1.2` (satisfies both plugins'
+      version ranges); local image tag renamed `4.5-plugins` -> `4.7-plugins` in the Dockerfile
+      users (workflow, `justfile`, compose override). The vendored `screenshots.dump` is a 4.5 schema;
+      NetBox migrates it on start.
+
 ## NBC-497: pin the remaining network -> cache/file paths to their server
 
 Follow-up to NBC-493's last unchecked limit: nothing can write one server's data into another server's cache (or file namespace), and no request issued for server A is sent to B.

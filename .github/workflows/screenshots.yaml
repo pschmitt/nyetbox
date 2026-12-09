@@ -53,7 +53,7 @@ jobs:
         run: gem install fastlane --no-document
 
       - name: Build the plugin-enabled screenshot fixture
-        run: docker build --tag local/nyetbox-netbox-screenshots:4.5-plugins --file ci/netbox/Dockerfile-screenshots ci/netbox
+        run: docker build --tag local/nyetbox-netbox-screenshots:4.7-plugins --file ci/netbox/Dockerfile-screenshots ci/netbox
 
       - name: Start disposable NetBox
         run: docker compose -f ci/netbox/docker-compose.yml -f ci/netbox/docker-compose.screenshots.yml up --no-build --detach --wait --wait-timeout 600
