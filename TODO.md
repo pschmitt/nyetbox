@@ -3,6 +3,18 @@
 Running backlog/changelog for Nyetbox. One `## NBC-N:` entry per feature or fix,
 numbered sequentially (never reuse or renumber an id). See `AGENTS.md` for the full convention.
 
+## NBC-492: keyboard stays open after navigating from the sidebar search
+
+Found while testing 1.5.16 on the Zenfone 10: typing in the sidebar's "Search sections" field and
+tapping a result (e.g. Topology) navigated correctly but left the IME open over the destination
+screen, because the drawer never cleared focus.
+
+- [x] `MainNavigationDrawer` clears focus and hides the keyboard before navigating from a sidebar
+      item, and on every real open -> closed drawer transition (swipe, scrim tap, back). The
+      initial composition is skipped so a screen's own launch autofocus is not stolen.
+
+Status: **done**, 2026-12-09 - verified on the Zenfone 10 (release build).
+
 ## NBC-491: warm the settings store off Main
 
 - [x] `SettingsRepository.prefs` (Keystore `MasterKey` + `EncryptedSharedPreferences`) is opened lazily and thread-safely, and `NyetboxApp.onCreate` warms the whole repository (prefs plus the initial reads) on `Dispatchers.IO` right after Hilt injection, so it is normally built before the first screen asks for it. A Main-thread consumer that arrives first blocks on Dagger's singleton lock until the background construction finishes (rare first-launch race, no slower than constructing inline). Key names and stored formats are unchanged.
