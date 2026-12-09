@@ -3,6 +3,22 @@
 Running backlog/changelog for Nyetbox. One `## NBC-N:` entry per feature or fix,
 numbered sequentially (never reuse or renumber an id). See `AGENTS.md` for the full convention.
 
+## NBC-501: measure topology pinch-zoom frame times on a device
+
+- [x] `baselineprofile/.../TopologyPinchFrames.kt`: opt-in UiAutomator test (self-instrumenting
+      test APK, never clears or reinstalls the app) that opens the cached topology graph of the
+      installed app and performs 12 real two-finger pinch-open/pinch-close rounds, then reports
+      `dumpsys gfxinfo`. Gated on `-e nyetbox.pinch 1`, so baseline-profile generation never runs it.
+      Run: `just gradle <build-host> :baselineprofile:assembleBenchmarkRelease`, `adb install -r -t`
+      the APK, then `adb shell am instrument -w -e nyetbox.pinch 1 -e class
+      dev.pschmitt.nyetbox.baselineprofile.TopologyPinchFrames
+      dev.pschmitt.nyetbox.baselineprofile/androidx.test.runner.AndroidJUnitRunner`.
+- [x] Zenfone 10, v1.5.19 release build, 410-node / 352-edge graph: 542 frames, p50 8 ms, p90
+      10 ms, p95 11 ms, p99 14 ms, 0.37% janky. Zoom ended at 73% with crisp rendering (re-record at
+      gesture end works). Pan for comparison (NBC-499): p50 7 ms, p99 15 ms, 0.71% janky.
+
+Status: **done**, 2026-12-09 - measured on the Zenfone 10.
+
 ## NBC-499: close the remaining server-pinning and topology-replay limits
 
 Follow-up to NBC-497's and NBC-494's unchecked limits.
@@ -12,7 +28,7 @@ Follow-up to NBC-497's and NBC-494's unchecked limits.
 - [x] `GenericDetailViewModel.loadEditOptions`: the OPTIONS and custom-field choice reads are pinned to the server captured when the form's options load. What stays `server = null` is by design, not a gap: the news feed (global public RSS, no NetBox URL or token) and the onboarding / settings connection checks (they target the credentials being configured).
 - [x] The edge/box drawing, the layer recording and replay moved out of `TopologyGraphCanvas` into `TopologyGraphDrawing.kt` (`drawTopologyEdgesAndBoxes`, `recordTopologyLayer`, `replayTopologyLayer`, and `drawTopologyDirect`, the pre-NBC-494 per-frame path kept only as the test reference). The screen calls the same functions as before, so the stroke/corner formulas have one definition.
 - [x] `TopologyLayerReplayTest` (instrumented, `app/src/androidTest`): a fixed four-node, four-edge graph rendered into same-size boxes; replay at ratio 1 equals the direct draw (zoom 1 and 1.75), replay after a whole-pixel pan equals the direct draw at that pan, and equals the rest drawing translated. Pixel-exact (tolerance 0): the CI emulator needed no antialiasing allowance. Run on the CI emulator with `android-e2e.yaml` (`test_class` input) from the temporary branch `test/nbc-499` (deleted afterwards): run 48235516297.
-- [ ] Not covered: a full sync pass past the outbox flush (device/model/diagram/attachment steps of `OfflineSyncRepository` run against stubs elsewhere only; their pinning is covered by the per-repository tests and the shared pass token), pan/pinch frame times on a device.
+- [ ] Not covered: a full sync pass past the outbox flush (device/model/diagram/attachment steps of `OfflineSyncRepository` run against stubs elsewhere only; their pinning is covered by the per-repository tests and the shared pass token). Pan/pinch frame times on a device: measured (pan NBC-499, pinch NBC-501).
 
 - [x] Pan frame times measured on the Zenfone 10 (release build, 410-node graph, 24 pan swipes,
       `dumpsys gfxinfo`): 564 frames, p50 7 ms, p90 8 ms, p99 15 ms, 0.71% janky. Visuals at rest
