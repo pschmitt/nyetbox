@@ -62,7 +62,9 @@ constructor(
             // made setup QR scans look broken on slower devices because one late app discovery
             // could time out the whole onboarding flow. The full directory and object cache are
             // populated by the normal background sync after the credentials are accepted.
-            runCatching { api.getApiRoot() }
+            // Deliberately unpinned (NBC-497): validates the credentials that were just saved as
+            // active.
+            runCatching { api.getApiRoot(server = null) }
                 .onSuccess {
                     syncScheduler.scheduleStartup()
                     _uiState.value = OnboardingUiState.Success(restoredBackup)

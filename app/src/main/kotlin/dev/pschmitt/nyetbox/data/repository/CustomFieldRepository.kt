@@ -39,7 +39,8 @@ constructor(
 
     suspend fun choicesFor(definition: CustomFieldDefinition): List<CreateChoice> {
         val url = definition.choiceSetUrl ?: return emptyList()
-        val response = runCatching { api.getObject(url) }.getOrNull() ?: return emptyList()
+        val pin = serverGuard.capture().server
+        val response = runCatching { api.getObject(url, pin) }.getOrNull() ?: return emptyList()
         val choices = (response["choices"] ?: response["values"]) as? JsonArray
         if (choices != null) {
             return choices.mapNotNull { element ->

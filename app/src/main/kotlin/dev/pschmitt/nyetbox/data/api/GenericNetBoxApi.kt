@@ -14,6 +14,12 @@ import retrofit2.http.Tag
 import retrofit2.http.Url
 
 /**
+ * Every method takes the [ServerPin] of the server it is issued for as a required trailing `@Tag`
+ * (NBC-493, NBC-497), with no default: a call site must decide explicitly. Pass the pin of an
+ * [dev.pschmitt.nyetbox.data.db.ActiveServerToken] captured before the request; `null` (the request
+ * follows whichever server is active when it is sent) is only for calls that deliberately target
+ * the server being configured right now (onboarding, settings connection checks).
+ *
  * Schema-free access used to discover NetBox's own object model (see
  * [dev.pschmitt.nyetbox.data.repository.DirectoryRepository]) and to list/fetch objects of any type
  * generically (see [dev.pschmitt.nyetbox.data.repository.GenericObjectRepository]). All calls take
@@ -22,44 +28,45 @@ import retrofit2.http.Url
  */
 interface GenericNetBoxApi {
     /** Returns the authenticated user for the API token making the request (NetBox 4.5+). */
-    @GET("api/authentication-check/") suspend fun getAuthenticationCheck(): JsonObject
+    @GET("api/authentication-check/")
+    suspend fun getAuthenticationCheck(@Tag server: ServerPin?): JsonObject
 
     /**
      * The API root (`GET /api/`) and every app root (`GET /api/<app>/`) are both a flat
      * `{modelOrAppName: "url"}` map - DRF's default router root view shape.
      */
-    @GET("api/") suspend fun getApiRoot(): Map<String, String>
+    @GET("api/") suspend fun getApiRoot(@Tag server: ServerPin?): Map<String, String>
 
-    @GET suspend fun getUrlMap(@Url url: String): Map<String, String>
+    @GET suspend fun getUrlMap(@Url url: String, @Tag server: ServerPin?): Map<String, String>
 
     @GET
     suspend fun listObjects(
         @Url url: String,
         @QueryMap query: Map<String, String>,
-        @Tag server: ServerPin? = null,
+        @Tag server: ServerPin?,
     ): PagedResponseDto<JsonObject>
 
-    @GET suspend fun getObject(@Url url: String, @Tag server: ServerPin? = null): JsonObject
+    @GET suspend fun getObject(@Url url: String, @Tag server: ServerPin?): JsonObject
 
     @HTTP(method = "OPTIONS", hasBody = false)
-    suspend fun getObjectOptions(@Url url: String): JsonObject
+    suspend fun getObjectOptions(@Url url: String, @Tag server: ServerPin?): JsonObject
 
     @PATCH
     suspend fun patchObject(
         @Url url: String,
         @Body body: JsonObject,
-        @Tag server: ServerPin? = null,
+        @Tag server: ServerPin?,
     ): JsonObject
 
     @POST
     suspend fun createObject(
         @Url url: String,
         @Body body: JsonObject,
-        @Tag server: ServerPin? = null,
+        @Tag server: ServerPin?,
     ): JsonObject
 
     @HTTP(method = "DELETE", hasBody = false)
-    suspend fun deleteObject(@Url url: String, @Tag server: ServerPin? = null)
+    suspend fun deleteObject(@Url url: String, @Tag server: ServerPin?)
 
     /**
      * DRF's `OPTIONS` response for a ChoiceField enumerates its valid values - used to resolve the
@@ -67,7 +74,7 @@ interface GenericNetBoxApi {
      * without hardcoding a model name -> content-type mapping (see [JournalEntryRepository]).
      */
     @HTTP(method = "OPTIONS", path = "api/extras/journal-entries/", hasBody = false)
-    suspend fun getJournalEntryOptions(): JsonObject
+    suspend fun getJournalEntryOptions(@Tag server: ServerPin?): JsonObject
 
     /**
      * NetBox's cable-trace endpoints (e.g. `api/dcim/interfaces/<id>/trace/`) return a bare JSON
@@ -75,7 +82,7 @@ interface GenericNetBoxApi {
      * single-object envelope, so neither [listObjects] nor [getObject] fits - see
      * [dev.pschmitt.nyetbox.data.repository.CableTraceRepository].
      */
-    @GET suspend fun getJsonArray(@Url url: String, @Tag server: ServerPin? = null): JsonArray
+    @GET suspend fun getJsonArray(@Url url: String, @Tag server: ServerPin?): JsonArray
 
     /**
      * NetBox's rack-elevation and cable-trace endpoints also render an `image/svg+xml` diagram when
@@ -84,5 +91,5 @@ interface GenericNetBoxApi {
      * interface's other methods go through. See
      * [dev.pschmitt.nyetbox.data.repository.SvgDiagramRepository].
      */
-    @GET suspend fun getSvg(@Url url: String): ResponseBody
+    @GET suspend fun getSvg(@Url url: String, @Tag server: ServerPin?): ResponseBody
 }

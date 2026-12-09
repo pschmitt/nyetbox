@@ -636,11 +636,12 @@ private class InMemoryNetBoxObjectDao(initial: List<NetBoxObjectEntity> = emptyL
 private class FakeGenericNetBoxApi(
     private val onGetObject: suspend (String) -> JsonObject = { error("unused") }
 ) : GenericNetBoxApi {
-    override suspend fun getAuthenticationCheck(): JsonObject = error("unused")
+    override suspend fun getAuthenticationCheck(server: ServerPin?): JsonObject = error("unused")
 
-    override suspend fun getApiRoot(): Map<String, String> = error("unused")
+    override suspend fun getApiRoot(server: ServerPin?): Map<String, String> = error("unused")
 
-    override suspend fun getUrlMap(url: String): Map<String, String> = error("unused")
+    override suspend fun getUrlMap(url: String, server: ServerPin?): Map<String, String> =
+        error("unused")
 
     override suspend fun listObjects(
         url: String,
@@ -650,14 +651,16 @@ private class FakeGenericNetBoxApi(
 
     override suspend fun getObject(url: String, server: ServerPin?): JsonObject = onGetObject(url)
 
-    override suspend fun getObjectOptions(url: String): JsonObject = error("unused")
+    override suspend fun getObjectOptions(url: String, server: ServerPin?): JsonObject =
+        error("unused")
 
     override suspend fun getJsonArray(
         url: String,
         server: ServerPin?,
     ): kotlinx.serialization.json.JsonArray = error("unused")
 
-    override suspend fun getSvg(url: String): okhttp3.ResponseBody = error("unused")
+    override suspend fun getSvg(url: String, server: ServerPin?): okhttp3.ResponseBody =
+        error("unused")
 
     override suspend fun patchObject(
         url: String,
@@ -673,7 +676,7 @@ private class FakeGenericNetBoxApi(
 
     override suspend fun deleteObject(url: String, server: ServerPin?) = error("unused")
 
-    override suspend fun getJournalEntryOptions(): JsonObject = error("unused")
+    override suspend fun getJournalEntryOptions(server: ServerPin?): JsonObject = error("unused")
 }
 
 /** A [CacheDaos] whose accessors all fail; tests override only the DAO they exercise. */

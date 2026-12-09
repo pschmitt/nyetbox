@@ -3,6 +3,11 @@ package dev.pschmitt.nyetbox.data.repository
 import android.content.Context
 import dagger.hilt.android.qualifiers.ApplicationContext
 import dev.pschmitt.nyetbox.R
+import dev.pschmitt.nyetbox.data.api.ServerChangedIOException
+import dev.pschmitt.nyetbox.data.api.ServerPin
+import dev.pschmitt.nyetbox.data.db.ActiveServerGuard
+import dev.pschmitt.nyetbox.data.db.ActiveServerToken
+import dev.pschmitt.nyetbox.data.db.NoActiveServerGuard
 import dev.pschmitt.nyetbox.di.DownloadClient
 import dev.pschmitt.nyetbox.ui.common.UserFacingException
 import java.io.File
@@ -40,16 +45,17 @@ internal fun downloadOrRevalidate(
     target: File,
     revalidate: Boolean,
     onBytesDownloaded: (Long) -> Unit = {},
+    server: ServerPin? = null,
 ): File {
     val existing = target.isFile && target.length() > 0L
     if (existing && !revalidate) return target
-    if (existing && isUnchangedByHead(okHttpClient, url, target)) {
+    if (existing && isUnchangedByHead(okHttpClient, url, target, server)) {
         target.setLastModified(System.currentTimeMillis())
         return target
     }
     target.parentFile?.mkdirs()
     val temp = File(target.parentFile, "${target.name}.part")
-    okHttpClient.newCall(Request.Builder().url(url).build()).execute().use { response ->
+    okHttpClient.newCall(pinnedRequest(url, server).build()).execute().use { response ->
         if (!response.isSuccessful) {
             throw UserFacingException(
                 R.string.file_download_failed_http,
@@ -134,11 +140,15 @@ internal fun java.io.InputStream.copyToWithProgress(
  * Method Not Allowed, no `Content-Length` header) is treated as "can't tell, redownload" rather
  * than risking silently keeping stale content.
  */
-private fun isUnchangedByHead(okHttpClient: OkHttpClient, url: String, target: File): Boolean =
+private fun isUnchangedByHead(
+    okHttpClient: OkHttpClient,
+    url: String,
+    target: File,
+    server: ServerPin?,
+): Boolean =
     runCatching {
             val request =
-                Request.Builder()
-                    .url(url)
+                pinnedRequest(url, server)
                     .head()
                     .header("If-Modified-Since", httpDate(target.lastModified()))
                     .build()
@@ -152,6 +162,14 @@ private fun isUnchangedByHead(okHttpClient: OkHttpClient, url: String, target: F
             }
         }
         .getOrDefault(false)
+
+/**
+ * A request for [url] tagged with the [server] it was issued for (NBC-497), so [AuthInterceptor]
+ * sends that server's token - not whichever server is active when the request is finally sent,
+ * which would hand the other server's token to this URL's host.
+ */
+internal fun pinnedRequest(url: String, server: ServerPin?): Request.Builder =
+    Request.Builder().url(url).apply { if (server != null) tag(ServerPin::class.java, server) }
 
 /** RFC 1123 (`If-Modified-Since`-compatible) rendering of an epoch-millis timestamp. */
 internal fun httpDate(epochMillis: Long): String =
@@ -173,6 +191,7 @@ constructor(
     @DownloadClient private val okHttpClient: OkHttpClient,
     @ApplicationContext private val context: Context,
     private val settingsRepository: SettingsRepository,
+    private val serverGuard: ActiveServerGuard = NoActiveServerGuard,
 ) {
 
     data class PersistentStats(val fileCount: Int, val bytes: Long)
@@ -223,15 +242,21 @@ constructor(
         filename: String,
         revalidate: Boolean = false,
         onBytesDownloaded: (Long) -> Unit = {},
+        server: ActiveServerToken = serverGuard.capture(),
     ): Result<File> =
         withContext(Dispatchers.IO) {
             runCatching {
+                // NBC-497: the request carries the captured server's token and the file lands in
+                // that server's namespace directory, whichever server is active by the time the
+                // download finishes. A sync pass passes its own token so every file of the pass
+                // belongs to the one server the pass started for.
                 downloadOrRevalidate(
                         okHttpClient,
                         url,
-                        persistentPath(url, filename),
+                        persistentPath(url, filename, persistentDirectoryFor(server)),
                         revalidate,
                         onBytesDownloaded,
+                        server.server,
                     )
                     .also(::registerPersistent)
             }
@@ -261,14 +286,20 @@ constructor(
             }
         }
 
-    suspend fun downloadToCache(url: String, filename: String): Result<File> =
+    suspend fun downloadToCache(
+        url: String,
+        filename: String,
+        server: ActiveServerToken = serverGuard.capture(),
+    ): Result<File> =
         withContext(Dispatchers.IO) {
             runCatching {
-                okHttpClient.newCall(Request.Builder().url(url).build()).execute().use { response ->
+                val downloadsDir = transientDirectoryFor(server)
+                okHttpClient.newCall(pinnedRequest(url, server.server).build()).execute().use {
+                    response ->
                     if (!response.isSuccessful) {
                         error(context.getString(R.string.file_download_failed_http, response.code))
                     }
-                    val downloadsDir = transientDirectory().apply { mkdirs() }
+                    downloadsDir.mkdirs()
                     val safeFilename = filename.substringAfterLast('/').substringAfterLast('\\')
                     val outFile = File(downloadsDir, safeFilename.ifBlank { "attachment" })
                     response.body.byteStream().use { input ->
@@ -285,6 +316,31 @@ constructor(
      * file lands in that server's namespace even if the user switched servers meanwhile (NBC-493).
      */
     fun activePersistentDirectory(): File = persistentDirectory()
+
+    /**
+     * The persistent directory of the server [server] was captured for (NBC-497). Resolved by the
+     * pinned profile's namespace, so it is the same directory however long ago the capture was; a
+     * server removed meanwhile fails with [ServerChangedIOException] instead of falling back to the
+     * active one.
+     */
+    fun persistentDirectoryFor(server: ActiveServerToken): File =
+        namespaceFor(server.server)?.let { directoryForNamespace(it) } ?: persistentDirectory()
+
+    private fun transientDirectoryFor(server: ActiveServerToken): File =
+        namespaceFor(server.server)?.let { File(context.cacheDir, "downloads/$it") }
+            ?: transientDirectory()
+
+    private fun namespaceFor(pin: ServerPin?): String? = pin?.let {
+        settingsRepository.serverProfiles.value
+            .firstOrNull { profile -> profile.id == it.serverId }
+            ?.cacheNamespace
+            ?: throw ServerChangedIOException("The server this download was issued for was removed")
+    }
+
+    private fun directoryForNamespace(namespace: String): File {
+        val root = File(context.filesDir, "offline-attachments")
+        return if (namespace == LEGACY_CACHE_NAMESPACE) root else File(root, namespace)
+    }
 
     private fun persistentPath(
         url: String,
@@ -315,10 +371,9 @@ constructor(
         }
 
     private fun persistentDirectory(): File {
-        val root = File(context.filesDir, "offline-attachments")
         val namespace = settingsRepository.activeServer.value?.cacheNamespace
-        return if (namespace == null || namespace == LEGACY_CACHE_NAMESPACE) root
-        else File(root, namespace)
+        return if (namespace == null) File(context.filesDir, "offline-attachments")
+        else directoryForNamespace(namespace)
     }
 
     private fun transientDirectory(): File {

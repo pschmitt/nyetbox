@@ -3,6 +3,7 @@ package dev.pschmitt.nyetbox.data.repository
 import dev.pschmitt.nyetbox.data.api.NetBoxApi
 import dev.pschmitt.nyetbox.data.api.dto.DeviceDto
 import dev.pschmitt.nyetbox.data.db.ActiveServerGuard
+import dev.pschmitt.nyetbox.data.db.ActiveServerToken
 import dev.pschmitt.nyetbox.data.db.CacheDaos
 import dev.pschmitt.nyetbox.data.db.ConnectedDeviceRow
 import dev.pschmitt.nyetbox.data.db.DeviceDao
@@ -153,8 +154,10 @@ constructor(
     }
 
     /** See [dev.pschmitt.nyetbox.data.db.NetBoxObjectDao.pruneStale]. */
-    suspend fun pruneStale(cutoff: Long) {
-        dao.pruneStale(cutoff)
+    suspend fun pruneStale(cutoff: Long, server: ActiveServerToken = serverGuard.capture()) {
+        // NBC-497: a sync pass prunes the database its fetch ran against, never whichever one is
+        // active by the time it gets here.
+        server.dao(CacheDaos::deviceDao, dao).pruneStale(cutoff)
     }
 
     suspend fun cachedDeviceCount(): Int = dao.count()

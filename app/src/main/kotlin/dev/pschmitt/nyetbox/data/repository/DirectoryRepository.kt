@@ -2,8 +2,15 @@ package dev.pschmitt.nyetbox.data.repository
 
 import dev.pschmitt.nyetbox.R
 import dev.pschmitt.nyetbox.data.api.GenericNetBoxApi
+import dev.pschmitt.nyetbox.data.api.ServerChangedIOException
+import dev.pschmitt.nyetbox.data.api.ServerPin
+import dev.pschmitt.nyetbox.data.db.ActiveServerChangedException
+import dev.pschmitt.nyetbox.data.db.ActiveServerGuard
+import dev.pschmitt.nyetbox.data.db.CacheDaos
 import dev.pschmitt.nyetbox.data.db.NetBoxModelDao
 import dev.pschmitt.nyetbox.data.db.NetBoxModelEntity
+import dev.pschmitt.nyetbox.data.db.NoActiveServerGuard
+import dev.pschmitt.nyetbox.data.db.dropIfClosed
 import dev.pschmitt.nyetbox.data.schema.Humanize
 import dev.pschmitt.nyetbox.sync.SyncIssueReporter
 import dev.pschmitt.nyetbox.ui.common.UiText
@@ -34,6 +41,7 @@ constructor(
     private val api: GenericNetBoxApi,
     private val dao: NetBoxModelDao,
     private val syncIssueReporter: SyncIssueReporter,
+    private val serverGuard: ActiveServerGuard = NoActiveServerGuard,
 ) {
 
     fun observeAll(): Flow<List<NetBoxModelEntity>> = dao.observeAll()
@@ -48,16 +56,23 @@ constructor(
 
     suspend fun cachedModels(): List<NetBoxModelEntity> = dao.getAll()
 
+    /**
+     * NBC-497: the whole walk (root, app maps, collection probes) is pinned to the server captured
+     * here, and the result replaces that server's directory only - never the one active when the
+     * walk finishes.
+     */
     suspend fun refresh(): Result<Int> = runCatching {
-        val root = api.getApiRoot()
+        val server = serverGuard.capture()
+        val pin = server.server
+        val root = api.getApiRoot(pin)
         val models = mutableListOf<NetBoxModelEntity>()
         val failedApps = mutableListOf<String>()
         for ((appKey, appUrl) in root) {
             if (appKey in SKIPPED_ROOT_KEYS) continue
-            runCatching { discoverApp(appKey, appUrl, models) }
+            runCatching { discoverApp(appKey, appUrl, models, pin) }
                 .onFailure {
                     // A stopped sync is not a discovery failure (NBC-454).
-                    if (it is CancellationException) throw it
+                    if (it.mustAbortDiscovery()) throw it
                     Timber.w(it, "Failed to discover NetBox app '%s'", appKey)
                     failedApps += appKey
                     syncIssueReporter.report(
@@ -80,7 +95,9 @@ constructor(
                 failed,
             )
         }
-        dao.replaceAll(models)
+        dropIfClosed("directory refresh") {
+            server.dao(CacheDaos::netBoxModelDao, dao).replaceAll(models)
+        } ?: throw ActiveServerChangedException("directory refresh")
         models.size
     }
 
@@ -88,16 +105,17 @@ constructor(
         appKey: String,
         appUrl: String,
         into: MutableList<NetBoxModelEntity>,
+        pin: ServerPin?,
     ) {
-        val appModels = api.getUrlMap(relativePath(appUrl))
+        val appModels = api.getUrlMap(relativePath(appUrl), pin)
         if (appKey == "plugins") {
             // One extra nesting level: api/plugins/ -> {pluginName: url}, then
             // api/plugins/<plugin>/ -> {modelKey: url} - flatten so each plugin reads as its own
             // sidebar group.
             for ((pluginKey, pluginUrl) in appModels) {
                 val pluginModels =
-                    runCatching { api.getUrlMap(relativePath(pluginUrl)) }
-                        .onFailure { if (it is CancellationException) throw it }
+                    runCatching { api.getUrlMap(relativePath(pluginUrl), pin) }
+                        .onFailure { if (it.mustAbortDiscovery()) throw it }
                         .getOrNull() ?: continue
                 for ((modelKey, modelUrl) in pluginModels) {
                     addCollectionModel(
@@ -106,6 +124,7 @@ constructor(
                         appLabel = Humanize.label(pluginKey),
                         modelKey = modelKey,
                         modelUrl = modelUrl,
+                        pin = pin,
                     )
                 }
             }
@@ -119,6 +138,7 @@ constructor(
                 appLabel = appLabel,
                 modelKey = modelKey,
                 modelUrl = modelUrl,
+                pin = pin,
             )
         }
     }
@@ -129,9 +149,10 @@ constructor(
         appLabel: String,
         modelKey: String,
         modelUrl: String,
+        pin: ServerPin?,
     ) {
         val endpointPath = relativePath(modelUrl)
-        if (!isPaginatedCollection(endpointPath)) {
+        if (!isPaginatedCollection(endpointPath, pin)) {
             Timber.i("Skipping non-collection NetBox route %s", endpointPath)
             return
         }
@@ -151,14 +172,15 @@ constructor(
      * object identity; OPTIONS alone cannot distinguish an XML export, an action that happens to
      * allow GET, or an operational summary collection such as background queues.
      */
-    private suspend fun isPaginatedCollection(endpointPath: String): Boolean =
+    private suspend fun isPaginatedCollection(endpointPath: String, pin: ServerPin?): Boolean =
         runCatching {
-                val page = api.listObjects(endpointPath, mapOf("limit" to "1", "offset" to "0"))
+                val page =
+                    api.listObjects(endpointPath, mapOf("limit" to "1", "offset" to "0"), pin)
                 page.results.isEmpty() || page.results.any(JsonObject::hasNumericId)
             }
             // A cancelled probe must abort discovery, not mark the model as "not a collection" and
             // leave a partial directory behind (NBC-454).
-            .onFailure { if (it is CancellationException) throw it }
+            .onFailure { if (it.mustAbortDiscovery()) throw it }
             .getOrDefault(false)
 
     private fun relativePath(url: String): String =
@@ -177,5 +199,12 @@ internal fun isTopologyPluginModel(model: NetBoxModelEntity): Boolean =
 internal fun isDocumentsPluginModel(model: NetBoxModelEntity): Boolean =
     model.appKey.contains("document", ignoreCase = true) &&
         model.modelKey.equals("documents", ignoreCase = true)
+
+/**
+ * A stopped sync (NBC-454) or a pinned request whose server is gone (NBC-497) must abort discovery:
+ * swallowing either would persist a partial directory.
+ */
+private fun Throwable.mustAbortDiscovery(): Boolean =
+    this is CancellationException || this is ServerChangedIOException
 
 private fun JsonObject.hasNumericId(): Boolean = this["id"]?.jsonPrimitive?.intOrNull != null

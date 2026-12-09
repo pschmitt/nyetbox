@@ -1,5 +1,6 @@
 package dev.pschmitt.nyetbox.data.repository
 
+import dev.pschmitt.nyetbox.data.api.ServerPin
 import dev.pschmitt.nyetbox.ui.common.TestText
 import dev.pschmitt.nyetbox.ui.common.UserFacingException
 import java.io.File
@@ -186,5 +187,56 @@ class FileDownloadRevalidationTest {
         )
 
         assertTrue(reported.isEmpty())
+    }
+
+    // NBC-497: the download carries the pin of the server it was issued for, on the HEAD
+    // revalidation and on the GET, so the auth interceptor sends that server's token.
+    @Test
+    fun `requests are tagged with the server the download was issued for`() {
+        val pins = mutableListOf<ServerPin?>()
+        val tagging =
+            OkHttpClient.Builder()
+                .addInterceptor { chain ->
+                    pins += chain.request().tag(ServerPin::class.java)
+                    chain.proceed(chain.request())
+                }
+                .build()
+        val target = File(tempDir, "target").apply { writeText("old") }
+        server.enqueue(MockResponse().setResponseCode(200).setHeader("Content-Length", "99"))
+        server.enqueue(MockResponse().setBody("fresh content"))
+
+        val result =
+            downloadOrRevalidate(
+                tagging,
+                server.url("/file").toString(),
+                target,
+                revalidate = true,
+                server = ServerPin("a"),
+            )
+
+        assertEquals("fresh content", result.readText())
+        assertEquals(listOf(ServerPin("a"), ServerPin("a")), pins)
+    }
+
+    @Test
+    fun `an unpinned download carries no tag`() {
+        val pins = mutableListOf<ServerPin?>()
+        val tagging =
+            OkHttpClient.Builder()
+                .addInterceptor { chain ->
+                    pins += chain.request().tag(ServerPin::class.java)
+                    chain.proceed(chain.request())
+                }
+                .build()
+        server.enqueue(MockResponse().setBody("hello"))
+
+        downloadOrRevalidate(
+            tagging,
+            server.url("/file").toString(),
+            File(tempDir, "target"),
+            revalidate = false,
+        )
+
+        assertEquals(listOf<ServerPin?>(null), pins)
     }
 }

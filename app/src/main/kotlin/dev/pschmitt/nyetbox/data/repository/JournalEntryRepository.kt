@@ -2,6 +2,7 @@ package dev.pschmitt.nyetbox.data.repository
 
 import dev.pschmitt.nyetbox.R
 import dev.pschmitt.nyetbox.data.api.GenericNetBoxApi
+import dev.pschmitt.nyetbox.data.api.ServerPin
 import dev.pschmitt.nyetbox.data.db.ActiveServerGuard
 import dev.pschmitt.nyetbox.data.db.NetBoxObjectEntity
 import dev.pschmitt.nyetbox.data.db.NoActiveServerGuard
@@ -35,7 +36,9 @@ constructor(
     private val serverGuard: ActiveServerGuard = NoActiveServerGuard,
 ) {
     private val parser = Json { ignoreUnknownKeys = true }
-    private var contentTypeChoicesCache: List<String>? = null
+    // The OPTIONS choices belong to one server (plugins and NetBox versions differ), so the
+    // memo is keyed by the pin it was fetched for (NBC-497).
+    private var contentTypeChoicesCache: Pair<ServerPin?, List<String>>? = null
 
     fun observeJournalEntries(endpointPath: String, objectId: Int): Flow<List<JsonObject>> =
         genericObjectRepository
@@ -54,7 +57,7 @@ constructor(
             if (settingsRepository.offlineMode.value) return@runCatching emptyList()
             val server = serverGuard.capture()
             val assignedObjectType =
-                resolveAssignedObjectType(endpointPath)
+                resolveAssignedObjectType(endpointPath, server.server)
                     ?: inferredAssignedObjectType(endpointPath)
                     ?: return@runCatching emptyList()
             api.listObjects(
@@ -85,7 +88,9 @@ constructor(
     ): Result<JournalMutationResult> {
         val assignedObjectType =
             if (offline) inferredAssignedObjectType(endpointPath)
-            else resolveAssignedObjectType(endpointPath) ?: inferredAssignedObjectType(endpointPath)
+            else
+                resolveAssignedObjectType(endpointPath, serverGuard.capture().server)
+                    ?: inferredAssignedObjectType(endpointPath)
         if (assignedObjectType == null) {
             return Result.failure(
                 UserFacingException(
@@ -165,7 +170,7 @@ constructor(
         return "$appKey.$model"
     }
 
-    private suspend fun resolveAssignedObjectType(endpointPath: String): String? {
+    private suspend fun resolveAssignedObjectType(endpointPath: String, pin: ServerPin?): String? {
         val segments = endpointPath.trim('/').split('/')
         if (segments.size < 3) return null
         val appKey =
@@ -178,16 +183,16 @@ constructor(
             if (normalized.endsWith("es")) add(normalized.dropLast(2))
             if (normalized.endsWith("ies")) add(normalized.dropLast(3) + "y")
         }
-        return contentTypeChoices().firstOrNull { choice ->
+        return contentTypeChoices(pin).firstOrNull { choice ->
             val parts = choice.split(".", limit = 2)
             parts.size == 2 && parts[0] == appKey && parts[1] in candidates
         }
     }
 
-    private suspend fun contentTypeChoices(): List<String> =
-        contentTypeChoicesCache
+    private suspend fun contentTypeChoices(pin: ServerPin?): List<String> =
+        contentTypeChoicesCache?.takeIf { it.first == pin }?.second
             ?: runCatching {
-                    val options = api.getJournalEntryOptions()
+                    val options = api.getJournalEntryOptions(pin)
                     options["actions"]
                         ?.jsonObject
                         ?.get("PUT")
@@ -202,5 +207,5 @@ constructor(
                         .orEmpty()
                 }
                 .getOrDefault(emptyList())
-                .also { contentTypeChoicesCache = it }
+                .also { contentTypeChoicesCache = pin to it }
 }

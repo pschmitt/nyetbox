@@ -7,5 +7,5 @@ import retrofit2.http.Url
 
 /** Raw export endpoint exposed by the optional netbox-topology-views plugin. */
 interface TopologyApi {
-    @GET suspend fun export(@Url url: String, @Tag server: ServerPin? = null): ResponseBody
+    @GET suspend fun export(@Url url: String, @Tag server: ServerPin?): ResponseBody
 }

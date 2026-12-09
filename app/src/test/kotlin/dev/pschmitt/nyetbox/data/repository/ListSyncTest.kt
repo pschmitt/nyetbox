@@ -171,13 +171,15 @@ private class PagingApi(
     override suspend fun getObject(url: String, server: ServerPin?): JsonObject =
         getFails?.let { throw it } ?: error("unused")
 
-    override suspend fun getAuthenticationCheck(): JsonObject = error("unused")
+    override suspend fun getAuthenticationCheck(server: ServerPin?): JsonObject = error("unused")
 
-    override suspend fun getApiRoot(): Map<String, String> = error("unused")
+    override suspend fun getApiRoot(server: ServerPin?): Map<String, String> = error("unused")
 
-    override suspend fun getUrlMap(url: String): Map<String, String> = error("unused")
+    override suspend fun getUrlMap(url: String, server: ServerPin?): Map<String, String> =
+        error("unused")
 
-    override suspend fun getObjectOptions(url: String): JsonObject = error("unused")
+    override suspend fun getObjectOptions(url: String, server: ServerPin?): JsonObject =
+        error("unused")
 
     override suspend fun patchObject(
         url: String,
@@ -193,9 +195,9 @@ private class PagingApi(
 
     override suspend fun deleteObject(url: String, server: ServerPin?) = error("unused")
 
-    override suspend fun getJournalEntryOptions(): JsonObject = error("unused")
+    override suspend fun getJournalEntryOptions(server: ServerPin?): JsonObject = error("unused")
 
     override suspend fun getJsonArray(url: String, server: ServerPin?): JsonArray = error("unused")
 
-    override suspend fun getSvg(url: String): ResponseBody = error("unused")
+    override suspend fun getSvg(url: String, server: ServerPin?): ResponseBody = error("unused")
 }

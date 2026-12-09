@@ -113,7 +113,8 @@ constructor(
     suspend fun fetchObjectChange(id: Int): Result<JsonObject> = runCatching {
         val server = serverGuard.capture()
         val cached =
-            netBoxObjectDao
+            server
+                .dao(CacheDaos::netBoxObjectDao, netBoxObjectDao)
                 .getById(OBJECT_CHANGE_CACHE_PATH, id)
                 ?.let {
                     runCatching { json.decodeFromString(JsonObject.serializer(), it.json) }
@@ -171,7 +172,7 @@ constructor(
                 mapOf("limit" to "25", "ordering" to "-time"),
                 server.server,
             )
-        runCatching { changeNotificationRepository.process(page.results) }
+        runCatching { changeNotificationRepository.process(page.results, server) }
             .onFailure { Timber.w(it, "Couldn't process NetBox change notifications") }
         val entities =
             page.results.mapNotNull {

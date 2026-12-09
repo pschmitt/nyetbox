@@ -351,6 +351,17 @@ internal class FakeApi(
     var createCalls = 0
     var listQueries = mutableListOf<Map<String, String>>()
 
+    /** The [ServerPin] of every request, in order (NBC-497). */
+    val pinsSeen = mutableListOf<ServerPin?>()
+
+    /** Runs at the start of every request - a test's way to switch servers mid-pass. */
+    var onRequest: () -> Unit = {}
+
+    private fun record(pin: ServerPin?) {
+        pinsSeen += pin
+        onRequest()
+    }
+
     /** What [listObjects] returns (e.g. the object a lost-response create already made). */
     var listResults: List<JsonObject> = emptyList()
 
@@ -361,41 +372,47 @@ internal class FakeApi(
     var applyThenFailPatch = false
     private var nextCreatedId = 101
 
-    override suspend fun getAuthenticationCheck(): JsonObject = error("unused")
+    override suspend fun getAuthenticationCheck(server: ServerPin?): JsonObject = error("unused")
 
-    override suspend fun getApiRoot(): Map<String, String> = error("unused")
+    override suspend fun getApiRoot(server: ServerPin?): Map<String, String> = error("unused")
 
-    override suspend fun getUrlMap(url: String): Map<String, String> = error("unused")
+    override suspend fun getUrlMap(url: String, server: ServerPin?): Map<String, String> =
+        error("unused")
 
     override suspend fun listObjects(
         url: String,
         query: Map<String, String>,
         pin: ServerPin?,
     ): PagedResponseDto<JsonObject> {
+        record(pin)
         listQueries += query
         return PagedResponseDto(count = listResults.size, results = listResults)
     }
 
     override suspend fun getObject(url: String, pin: ServerPin?): JsonObject {
+        record(pin)
         failures[FakeApiOperation.Get]?.let { throw it }
         if (failGets) throw IOException("offline")
         return server
     }
 
-    override suspend fun getObjectOptions(url: String): JsonObject = error("unused")
+    override suspend fun getObjectOptions(url: String, server: ServerPin?): JsonObject =
+        error("unused")
 
     override suspend fun getJsonArray(
         url: String,
         pin: ServerPin?,
     ): kotlinx.serialization.json.JsonArray = error("unused")
 
-    override suspend fun getSvg(url: String): okhttp3.ResponseBody = error("unused")
+    override suspend fun getSvg(url: String, server: ServerPin?): okhttp3.ResponseBody =
+        error("unused")
 
     override suspend fun patchObject(
         url: String,
         body: JsonObject,
         pin: ServerPin?,
     ): JsonObject {
+        record(pin)
         patchGate?.await()
         failures[FakeApiOperation.Patch]?.let { throw it }
         lastPatch = body
@@ -415,6 +432,7 @@ internal class FakeApi(
         body: JsonObject,
         pin: ServerPin?,
     ): JsonObject {
+        record(pin)
         createCalls++
         failures[FakeApiOperation.Create]?.let { throw it }
         lastCreate = body
@@ -429,11 +447,12 @@ internal class FakeApi(
     }
 
     override suspend fun deleteObject(url: String, pin: ServerPin?) {
+        record(pin)
         failures[FakeApiOperation.Delete]?.let { throw it }
         lastDelete = url
     }
 
-    override suspend fun getJournalEntryOptions(): JsonObject = error("unused")
+    override suspend fun getJournalEntryOptions(server: ServerPin?): JsonObject = error("unused")
 }
 
 internal class FakePendingEditDao : PendingEditDao {

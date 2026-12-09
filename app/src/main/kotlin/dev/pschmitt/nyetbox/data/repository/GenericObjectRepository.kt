@@ -322,8 +322,13 @@ constructor(
         }
 
     /** See [NetBoxObjectDao.pruneStale]. Call only after a full sync of this endpoint succeeds. */
-    suspend fun pruneStale(endpointPath: String, cutoff: Long) {
-        dao.pruneStale(endpointPath, cutoff)
+    suspend fun pruneStale(
+        endpointPath: String,
+        cutoff: Long,
+        server: ActiveServerToken = serverGuard.capture(),
+    ) {
+        // NBC-497: pruned in the database the full fetch ran against (see the sync pass).
+        server.dao(CacheDaos::netBoxObjectDao, dao).pruneStale(endpointPath, cutoff)
     }
 
     suspend fun cachedCount(endpointPath: String): Int = dao.count(endpointPath)
@@ -460,7 +465,7 @@ constructor(
 
     suspend fun createFieldDefinitions(endpointPath: String): Result<List<CreateFieldDefinition>> =
         runCatching {
-            val options = api.getObjectOptions(endpointPath)
+            val options = api.getObjectOptions(endpointPath, serverGuard.capture().server)
             parseCreateFieldDefinitions(options)
         }
 

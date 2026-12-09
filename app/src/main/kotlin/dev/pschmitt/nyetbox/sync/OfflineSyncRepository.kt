@@ -4,9 +4,14 @@ import android.content.Context
 import androidx.annotation.StringRes
 import dagger.hilt.android.qualifiers.ApplicationContext
 import dev.pschmitt.nyetbox.R
+import dev.pschmitt.nyetbox.data.db.ActiveServerChangedException
+import dev.pschmitt.nyetbox.data.db.ActiveServerToken
+import dev.pschmitt.nyetbox.data.db.CacheDaos
 import dev.pschmitt.nyetbox.data.db.CacheDatabaseManager
 import dev.pschmitt.nyetbox.data.db.SyncStateDao
 import dev.pschmitt.nyetbox.data.db.SyncStateEntity
+import dev.pschmitt.nyetbox.data.db.requireStillActive
+import dev.pschmitt.nyetbox.data.db.staleOrNull
 import dev.pschmitt.nyetbox.data.repository.CustomFieldRepository
 import dev.pschmitt.nyetbox.data.repository.DashboardRepository
 import dev.pschmitt.nyetbox.data.repository.DeviceRepository
@@ -295,6 +300,12 @@ constructor(
         forceFullSync: Boolean = false,
         onProgress: (SyncProgress) -> Unit = {},
     ): Result<OfflineSyncSummary> {
+        // NBC-497: the pass is bound to the server that is active right now. Its outbox flush,
+        // pruning, watermarks and attachment downloads use this one capture (pinned requests,
+        // writes through its database), and the pass ends at the next step boundary (or the next
+        // item of a concurrent step) if the active server changed. Nothing about an aborted pass is
+        // recorded in the settings, which are stored per *active* server.
+        val pass = cacheDatabaseManager.capture()
         // Everything upserted from this point on is stamped with a syncedAt >= passStartedAt, so
         // any row still older than it once a full fetch of its endpoint succeeds is something the
         // server no longer has - see the pruning calls below.
@@ -339,6 +350,7 @@ constructor(
         var totalSteps = 8 + if (settingsRepository.syncAttachmentsToDisk.value) 2 else 0
 
         fun reportProgress(message: String): SyncProgress {
+            cacheDatabaseManager.requireStillActive(pass.epoch, "sync pass")
             step++
             return SyncProgress(message, step, totalSteps, isFullSync = isFullSyncPass)
                 .also(onProgress)
@@ -359,7 +371,7 @@ constructor(
         val result = runCatching {
             // Resolve queued edits before the normal cache refresh can replace their local view.
             reportProgress(context.getString(R.string.sync_step_uploading_queued_edits))
-            val pendingResult = pendingEditRepository.syncPending()
+            val pendingResult = pendingEditRepository.syncPending(pass)
             pendingResult.retryableFailure?.let {
                 recordFailure(context.getString(R.string.sync_scope_queued_mutation), it)
             }
@@ -373,7 +385,7 @@ constructor(
             }
 
             reportProgress(context.getString(R.string.sync_step_devices))
-            val (deviceResult, deviceFetchWasFull) = syncDevicesIncrementally(isFullSyncPass)
+            val (deviceResult, deviceFetchWasFull) = syncDevicesIncrementally(isFullSyncPass, pass)
             val deviceStats = deviceResult.getOrNull()
             val devices =
                 deviceStats?.upserted
@@ -385,7 +397,7 @@ constructor(
                         0
                     }
             if (deviceStats != null && shouldPruneAfterFetch(deviceFetchWasFull, deviceStats)) {
-                deviceRepository.pruneStale(passStartedAt)
+                deviceRepository.pruneStale(passStartedAt, pass)
             }
 
             reportProgress(context.getString(R.string.sync_step_device_types))
@@ -395,7 +407,7 @@ constructor(
                 .mapNotNull { it.deviceTypeId }
                 .distinct()
                 .toList()
-                .syncConcurrently(concurrency) { deviceTypeId ->
+                .syncConcurrently(pass, concurrency) { deviceTypeId ->
                     // NBC-428: device-type photos rarely change, so an incremental pass only
                     // fetches ids not already cached (ensureCached); the 24h/forced full pass still
                     // re-fetches every one, catching a changed photo within a day like everything
@@ -438,7 +450,7 @@ constructor(
             val syncableModels = models.filterNot { isSyncExcluded(it.endpointPath) }
             SYNC_EXCLUDED_ENDPOINTS.forEach { excludedPath ->
                 if (models.any { it.endpointPath == excludedPath }) {
-                    genericObjectRepository.pruneStale(excludedPath, Long.MAX_VALUE)
+                    genericObjectRepository.pruneStale(excludedPath, Long.MAX_VALUE, pass)
                 }
             }
 
@@ -456,8 +468,8 @@ constructor(
             val fullySyncedEndpoints = ConcurrentHashMap.newKeySet<String>()
             val attemptedModels = AtomicInteger(0)
             val permanentlyFailedModels = AtomicInteger(0)
-            syncableModels.syncConcurrently(concurrency) { model ->
-                val priorState = syncStateDao.get(model.endpointPath)
+            syncableModels.syncConcurrently(pass, concurrency) { model ->
+                val priorState = syncState(pass).get(model.endpointPath)
                 if (shouldSkipPermanentlyFailedEndpoint(priorState, passStartedAt, forceFullSync)) {
                     permanentNotes +=
                         "${model.endpointPath} skipped: HTTP ${priorState?.failureCode} on its " +
@@ -473,7 +485,7 @@ constructor(
                 }
                 attemptedModels.incrementAndGet()
                 val (syncResult, wasFullFetch) =
-                    syncModelIncrementally(model.endpointPath, isFullSyncPass)
+                    syncModelIncrementally(model.endpointPath, isFullSyncPass, pass)
                 syncResult.fold(
                     onSuccess = { stats ->
                         genericObjectsTotal.addAndGet(stats.upserted)
@@ -488,11 +500,12 @@ constructor(
                         val code = error.permanentHttpCode()
                         if (code != null) {
                             permanentlyFailedModels.incrementAndGet()
-                            syncStateDao.recordPermanentFailure(
-                                model.endpointPath,
-                                code,
-                                System.currentTimeMillis(),
-                            )
+                            syncState(pass)
+                                .recordPermanentFailure(
+                                    model.endpointPath,
+                                    code,
+                                    System.currentTimeMillis(),
+                                )
                             permanentNotes +=
                                 "${model.endpointPath} unavailable (HTTP $code), skipped until the " +
                                     "next full-sync interval"
@@ -513,7 +526,7 @@ constructor(
                 )
             }
             fullySyncedEndpoints.forEach { endpointPath ->
-                genericObjectRepository.pruneStale(endpointPath, passStartedAt)
+                genericObjectRepository.pruneStale(endpointPath, passStartedAt, pass)
             }
             // A token/permission problem answers every endpoint the same way: that is a failed
             // pass, not a pile of individually "unavailable" models (NBC-463).
@@ -545,7 +558,7 @@ constructor(
                             deviceRepository.countChangedInRack(rack.id, passStartedAt),
                     )
             }
-            racks.syncConcurrently(concurrency) { rack ->
+            racks.syncConcurrently(pass, concurrency) { rack ->
                 val needsRefresh =
                     rackDataChanged.getValue(rack.id) || !rackElevationRepository.hasCached(rack.id)
                 if (!needsRefresh) return@syncConcurrently
@@ -568,7 +581,7 @@ constructor(
             // use, not core object data.
             if (settingsRepository.syncAttachmentsToDisk.value) {
                 reportProgress(context.getString(R.string.sync_step_diagrams))
-                racks.syncConcurrently(concurrency) { rack ->
+                racks.syncConcurrently(pass, concurrency) { rack ->
                     for (face in listOf(RackFace.FRONT, RackFace.REAR)) {
                         val cacheKey = rackElevationSvgCacheKey(rack.id, face)
                         // NBC-433: reuses the exact rack-changed decision NBC-432 computed above,
@@ -596,7 +609,7 @@ constructor(
                     }
                 }
                 val cables = genericObjectRepository.cachedObjects(NetBoxRef.CABLES_ENDPOINT_PATH)
-                cables.syncConcurrently(concurrency) { cable ->
+                cables.syncConcurrently(pass, concurrency) { cable ->
                     val cableJson =
                         runCatching {
                                 json.decodeFromString(JsonObject.serializer(), cable.json)
@@ -654,8 +667,10 @@ constructor(
                             context.getString(R.string.sync_step_downloading_attachments)
                         )
                     runCatching {
-                            syncAttachments(concurrency, isFullSyncPass) { completed, total, bytes
-                                ->
+                            syncAttachments(pass, concurrency, isFullSyncPass) {
+                                completed,
+                                total,
+                                bytes ->
                                 onProgress(
                                     attachmentProgress.copy(
                                         itemKind = SyncItemKind.ImagesDocuments,
@@ -677,6 +692,7 @@ constructor(
             // so the next periodic run (a few hours away) should try a full pass again rather than
             // waiting out the entire interval.
             if (isFullSyncPass && failureCount.get() == 0) {
+                cacheDatabaseManager.requireStillActive(pass.epoch, "sync pass")
                 settingsRepository.lastFullSyncAt = passStartedAt
             }
             OfflineSyncSummary(
@@ -699,6 +715,14 @@ constructor(
             throw result.exceptionOrNull() as? CancellationException
                 ?: CancellationException(context.getString(R.string.sync_pass_cancelled))
         }
+        // NBC-497: a pass whose server is no longer the active one records nothing - the settings
+        // are keyed by the active server, so its outcome would be filed under the wrong one. The
+        // next pass starts normally for whichever server is active then.
+        (result.exceptionOrNull() as? ActiveServerChangedException
+                ?: cacheDatabaseManager.staleOrNull(pass.epoch, "sync pass"))
+            ?.let {
+                return Result.failure(it)
+            }
         when {
             result.isFailure ->
                 settingsRepository.recordSyncIssue(
@@ -760,11 +784,13 @@ constructor(
      * [shouldPruneAfterFetch]).
      */
     private suspend fun syncDevicesIncrementally(
-        isFullSyncPass: Boolean
+        isFullSyncPass: Boolean,
+        pass: ActiveServerToken,
     ): Pair<Result<ListSyncStats>, Boolean> {
         val startedAt = System.currentTimeMillis()
         val watermark =
-            if (isFullSyncPass) null else syncStateDao.get(SyncStateEntity.DEVICES_KEY)?.watermark
+            if (isFullSyncPass) null
+            else syncState(pass).get(SyncStateEntity.DEVICES_KEY)?.watermark
         var result = deviceRepository.syncAllWithStats(lastUpdatedGte = watermark)
         var wasFullFetch = watermark == null
         if (watermark != null && result.exceptionOrNull()?.isFilterRejection() == true) {
@@ -772,7 +798,7 @@ constructor(
             wasFullFetch = true
         }
         if (result.getOrNull()?.isComplete == true) {
-            syncStateDao.recordSuccess(SyncStateEntity.DEVICES_KEY, watermarkFor(startedAt))
+            syncState(pass).recordSuccess(SyncStateEntity.DEVICES_KEY, watermarkFor(startedAt))
         }
         return result to wasFullFetch
     }
@@ -781,9 +807,10 @@ constructor(
     private suspend fun syncModelIncrementally(
         endpointPath: String,
         isFullSyncPass: Boolean,
+        pass: ActiveServerToken,
     ): Pair<Result<ListSyncStats>, Boolean> {
         val startedAt = System.currentTimeMillis()
-        val watermark = if (isFullSyncPass) null else syncStateDao.get(endpointPath)?.watermark
+        val watermark = if (isFullSyncPass) null else syncState(pass).get(endpointPath)?.watermark
         val filters = watermark?.let { mapOf("last_updated__gte" to it) } ?: emptyMap()
         var result = genericObjectRepository.syncAllWithStats(endpointPath, filters = filters)
         var wasFullFetch = watermark == null
@@ -792,7 +819,7 @@ constructor(
             wasFullFetch = true
         }
         if (result.getOrNull()?.isComplete == true) {
-            syncStateDao.recordSuccess(endpointPath, watermarkFor(startedAt))
+            syncState(pass).recordSuccess(endpointPath, watermarkFor(startedAt))
         }
         return result to wasFullFetch
     }
@@ -806,14 +833,30 @@ constructor(
      * WAL-backed connection serializes them), so no extra locking is needed there.
      */
     private suspend fun <T> Iterable<T>.syncConcurrently(
+        pass: ActiveServerToken,
         concurrency: Int,
         action: suspend (T) -> Unit,
     ) = coroutineScope {
         val semaphore = Semaphore(concurrency.coerceAtLeast(1))
-        map { item -> async { semaphore.withPermit { action(item) } } }.awaitAll()
+        map { item ->
+                async {
+                    semaphore.withPermit {
+                        // NBC-497: an item that has not started yet never starts for a server that
+                        // is no longer active (it throws, which fails the pass as a whole).
+                        cacheDatabaseManager.requireStillActive(pass.epoch, "sync pass")
+                        action(item)
+                    }
+                }
+            }
+            .awaitAll()
     }
 
+    /** The sync-state DAO of the database [pass] was captured for. */
+    private fun syncState(pass: ActiveServerToken): SyncStateDao =
+        pass.dao(CacheDaos::syncStateDao, syncStateDao)
+
     private suspend fun syncAttachments(
+        pass: ActiveServerToken,
         concurrency: Int,
         isFullSyncPass: Boolean,
         onProgress: (completed: Int, total: Int, bytesDownloaded: Long) -> Unit,
@@ -861,7 +904,7 @@ constructor(
         // always reported.
         val byteProgressThrottle = ProgressThrottle()
         onProgress(0, attachments.size, 0)
-        attachments.syncConcurrently(concurrency) { attachment ->
+        attachments.syncConcurrently(pass, concurrency) { attachment ->
             // NBC-434: incremental passes stay as cheap as before (an existing file is trusted,
             // zero requests); only the 24h/forced full pass pays one conditional request per
             // attachment to catch NetBox-side replacements under the same URL, most of which come
@@ -872,6 +915,7 @@ constructor(
                     attachment.url,
                     attachment.filename,
                     revalidate = isFullSyncPass,
+                    server = pass,
                     onBytesDownloaded = { bytes ->
                         // downloadToPersistent reports a running total per file, not a delta -
                         // convert to a delta before folding it into the cross-attachment counter.

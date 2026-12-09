@@ -7,6 +7,9 @@ import dagger.hilt.android.qualifiers.ApplicationContext
 import dev.pschmitt.nyetbox.R
 import dev.pschmitt.nyetbox.data.api.GenericNetBoxApi
 import dev.pschmitt.nyetbox.data.api.MediaNetBoxApi
+import dev.pschmitt.nyetbox.data.api.ServerPin
+import dev.pschmitt.nyetbox.data.db.ActiveServerGuard
+import dev.pschmitt.nyetbox.data.db.NoActiveServerGuard
 import dev.pschmitt.nyetbox.data.schema.NetBoxRef
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -35,9 +38,12 @@ constructor(
     private val directoryRepository: DirectoryRepository,
     private val settingsRepository: SettingsRepository,
     @ApplicationContext private val context: Context,
+    private val serverGuard: ActiveServerGuard = NoActiveServerGuard,
 ) {
-    private var imageAttachmentContentTypesCache: List<String>? = null
-    private var documentContentTypesCache: Pair<String, List<String>>? = null
+    // The OPTIONS choices belong to one server, so each memo remembers the pin it was fetched for
+    // and is refetched for another server (NBC-497).
+    private var imageAttachmentContentTypesCache: Pair<ServerPin?, List<String>>? = null
+    private var documentContentTypesCache: Triple<ServerPin?, String, List<String>>? = null
 
     /**
      * Whether NetBox's `api/extras/image-attachments/` endpoint accepts this object type - not
@@ -50,10 +56,11 @@ constructor(
     suspend fun supportsImageAttachments(endpointPath: String): Boolean {
         val objectType =
             runCatching { contentTypeForEndpoint(endpointPath) }.getOrNull() ?: return true
+        val pin = serverGuard.capture().server
         val choices =
-            imageAttachmentContentTypesCache
-                ?: objectTypeChoices(IMAGE_ATTACHMENTS_ENDPOINT_PATH).also {
-                    imageAttachmentContentTypesCache = it
+            imageAttachmentContentTypesCache?.takeIf { it.first == pin }?.second
+                ?: objectTypeChoices(IMAGE_ATTACHMENTS_ENDPOINT_PATH, pin).also {
+                    imageAttachmentContentTypesCache = pin to it
                 }
         return choices.isEmpty() || objectType in choices
     }
@@ -63,12 +70,14 @@ constructor(
         val objectType =
             runCatching { contentTypeForEndpoint(endpointPath) }.getOrNull() ?: return true
         val docEndpointPath = documentEndpointPath() ?: return true
+        val pin = serverGuard.capture().server
         val cached = documentContentTypesCache
         val choices =
-            if (cached != null && cached.first == docEndpointPath) cached.second
+            if (cached != null && cached.first == pin && cached.second == docEndpointPath)
+                cached.third
             else
-                objectTypeChoices(docEndpointPath).also {
-                    documentContentTypesCache = docEndpointPath to it
+                objectTypeChoices(docEndpointPath, pin).also {
+                    documentContentTypesCache = Triple(pin, docEndpointPath, it)
                 }
         return choices.isEmpty() || objectType in choices
     }
@@ -83,9 +92,9 @@ constructor(
             .firstOrNull { model -> !model.modelKey.contains("type", ignoreCase = true) }
             ?.endpointPath
 
-    private suspend fun objectTypeChoices(endpointPath: String): List<String> =
+    private suspend fun objectTypeChoices(endpointPath: String, pin: ServerPin?): List<String> =
         runCatching {
-                val options = genericApi.getObjectOptions(endpointPath)
+                val options = genericApi.getObjectOptions(endpointPath, pin)
                 val actions = options["actions"]?.jsonObject
                 (actions?.get("POST") ?: actions?.get("PUT"))
                     ?.jsonObject
@@ -105,7 +114,7 @@ constructor(
         filename: String,
     ): Result<MediaUploadReceipt> =
         upload(
-            operation = {
+            operation = { pin ->
                 val objectType = contentTypeForEndpoint(endpointPath)
                 api.uploadFile(
                     "api/extras/image-attachments/",
@@ -119,6 +128,7 @@ constructor(
                                 context.contentResolver.getType(uri),
                             ),
                     ),
+                    pin,
                 )
             },
             afterUpload = {
@@ -134,10 +144,11 @@ constructor(
         filename: String,
     ): Result<MediaUploadReceipt> =
         upload(
-            operation = {
+            operation = { pin ->
                 api.patchFile(
                     "${IMAGE_ATTACHMENTS_ENDPOINT_PATH}$attachmentId/",
                     filePart("image", uri, filename),
+                    server = pin,
                 )
             },
             afterUpload = {
@@ -152,10 +163,11 @@ constructor(
         filename: String,
     ): Result<MediaUploadReceipt> =
         upload(
-            operation = {
+            operation = { pin ->
                 api.patchFile(
                     "${NetBoxRef.DEVICE_TYPES_ENDPOINT_PATH}$deviceTypeId/",
                     filePart(face.fieldName, uri, filename),
+                    server = pin,
                 )
             },
             afterUpload = {},
@@ -170,7 +182,7 @@ constructor(
         documentTypeValue: String,
     ): Result<MediaUploadReceipt> =
         upload(
-            operation = {
+            operation = { pin ->
                 api.uploadFile(
                     documentEndpointPath,
                     filePart("file", uri, filename),
@@ -184,13 +196,14 @@ constructor(
                         "object_type" to contentTypeForEndpoint(objectEndpointPath),
                         "object_id" to objectId.toString(),
                     ),
+                    pin,
                 )
             },
             afterUpload = { genericObjectRepository.syncAll(documentEndpointPath) },
         )
 
     private suspend fun upload(
-        operation: suspend () -> kotlinx.serialization.json.JsonObject,
+        operation: suspend (ServerPin?) -> kotlinx.serialization.json.JsonObject,
         afterUpload: suspend () -> Unit,
     ): Result<MediaUploadReceipt> =
         withContext(Dispatchers.IO) {
@@ -202,8 +215,12 @@ constructor(
                 )
             }
             runCatching {
-                val response = operation()
-                afterUpload()
+                // NBC-497: the upload is pinned to the server captured here. The follow-up cache
+                // refreshes would fetch this object id from whichever server is active by then, so
+                // they are skipped when the server changed meanwhile (the next sync catches up).
+                val server = serverGuard.capture()
+                val response = operation(server.server)
+                if (serverGuard.isCurrent(server.epoch)) afterUpload()
                 MediaUploadReceipt(response["id"]?.toString()?.toIntOrNull())
             }
         }

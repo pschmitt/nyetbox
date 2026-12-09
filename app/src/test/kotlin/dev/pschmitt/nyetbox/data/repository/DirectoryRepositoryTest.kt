@@ -1,8 +1,10 @@
 package dev.pschmitt.nyetbox.data.repository
 
 import dev.pschmitt.nyetbox.data.api.GenericNetBoxApi
+import dev.pschmitt.nyetbox.data.api.ServerChangedIOException
 import dev.pschmitt.nyetbox.data.api.ServerPin
 import dev.pschmitt.nyetbox.data.api.dto.PagedResponseDto
+import dev.pschmitt.nyetbox.data.db.ActiveServerChangedException
 import dev.pschmitt.nyetbox.data.db.NetBoxModelDao
 import dev.pschmitt.nyetbox.data.db.NetBoxModelEntity
 import java.io.IOException
@@ -13,6 +15,7 @@ import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class DirectoryRepositoryTest {
@@ -50,6 +53,104 @@ class DirectoryRepositoryTest {
 
         assertFalse(result.isSuccess)
         assertEquals(listOf("api/dcim/racks/"), dao.models.map(NetBoxModelEntity::endpointPath))
+    }
+
+    // NBC-497: the whole discovery walk is pinned to, and written into, the server it started for.
+
+    private fun racksApi() =
+        PinRecordingApi().apply {
+            apiRoot = mapOf("dcim" to "https://netbox.example/api/dcim/")
+            urlMaps =
+                mapOf("api/dcim/" to mapOf("racks" to "https://netbox.example/api/dcim/racks/"))
+        }
+
+    @Test
+    fun `discovery tags every request and writes to the server it started for`() = runTest {
+        val a = FakeModelDao()
+        val b = FakeModelDao()
+        val guard = SwitchableServerGuard(FakeServerDaos(models = a), ServerPin("a"))
+        val api = racksApi()
+        // The user switches to B as soon as the first request goes out.
+        var switched = false
+        api.onRequest = {
+            if (!switched) {
+                switched = true
+                guard.switchTo(FakeServerDaos(models = b), ServerPin("b"))
+            }
+        }
+        // The injected DAO stands in for DynamicDaoProxy, which resolves to the now-active B.
+        val repository =
+            DirectoryRepository(api, b, dev.pschmitt.nyetbox.sync.SyncIssueReporter(), guard)
+
+        val result = repository.refresh()
+
+        assertEquals(1, result.getOrThrow())
+        assertEquals(listOf("api/dcim/racks/"), a.models.map(NetBoxModelEntity::endpointPath))
+        assertEquals(emptyList<NetBoxModelEntity>(), b.models)
+        // getApiRoot, getUrlMap, and the collection probe: all for A.
+        assertEquals(List(3) { ServerPin("a") }, api.pinsSeen)
+    }
+
+    @Test
+    fun `a pinned server removed mid-discovery fails the refresh and keeps the old directory`() =
+        runTest {
+            val dao =
+                FakeModelDao().apply {
+                    models += NetBoxModelEntity("dcim", "DCIM", "racks", "Racks", "api/dcim/racks/")
+                }
+            val api =
+                racksApi().apply {
+                    onList = { throw ServerChangedIOException("removed") }
+                }
+            val repository =
+                DirectoryRepository(
+                    api,
+                    dao,
+                    dev.pschmitt.nyetbox.sync.SyncIssueReporter(),
+                    SwitchableServerGuard(FakeServerDaos(models = dao), ServerPin("a")),
+                )
+
+            val result = repository.refresh()
+
+            // Not swallowed as "not a collection", which would have persisted an empty directory.
+            assertTrue(result.exceptionOrNull() is ServerChangedIOException)
+            assertEquals(listOf("api/dcim/racks/"), dao.models.map(NetBoxModelEntity::endpointPath))
+        }
+
+    @Test
+    fun `discovery drops the directory cleanly when the original database was closed`() = runTest {
+        val closedDao = FakeModelDao().apply { closed = true }
+        val b = FakeModelDao()
+        val guard = SwitchableServerGuard(FakeServerDaos(models = closedDao), ServerPin("a"))
+        val api = racksApi()
+        api.onRequest = { guard.switchTo(FakeServerDaos(models = b), ServerPin("b")) }
+
+        val result =
+            DirectoryRepository(api, b, dev.pschmitt.nyetbox.sync.SyncIssueReporter(), guard)
+                .refresh()
+
+        assertTrue(result.exceptionOrNull() is ActiveServerChangedException)
+        assertEquals(emptyList<NetBoxModelEntity>(), b.models)
+    }
+
+    @Test
+    fun `createFieldDefinitions is pinned to the server it was started for`() = runTest {
+        val guard = SwitchableServerGuard(FakeServerDaos(), ServerPin("a"))
+        val api = PinRecordingApi()
+        val repository =
+            GenericObjectRepository(
+                api,
+                FakeNetBoxObjectDao(),
+                kotlinx.serialization.json.Json,
+                dev.pschmitt.nyetbox.sync.SyncIssueReporter(),
+                guard,
+            )
+
+        repository.createFieldDefinitions("api/dcim/sites/")
+        guard.switchTo(FakeServerDaos(), ServerPin("b"))
+        repository.createFieldDefinitions("api/dcim/sites/")
+
+        assertEquals(listOf(ServerPin("a"), ServerPin("b")), api.pinsSeen)
     }
 
     @Test
@@ -96,15 +197,15 @@ class DirectoryRepositoryTest {
 private open class FakeDirectoryApi : GenericNetBoxApi {
     val probedPaths = mutableListOf<String>()
 
-    override suspend fun getAuthenticationCheck(): JsonObject = error("unused")
+    override suspend fun getAuthenticationCheck(server: ServerPin?): JsonObject = error("unused")
 
-    override suspend fun getApiRoot(): Map<String, String> =
+    override suspend fun getApiRoot(server: ServerPin?): Map<String, String> =
         mapOf(
             "dcim" to "https://netbox.example/api/dcim/",
             "plugins" to "https://netbox.example/api/plugins/",
         )
 
-    override suspend fun getUrlMap(url: String): Map<String, String> =
+    override suspend fun getUrlMap(url: String, server: ServerPin?): Map<String, String> =
         when (url) {
             "api/dcim/" ->
                 mapOf(
@@ -142,14 +243,16 @@ private open class FakeDirectoryApi : GenericNetBoxApi {
 
     override suspend fun getObject(url: String, server: ServerPin?): JsonObject = error("unused")
 
-    override suspend fun getObjectOptions(url: String): JsonObject = error("unused")
+    override suspend fun getObjectOptions(url: String, server: ServerPin?): JsonObject =
+        error("unused")
 
     override suspend fun getJsonArray(
         url: String,
         server: ServerPin?,
     ): kotlinx.serialization.json.JsonArray = error("unused")
 
-    override suspend fun getSvg(url: String): okhttp3.ResponseBody = error("unused")
+    override suspend fun getSvg(url: String, server: ServerPin?): okhttp3.ResponseBody =
+        error("unused")
 
     override suspend fun patchObject(
         url: String,
@@ -165,11 +268,12 @@ private open class FakeDirectoryApi : GenericNetBoxApi {
 
     override suspend fun deleteObject(url: String, server: ServerPin?) = error("unused")
 
-    override suspend fun getJournalEntryOptions(): JsonObject = error("unused")
+    override suspend fun getJournalEntryOptions(server: ServerPin?): JsonObject = error("unused")
 }
 
 private class FakeModelDao : NetBoxModelDao {
     val models = mutableListOf<NetBoxModelEntity>()
+    var closed = false
 
     override fun observeAll(): Flow<List<NetBoxModelEntity>> = flowOf(models)
 
@@ -181,15 +285,18 @@ private class FakeModelDao : NetBoxModelDao {
     override suspend fun getAll(): List<NetBoxModelEntity> = models.toList()
 
     override suspend fun upsertAll(models: List<NetBoxModelEntity>) {
+        check(!closed) { "Cannot perform this operation because the database is closed" }
         this.models.clear()
         this.models.addAll(models)
     }
 
     override suspend fun clear() {
+        check(!closed) { "Cannot perform this operation because the database is closed" }
         models.clear()
     }
 }
 
 private class FailingDirectoryApi : FakeDirectoryApi() {
-    override suspend fun getUrlMap(url: String): Map<String, String> = error("temporary outage")
+    override suspend fun getUrlMap(url: String, server: ServerPin?): Map<String, String> =
+        error("temporary outage")
 }

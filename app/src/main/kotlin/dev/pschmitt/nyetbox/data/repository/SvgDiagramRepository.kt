@@ -1,6 +1,8 @@
 package dev.pschmitt.nyetbox.data.repository
 
 import dev.pschmitt.nyetbox.data.api.GenericNetBoxApi
+import dev.pschmitt.nyetbox.data.db.ActiveServerGuard
+import dev.pschmitt.nyetbox.data.db.NoActiveServerGuard
 import javax.inject.Inject
 import javax.inject.Singleton
 import kotlinx.coroutines.Dispatchers
@@ -20,6 +22,7 @@ class SvgDiagramRepository
 constructor(
     private val api: GenericNetBoxApi,
     private val fileDownloadRepository: FileDownloadRepository,
+    private val serverGuard: ActiveServerGuard = NoActiveServerGuard,
 ) {
     suspend fun cachedContent(cacheKey: String): String? =
         withContext(Dispatchers.IO) {
@@ -34,12 +37,21 @@ constructor(
             fileDownloadRepository.persistentFile(cacheKey, FILENAME) != null
         }
 
-    /** Refreshes the cached SVG while leaving the existing persistent copy intact on failure. */
+    /**
+     * Refreshes the cached SVG while leaving the existing persistent copy intact on failure.
+     *
+     * NBC-497: the request is pinned to the server captured here and the file is written to that
+     * server's namespace directory (captured before the request), so a server switch while the
+     * diagram downloads can neither send the request to, nor store the diagram for, the other
+     * server.
+     */
     suspend fun refresh(url: String, cacheKey: String): Result<String> =
         withContext(Dispatchers.IO) {
             runCatching {
-                val svg = api.getSvg(url).use { it.string() }
-                fileDownloadRepository.writeToPersistent(cacheKey, FILENAME, svg)
+                val server = serverGuard.capture()
+                val directory = fileDownloadRepository.persistentDirectoryFor(server)
+                val svg = api.getSvg(url, server.server).use { it.string() }
+                fileDownloadRepository.writeToPersistent(cacheKey, FILENAME, svg, directory)
                 svg
             }
         }

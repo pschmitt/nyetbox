@@ -440,7 +440,13 @@ constructor(
      * [PendingSyncResult.retryableFailure]; a permanent 4xx marks just that row
      * [PendingEditEntity.REJECTED] with the server's message and moves on (NBC-459).
      */
-    suspend fun syncPending(): PendingSyncResult {
+    suspend fun syncPending(pass: ActiveServerToken = serverGuard.capture()): PendingSyncResult {
+        // NBC-497: one capture per pass (a sync pass hands in its own). Every request below is
+        // pinned to this server and every
+        // outbox/cache write goes through its database, so the rows of this server's outbox are
+        // only ever uploaded to this server. A switch mid-pass ends the pass at the next step
+        // boundary (the next pass, on whichever server is active then, starts normally).
+        val pending = pass.dao(CacheDaos::pendingEditDao, pendingEditDao)
         val created = mutableListOf<ReconciledItem>()
         val deleted = mutableListOf<ReconciledItem>()
         val edited = mutableListOf<ReconciledItem>()
@@ -455,9 +461,18 @@ constructor(
                 retryableFailure = failure,
             )
 
-        for (snapshot in pendingEditDao.getQueuedCreates()) {
+        fun switched(): ActiveServerChangedException? =
+            serverGuard.staleOrNull(pass.epoch, "queued mutation upload")
+
+        switched()?.let {
+            return result(it)
+        }
+        for (snapshot in pending.getQueuedCreates()) {
+            switched()?.let {
+                return result(it)
+            }
             val failure = outboxMutex.withLock {
-                uploadCreate(snapshot.endpointPath, snapshot.id)?.let { (item, error) ->
+                uploadCreate(pass, snapshot.endpointPath, snapshot.id)?.let { (item, error) ->
                     item?.let(created::add)
                     error
                 }
@@ -465,9 +480,12 @@ constructor(
             if (failure != null) return result(failure)
         }
 
-        for (snapshot in pendingEditDao.getQueuedDeletes()) {
+        for (snapshot in pending.getQueuedDeletes()) {
+            switched()?.let {
+                return result(it)
+            }
             val failure = outboxMutex.withLock {
-                uploadDelete(snapshot.endpointPath, snapshot.id)?.let { (item, error) ->
+                uploadDelete(pass, snapshot.endpointPath, snapshot.id)?.let { (item, error) ->
                     item?.let(deleted::add)
                     error
                 }
@@ -475,9 +493,12 @@ constructor(
             if (failure != null) return result(failure)
         }
 
-        for (snapshot in pendingEditDao.getQueuedEdits()) {
+        for (snapshot in pending.getQueuedEdits()) {
+            switched()?.let {
+                return result(it)
+            }
             val failure = outboxMutex.withLock {
-                uploadEdit(snapshot.endpointPath, snapshot.id)?.let { (item, error) ->
+                uploadEdit(pass, snapshot.endpointPath, snapshot.id)?.let { (item, error) ->
                     item?.let(edited::add)
                     error
                 }
@@ -497,10 +518,15 @@ constructor(
 
     private fun stop(failure: Throwable) = Step(null, failure)
 
-    private suspend fun uploadCreate(endpointPath: String, id: Int): Step? {
+    private suspend fun uploadCreate(
+        pass: ActiveServerToken,
+        endpointPath: String,
+        id: Int,
+    ): Step? {
+        val pending = pass.dao(CacheDaos::pendingEditDao, pendingEditDao)
         // Re-read under the lock: it may have been edited, reverted or already completed.
         val edit =
-            pendingEditDao.get(endpointPath, id)?.takeIf {
+            pending.get(endpointPath, id)?.takeIf {
                 it.state == PendingEditEntity.CREATE_QUEUED
             } ?: return null
         val body = decode(edit.patchJson)
@@ -510,10 +536,11 @@ constructor(
         // creation order, so the parent normally went first; if it is still queued, wait for the
         // next pass; if the server rejected it, this one can never succeed.
         for (reference in localIdReferences(body)) {
-            val owners = pendingEditDao.getAllWithId(reference)
+            val owners = pending.getAllWithId(reference)
             if (owners.any { it.state == PendingEditEntity.CREATE_QUEUED }) return null
             if (owners.any { it.state == PendingEditEntity.REJECTED }) {
                 reject(
+                    pending,
                     edit,
                     text.string(R.string.pending_depends_on_rejected_create, reference),
                 )
@@ -525,24 +552,26 @@ constructor(
             if (edit.inFlightAt != null) {
                 // A previous attempt may have reached the server before the connection dropped:
                 // look for the object before POSTing a duplicate.
-                findExistingCreate(endpointPath, body)?.let { existing ->
-                    return done(completeCreate(edit, existing))
+                findExistingCreate(endpointPath, body, pass.server)?.let { existing ->
+                    return done(completeCreate(pending, edit, existing))
                 }
             }
             // Persist the marker before the request: if the process dies or the response is lost,
             // the next attempt knows to reconcile first.
             val marked = edit.copy(inFlightAt = System.currentTimeMillis())
-            pendingEditDao.upsert(marked)
-            done(completeCreate(marked, api.createObject(endpointPath, body)))
+            pending.upsert(marked)
+            done(completeCreate(pending, marked, api.createObject(endpointPath, body, pass.server)))
         } catch (cancelled: CancellationException) {
             throw cancelled
+        } catch (_: ServerChangedIOException) {
+            stop(ActiveServerChangedException("create upload of $endpointPath"))
         } catch (_: IOException) {
             stop(IOException(text.string(R.string.pending_offline_create_upload_failed)))
         } catch (error: HttpException) {
             if (isRetryableHttpStatus(error.code())) {
                 stop(error)
             } else {
-                reject(edit, error.describe())
+                reject(pending, edit, error.describe())
                 null
             }
         } catch (error: Exception) {
@@ -559,14 +588,19 @@ constructor(
     }
 
     /** Looks the create's object up on the server by its identifying fields (NBC-460). */
-    private suspend fun findExistingCreate(endpointPath: String, body: JsonObject): JsonObject? {
+    private suspend fun findExistingCreate(
+        endpointPath: String,
+        body: JsonObject,
+        pin: ServerPin?,
+    ): JsonObject? {
         val identity = createIdentity(body) ?: return null
-        val page = api.listObjects(endpointPath, identity.queryParams())
+        val page = api.listObjects(endpointPath, identity.queryParams(), pin)
         return findCreateMatch(identity, page.results)
     }
 
     /** Atomically swaps the local placeholder for the server object and remaps references. */
     private suspend fun completeCreate(
+        pending: PendingEditDao,
         edit: PendingEditEntity,
         server: JsonObject,
     ): ReconciledItem {
@@ -575,7 +609,7 @@ constructor(
                 ?: error(text.string(R.string.pending_netbox_returned_no_id, edit.endpointPath))
         val rewrittenRows = mutableListOf<PendingEditEntity>()
         val rewrittenCache = mutableListOf<NetBoxObjectEntity>()
-        for (row in pendingEditDao.getQueuedAndRejected()) {
+        for (row in pending.getQueuedAndRejected()) {
             if (row.endpointPath == edit.endpointPath && row.id == edit.id) continue
             val patch = remapLocalId(decode(row.patchJson), edit.id, serverId)
             val local = remapLocalId(decode(row.localJson), edit.id, serverId)
@@ -587,7 +621,7 @@ constructor(
                     ?.let(rewrittenCache::add)
             }
         }
-        pendingEditDao.completeCreate(
+        pending.completeCreate(
             edit.endpointPath,
             edit.id,
             genericObjectRepository.localEntity(edit.endpointPath, server),
@@ -597,9 +631,14 @@ constructor(
         return reconciledItem(edit.endpointPath, server, edit.localJson)
     }
 
-    private suspend fun uploadDelete(endpointPath: String, id: Int): Step? {
+    private suspend fun uploadDelete(
+        pass: ActiveServerToken,
+        endpointPath: String,
+        id: Int,
+    ): Step? {
+        val pending = pass.dao(CacheDaos::pendingEditDao, pendingEditDao)
         val edit =
-            pendingEditDao.get(endpointPath, id)?.takeIf {
+            pending.get(endpointPath, id)?.takeIf {
                 it.state == PendingEditEntity.DELETE_QUEUED
             } ?: return null
         val item =
@@ -609,24 +648,26 @@ constructor(
                 edit.localJson,
             )
         return try {
-            api.deleteObject("$endpointPath$id/")
-            pendingEditDao.dropPendingRemoveCache(endpointPath, id)
+            api.deleteObject("$endpointPath$id/", pass.server)
+            pending.dropPendingRemoveCache(endpointPath, id)
             done(item)
         } catch (cancelled: CancellationException) {
             throw cancelled
+        } catch (_: ServerChangedIOException) {
+            stop(ActiveServerChangedException("delete upload of $endpointPath$id"))
         } catch (_: IOException) {
             stop(IOException(text.string(R.string.pending_queued_delete_upload_failed)))
         } catch (error: HttpException) {
             when {
                 error.code() == 404 -> {
-                    pendingEditDao.dropPendingRemoveCache(endpointPath, id)
+                    pending.dropPendingRemoveCache(endpointPath, id)
                     done(item)
                 }
                 isRetryableHttpStatus(error.code()) -> stop(error)
                 else -> {
                     // Typically 409: still referenced elsewhere. Bring the object back into the
                     // cache so it is not left invisible while the user reads the error.
-                    reject(edit, error.describe(), restoreBase = true)
+                    reject(pending, edit, error.describe(), restoreBase = true)
                     null
                 }
             }
@@ -643,16 +684,17 @@ constructor(
         }
     }
 
-    private suspend fun uploadEdit(endpointPath: String, id: Int): Step? {
+    private suspend fun uploadEdit(pass: ActiveServerToken, endpointPath: String, id: Int): Step? {
+        val pending = pass.dao(CacheDaos::pendingEditDao, pendingEditDao)
         val edit =
-            pendingEditDao.get(endpointPath, id)?.takeIf { it.state == PendingEditEntity.QUEUED }
+            pending.get(endpointPath, id)?.takeIf { it.state == PendingEditEntity.QUEUED }
                 ?: return null
         return try {
             val patch = decode(edit.patchJson)
-            val server = api.getObject("$endpointPath$id/")
+            val server = api.getObject("$endpointPath$id/", pass.server)
             if (patchApplied(patch, server)) {
                 // Already on the server (a PATCH whose response was lost) - not a conflict.
-                pendingEditDao.dropPendingAndCache(
+                pending.dropPendingAndCache(
                     endpointPath,
                     id,
                     genericObjectRepository.localEntity(endpointPath, server),
@@ -660,13 +702,13 @@ constructor(
                 return done(reconciledItem(endpointPath, server, edit.localJson))
             }
             if (hasChanged(decode(edit.baseJson), server)) {
-                pendingEditDao.upsert(
+                pending.upsert(
                     edit.copy(state = PendingEditEntity.CONFLICT, serverJson = encode(server))
                 )
                 return null
             }
-            val updated = api.patchObject("$endpointPath$id/", patch)
-            pendingEditDao.dropPendingAndCache(
+            val updated = api.patchObject("$endpointPath$id/", patch, pass.server)
+            pending.dropPendingAndCache(
                 endpointPath,
                 id,
                 genericObjectRepository.localEntity(endpointPath, updated),
@@ -674,6 +716,8 @@ constructor(
             done(reconciledItem(endpointPath, updated, edit.localJson))
         } catch (cancelled: CancellationException) {
             throw cancelled
+        } catch (_: ServerChangedIOException) {
+            stop(ActiveServerChangedException("edit upload of $endpointPath$id"))
         } catch (_: IOException) {
             // Leave the edit queued for the next scheduled/manual sync.
             stop(IOException(text.string(R.string.pending_queued_edit_upload_failed)))
@@ -681,7 +725,7 @@ constructor(
             if (isRetryableHttpStatus(error.code())) {
                 stop(error)
             } else {
-                reject(edit, error.describe())
+                reject(pending, edit, error.describe())
                 null
             }
         } catch (error: Exception) {
@@ -703,6 +747,7 @@ constructor(
      * screen, where the user reverts (discards) it (NBC-459).
      */
     private suspend fun reject(
+        pending: PendingEditDao,
         edit: PendingEditEntity,
         message: String,
         restoreBase: Boolean = false,
@@ -723,8 +768,7 @@ constructor(
                     }
                     .getOrNull()
             } else null
-        if (base != null) pendingEditDao.putPendingAndCache(rejected, base)
-        else pendingEditDao.upsert(rejected)
+        if (base != null) pending.putPendingAndCache(rejected, base) else pending.upsert(rejected)
         Timber.w(
             "Queued %s for %s/%d rejected: %s",
             edit.originalKind,
@@ -768,6 +812,9 @@ constructor(
      */
     suspend fun resolveConflict(edit: PendingEditEntity, keepLocalKeys: Set<String>): Result<Unit> =
         outboxMutex.withLock {
+            // NBC-497: pinned to the server captured here, written to its database.
+            val pass = serverGuard.capture()
+            val pending = pass.dao(CacheDaos::pendingEditDao, pendingEditDao)
             val savedServer =
                 edit.serverJson
                     ?: return@withLock Result.failure(
@@ -776,9 +823,9 @@ constructor(
                         )
                     )
             try {
-                val currentServer = api.getObject("${edit.endpointPath}${edit.id}/")
+                val currentServer = api.getObject("${edit.endpointPath}${edit.id}/", pass.server)
                 if (hasChanged(decode(savedServer), currentServer)) {
-                    pendingEditDao.upsert(edit.copy(serverJson = encode(currentServer)))
+                    pending.upsert(edit.copy(serverJson = encode(currentServer)))
                     return@withLock Result.failure(
                         StaleConflictException(text.string(R.string.pending_server_changed_again))
                     )
@@ -790,9 +837,9 @@ constructor(
                     )
                 val result =
                     if (patch.isNotEmpty()) {
-                        api.patchObject("${edit.endpointPath}${edit.id}/", patch)
+                        api.patchObject("${edit.endpointPath}${edit.id}/", patch, pass.server)
                     } else currentServer
-                pendingEditDao.dropPendingAndCache(
+                pending.dropPendingAndCache(
                     edit.endpointPath,
                     edit.id,
                     genericObjectRepository.localEntity(edit.endpointPath, result),
@@ -800,6 +847,10 @@ constructor(
                 Result.success(Unit)
             } catch (cancelled: CancellationException) {
                 throw cancelled
+            } catch (_: ServerChangedIOException) {
+                Result.failure(
+                    ActiveServerChangedException("resolution of ${edit.endpointPath}${edit.id}")
+                )
             } catch (error: Exception) {
                 Result.failure(error)
             }

@@ -8,6 +8,7 @@ import retrofit2.http.PATCH
 import retrofit2.http.POST
 import retrofit2.http.Part
 import retrofit2.http.PartMap
+import retrofit2.http.Tag
 import retrofit2.http.Url
 
 /** Multipart-only API kept separate so generic JSON test fakes remain small and stable. */
@@ -18,6 +19,7 @@ interface MediaNetBoxApi {
         @Url url: String,
         @Part file: MultipartBody.Part,
         @PartMap fields: Map<String, @JvmSuppressWildcards RequestBody> = emptyMap(),
+        @Tag server: ServerPin?,
     ): JsonObject
 
     @Multipart
@@ -26,5 +28,6 @@ interface MediaNetBoxApi {
         @Url url: String,
         @Part file: MultipartBody.Part,
         @PartMap fields: Map<String, @JvmSuppressWildcards RequestBody> = emptyMap(),
+        @Tag server: ServerPin?,
     ): JsonObject
 }

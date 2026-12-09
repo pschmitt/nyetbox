@@ -356,7 +356,7 @@ constructor(
         credentials: NetBoxCredentials
     ): Result<NetBoxUserIdentity> =
         runCatching {
-                parseCurrentUser(api.getAuthenticationCheck())
+                parseCurrentUser(api.getAuthenticationCheck(server = null))
             }
             .recoverCatching {
                 // NetBox 4.5 introduced authentication-check. Keep older instances usable by
@@ -371,6 +371,7 @@ constructor(
                     api.listObjects(
                         url = "api/users/tokens/",
                         query = mapOf("key" to tokenKey, "limit" to "1"),
+                        server = null,
                     )
                 val user =
                     tokenPage.results.firstOrNull()?.get("user") as? JsonObject
@@ -382,7 +383,7 @@ constructor(
 
     private suspend fun lookupServerVersion(): Result<String> = runCatching {
         parseNetBoxServerVersion(
-            api.getObject("api/status/"),
+            api.getObject("api/status/", server = null),
             context.getString(R.string.settings_status_no_server_version),
         )
     }

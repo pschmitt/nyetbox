@@ -921,7 +921,11 @@ constructor(
             fields.any { it.kind == EditFieldKind.CHOICE } && !settingsRepository.offlineMode.value
         ) {
             choices.putAll(
-                runCatching { api.getObjectOptions("${route.endpointPath}${route.id}/") }
+                // Screen-scoped read for the open edit form: it fills in-memory UI state only and
+                // never a cache, so it deliberately follows the active server (NBC-497).
+                runCatching {
+                        api.getObjectOptions("${route.endpointPath}${route.id}/", server = null)
+                    }
                     .getOrNull()
                     ?.let(::parseChoiceOptions)
                     .orEmpty()
@@ -939,7 +943,7 @@ constructor(
                         definitions.firstOrNull { it.name == field.customFieldName }
                             ?: return@forEach
                     val url = definition.choiceSetUrl ?: return@forEach
-                    runCatching { api.getObject(url) }
+                    runCatching { api.getObject(url, server = null) }
                         .getOrNull()
                         ?.let(::parseCustomChoiceOptions)
                         ?.takeIf { it.isNotEmpty() }
