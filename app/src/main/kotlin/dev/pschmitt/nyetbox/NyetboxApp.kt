@@ -42,7 +42,7 @@ class NyetboxApp : Application(), Configuration.Provider, SingletonImageLoader.F
 
     private val startupScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
 
-    // NBC-491: the settings store is disk and Keystore bound, so it is warmed on the IO dispatcher.
+    // NBC-491/496: the secret store is Keystore bound, so it is warmed on the IO dispatcher.
     private val warmUpScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
     override val workManagerConfiguration: Configuration
@@ -51,12 +51,16 @@ class NyetboxApp : Application(), Configuration.Provider, SingletonImageLoader.F
     override fun onCreate() {
         instance = this
         super.onCreate()
-        // NBC-491: build SettingsRepository (Keystore-backed EncryptedSharedPreferences plus its
-        // initial reads) off the main thread, as early as possible. A main-thread consumer that
-        // arrives before it finishes blocks on the singleton's lock until it is ready - correct,
-        // and no slower than constructing it inline; see SettingsRepository.prefs.
+        // NBC-491/496: build SettingsRepository (plain preferences, plus the one-time migration on
+        // the first launch of an upgraded install) and open the Keystore-backed secret store off
+        // the
+        // main thread, as early as possible. A main-thread consumer that arrives before the
+        // construction finishes blocks on the singleton's lock; steady state needs no Keystore.
         warmUpScope.launch {
-            runCatching { settingsRepository.get() }
+            // NBC-496: the repository itself only needs the plain preferences; this is where the
+            // Keystore-backed secret store (API tokens, backup passphrase) is opened and decrypted,
+            // so the first network request or backup does not pay for it.
+            runCatching { settingsRepository.get().warmUp() }
                 .onFailure { Timber.w(it, "Settings warm-up failed") }
         }
         // Local crash capture stays first and synchronous: it is cheap and the only reporter that
