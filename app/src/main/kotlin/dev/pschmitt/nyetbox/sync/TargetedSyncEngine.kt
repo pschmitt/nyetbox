@@ -1,5 +1,7 @@
 package dev.pschmitt.nyetbox.sync
 
+import dev.pschmitt.nyetbox.data.db.ActiveServerGuard
+import dev.pschmitt.nyetbox.data.db.NoActiveServerGuard
 import dev.pschmitt.nyetbox.data.repository.DeviceRepository
 import dev.pschmitt.nyetbox.data.repository.DeviceTypeRepository
 import dev.pschmitt.nyetbox.data.repository.GenericObjectRepository
@@ -125,9 +127,14 @@ constructor(
     private val deviceTypeRepository: DeviceTypeRepository,
     private val settingsRepository: SettingsRepository,
     private val json: Json,
+    private val serverGuard: ActiveServerGuard = NoActiveServerGuard,
 ) {
 
     suspend fun sync(rootEndpointPath: String, rootId: Int): TargetedSyncResult = coroutineScope {
+        // NBC-489: this walk is not under the sync lock, so the user can switch servers while it
+        // runs. Ids discovered on the old server mean nothing on the new one, and the repositories
+        // already drop the stale writes; stop walking instead of issuing doomed requests.
+        val epoch = serverGuard.currentEpoch()
         val visited = mutableSetOf(rootEndpointPath to rootId)
         val semaphore = Semaphore(settingsRepository.syncConcurrency.value.coerceAtLeast(1))
 
@@ -137,6 +144,16 @@ constructor(
         var isRootLevel = true
 
         while (frontier.isNotEmpty()) {
+            if (!serverGuard.isCurrent(epoch)) {
+                Timber.w(
+                    "Aborting targeted sync of %s#%d: the active server changed",
+                    rootEndpointPath,
+                    rootId,
+                )
+                if (isRootLevel) rootSucceeded = false
+                otherFailureCount += frontier.size
+                break
+            }
             val outcomes =
                 frontier
                     .map { node -> async { semaphore.withPermit { processNode(node) } } }

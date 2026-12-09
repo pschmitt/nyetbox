@@ -1,6 +1,9 @@
 package dev.pschmitt.nyetbox.data.repository
 
 import dev.pschmitt.nyetbox.data.api.TopologyApi
+import dev.pschmitt.nyetbox.data.db.ActiveServerGuard
+import dev.pschmitt.nyetbox.data.db.NoActiveServerGuard
+import dev.pschmitt.nyetbox.data.db.requireStillActive
 import dev.pschmitt.nyetbox.data.topology.TopologyGraph
 import dev.pschmitt.nyetbox.data.topology.parseTopologyXml
 import java.io.File
@@ -46,6 +49,7 @@ class TopologyRepository
 constructor(
     private val api: TopologyApi,
     private val fileDownloadRepository: FileDownloadRepository,
+    private val serverGuard: ActiveServerGuard = NoActiveServerGuard,
 ) {
     /** A parsed snapshot together with the identity of the file it was parsed from. */
     private data class Memo(
@@ -97,9 +101,11 @@ constructor(
     suspend fun refresh(): Result<TopologySnapshot> =
         withContext(Dispatchers.IO) {
             runCatching {
+                val epoch = serverGuard.currentEpoch()
                 val xml = api.export(EXPORT_URL).use { it.string() }
                 check(xml.contains("<mxfile")) { "Topology export was not valid draw.io XML" }
                 val graph = parseTopologyXml(xml)
+                serverGuard.requireStillActive(epoch, "topology refresh")
                 val file =
                     fileDownloadRepository
                         .writeToPersistent(CACHE_KEY, CACHE_FILENAME, xml)

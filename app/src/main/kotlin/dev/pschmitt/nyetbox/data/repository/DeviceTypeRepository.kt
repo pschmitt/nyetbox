@@ -2,8 +2,11 @@ package dev.pschmitt.nyetbox.data.repository
 
 import dev.pschmitt.nyetbox.data.api.NetBoxApi
 import dev.pschmitt.nyetbox.data.api.dto.DeviceTypeDto
+import dev.pschmitt.nyetbox.data.db.ActiveServerGuard
 import dev.pschmitt.nyetbox.data.db.DeviceTypeDao
 import dev.pschmitt.nyetbox.data.db.DeviceTypeEntity
+import dev.pschmitt.nyetbox.data.db.NoActiveServerGuard
+import dev.pschmitt.nyetbox.data.db.requireStillActive
 import javax.inject.Inject
 import javax.inject.Singleton
 import kotlinx.coroutines.flow.Flow
@@ -14,7 +17,11 @@ import kotlinx.coroutines.flow.Flow
 @Singleton
 class DeviceTypeRepository
 @Inject
-constructor(private val api: NetBoxApi, private val dao: DeviceTypeDao) {
+constructor(
+    private val api: NetBoxApi,
+    private val dao: DeviceTypeDao,
+    private val serverGuard: ActiveServerGuard = NoActiveServerGuard,
+) {
 
     fun observeAll(): Flow<List<DeviceTypeEntity>> = dao.observeAll()
 
@@ -30,7 +37,9 @@ constructor(private val api: NetBoxApi, private val dao: DeviceTypeDao) {
         if (dao.getById(id) != null) Result.success(Unit) else refresh(id).map {}
 
     suspend fun refresh(id: Int): Result<DeviceTypeEntity> = runCatching {
+        val epoch = serverGuard.currentEpoch()
         val entity = api.getDeviceType(id).toEntity()
+        serverGuard.requireStillActive(epoch, "refresh of device type $id")
         dao.upsert(entity)
         entity
     }

@@ -1,11 +1,15 @@
 package dev.pschmitt.nyetbox.data.repository
 
 import dev.pschmitt.nyetbox.data.api.GenericNetBoxApi
+import dev.pschmitt.nyetbox.data.db.ActiveServerGuard
 import dev.pschmitt.nyetbox.data.db.DEVICE_SCOPED_ENDPOINTS
 import dev.pschmitt.nyetbox.data.db.NetBoxObjectDao
 import dev.pschmitt.nyetbox.data.db.NetBoxObjectEntity
+import dev.pschmitt.nyetbox.data.db.NoActiveServerGuard
 import dev.pschmitt.nyetbox.data.db.RelatedJsonRow
+import dev.pschmitt.nyetbox.data.db.ifStillActive
 import dev.pschmitt.nyetbox.data.db.precomputedRelatedObjectId
+import dev.pschmitt.nyetbox.data.db.requireStillActive
 import dev.pschmitt.nyetbox.data.schema.NetBoxRef
 import dev.pschmitt.nyetbox.data.schema.frontImageUrl
 import dev.pschmitt.nyetbox.data.schema.jsonInt
@@ -115,6 +119,7 @@ constructor(
     private val dao: NetBoxObjectDao,
     private val json: Json,
     private val syncIssueReporter: SyncIssueReporter,
+    private val serverGuard: ActiveServerGuard = NoActiveServerGuard,
 ) {
 
     /**
@@ -188,9 +193,11 @@ constructor(
      * conflict or rejection) is never overwritten by the server copy (NBC-458); a 404 removes the
      * cached row unless it has a pending change (NBC-465).
      */
-    suspend fun refreshObject(endpointPath: String, id: Int): Result<NetBoxObjectEntity> =
-        try {
+    suspend fun refreshObject(endpointPath: String, id: Int): Result<NetBoxObjectEntity> {
+        val epoch = serverGuard.currentEpoch()
+        return try {
             val entity = api.getObject("$endpointPath$id/").toEntity(endpointPath)
+            serverGuard.requireStillActive(epoch, "refresh of $endpointPath$id")
             Result.success(
                 if (dao.upsertRespectingPending(entity)) entity
                 else dao.getById(endpointPath, id) ?: entity
@@ -199,12 +206,16 @@ constructor(
             throw cancelled
         } catch (error: Exception) {
             if (
-                error is HttpException && error.code() == 404 && id !in dao.pendingIds(endpointPath)
+                error is HttpException &&
+                    error.code() == 404 &&
+                    serverGuard.isCurrent(epoch) &&
+                    id !in dao.pendingIds(endpointPath)
             ) {
                 dao.delete(endpointPath, id)
             }
             Result.failure(error)
         }
+    }
 
     suspend fun syncAll(
         endpointPath: String,
@@ -223,6 +234,7 @@ constructor(
         pageSize: Int = 200,
         filters: Map<String, String> = emptyMap(),
     ): Result<ListSyncStats> = runCatching {
+        val epoch = serverGuard.currentEpoch()
         var offset = 0
         var upserted = 0
         var fetched = 0
@@ -263,6 +275,7 @@ constructor(
                     "Skipped $skippedCount record(s) from $endpointPath because they have no numeric id"
                 )
             }
+            serverGuard.requireStillActive(epoch, "sync of $endpointPath")
             dao.upsertAllRespectingPending(entities)
             upserted += entities.size
             fetched += page.results.size
@@ -371,9 +384,17 @@ constructor(
      * Rows already cached with the same non-null `last_updated` are skipped (NBC-482): rewriting an
      * identical row only re-stamps `syncedAt`, which invalidates every observer of the table
      * (search index, lists) for nothing.
+     *
+     * [requestEpoch] is the [ActiveServerGuard] epoch captured before the request that produced
+     * [objects] started; the write is dropped if the active server changed since (NBC-489).
      */
-    suspend fun cacheSearchResults(endpointPath: String, objects: List<JsonObject>) {
+    suspend fun cacheSearchResults(
+        endpointPath: String,
+        objects: List<JsonObject>,
+        requestEpoch: Long = serverGuard.currentEpoch(),
+    ) {
         if (objects.isEmpty()) return
+        val epoch = requestEpoch
         val candidates = objects.map { it.toEntity(endpointPath) }
         val existing =
             candidates
@@ -382,7 +403,11 @@ constructor(
                 .flatMap { dao.lastUpdatedFor(endpointPath, it) }
                 .associate { it.id to it.lastUpdated }
         val changed = candidates.filter { shouldCacheSearchResult(existing, it) }
-        if (changed.isNotEmpty()) dao.upsertAllRespectingPending(changed)
+        if (changed.isNotEmpty()) {
+            serverGuard.ifStillActive(epoch, "cached search results for $endpointPath") {
+                dao.upsertAllRespectingPending(changed)
+            }
+        }
     }
 
     /**
@@ -424,7 +449,12 @@ constructor(
 
     suspend fun createObject(endpointPath: String, body: JsonObject): Result<JsonObject> =
         runCatching {
-            api.createObject(endpointPath, body).also { cacheLocalObject(endpointPath, it) }
+            val epoch = serverGuard.currentEpoch()
+            api.createObject(endpointPath, body).also {
+                serverGuard.ifStillActive(epoch, "cached create of $endpointPath") {
+                    cacheLocalObject(endpointPath, it)
+                }
+            }
         }
 
     private fun JsonObject.toEntity(endpointPath: String): NetBoxObjectEntity {

@@ -2,8 +2,11 @@ package dev.pschmitt.nyetbox.data.repository
 
 import dev.pschmitt.nyetbox.data.api.NetBoxApi
 import dev.pschmitt.nyetbox.data.api.dto.ImageAttachmentDto
+import dev.pschmitt.nyetbox.data.db.ActiveServerGuard
 import dev.pschmitt.nyetbox.data.db.ImageAttachmentDao
 import dev.pschmitt.nyetbox.data.db.ImageAttachmentEntity
+import dev.pschmitt.nyetbox.data.db.NoActiveServerGuard
+import dev.pschmitt.nyetbox.data.db.requireStillActive
 import javax.inject.Inject
 import javax.inject.Singleton
 import kotlinx.coroutines.flow.Flow
@@ -15,7 +18,11 @@ import kotlinx.coroutines.flow.Flow
 @Singleton
 class ImageAttachmentRepository
 @Inject
-constructor(private val api: NetBoxApi, private val dao: ImageAttachmentDao) {
+constructor(
+    private val api: NetBoxApi,
+    private val dao: ImageAttachmentDao,
+    private val serverGuard: ActiveServerGuard = NoActiveServerGuard,
+) {
 
     fun observeFor(objectType: String, objectId: Int): Flow<List<ImageAttachmentEntity>> =
         dao.observeFor(objectType, objectId)
@@ -24,16 +31,19 @@ constructor(private val api: NetBoxApi, private val dao: ImageAttachmentDao) {
 
     suspend fun refresh(objectType: String, objectId: Int): Result<List<ImageAttachmentEntity>> =
         runCatching {
+            val epoch = serverGuard.currentEpoch()
             val entities =
                 api.listImageAttachments(objectType, objectId).results.map {
                     it.toEntity(objectType, objectId)
                 }
+            serverGuard.requireStillActive(epoch, "image attachment refresh")
             dao.replaceFor(objectType, objectId, entities)
             entities
         }
 
     /** Refreshes every attachment for an object type with one paginated collection walk. */
     suspend fun refreshAll(objectType: String): Result<List<ImageAttachmentEntity>> = runCatching {
+        val epoch = serverGuard.currentEpoch()
         val entities = mutableListOf<ImageAttachmentEntity>()
         var offset = 0
         while (true) {
@@ -46,6 +56,7 @@ constructor(private val api: NetBoxApi, private val dao: ImageAttachmentDao) {
             if (page.next == null || page.results.isEmpty()) break
             offset += page.results.size
         }
+        serverGuard.requireStillActive(epoch, "image attachment refresh")
         dao.replaceForObjectType(objectType, entities)
         entities
     }

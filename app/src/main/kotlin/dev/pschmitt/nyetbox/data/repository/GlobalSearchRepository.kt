@@ -1,11 +1,13 @@
 package dev.pschmitt.nyetbox.data.repository
 
 import dev.pschmitt.nyetbox.data.api.GenericNetBoxApi
+import dev.pschmitt.nyetbox.data.db.ActiveServerGuard
 import dev.pschmitt.nyetbox.data.db.DeviceDao
 import dev.pschmitt.nyetbox.data.db.DeviceEntity
 import dev.pschmitt.nyetbox.data.db.NetBoxModelEntity
 import dev.pschmitt.nyetbox.data.db.NetBoxObjectDao
 import dev.pschmitt.nyetbox.data.db.NetBoxObjectEntity
+import dev.pschmitt.nyetbox.data.db.NoActiveServerGuard
 import dev.pschmitt.nyetbox.data.db.ObjectFingerprintRow
 import dev.pschmitt.nyetbox.data.db.RecentVisitEntity
 import dev.pschmitt.nyetbox.data.schema.AssetTagState
@@ -181,6 +183,7 @@ constructor(
     private val deviceDao: DeviceDao,
     private val genericObjectRepository: GenericObjectRepository,
     private val json: Json,
+    private val serverGuard: ActiveServerGuard = NoActiveServerGuard,
 ) {
 
     // Deliberately doesn't hold the source `NetBoxObjectEntity` (and thus its raw `json` string) -
@@ -541,13 +544,14 @@ constructor(
 
     private suspend fun refreshOne(endpointPath: String, queryText: String, limitPerModel: Int) {
         try {
+            val epoch = serverGuard.currentEpoch()
             val results =
                 api.listObjects(
                         endpointPath,
                         mapOf("q" to queryText, "limit" to limitPerModel.toString()),
                     )
                     .results
-            genericObjectRepository.cacheSearchResults(endpointPath, results)
+            genericObjectRepository.cacheSearchResults(endpointPath, results, epoch)
         } catch (cancelled: CancellationException) {
             throw cancelled
         } catch (error: Exception) {

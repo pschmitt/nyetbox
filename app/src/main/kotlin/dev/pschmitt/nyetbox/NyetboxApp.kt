@@ -11,6 +11,7 @@ import dagger.hilt.android.HiltAndroidApp
 import dev.pschmitt.nyetbox.crash.CrashReportInstaller
 import dev.pschmitt.nyetbox.crash.ErrorReporting
 import dev.pschmitt.nyetbox.data.backup.BackupScheduler
+import dev.pschmitt.nyetbox.data.repository.SettingsRepository
 import dev.pschmitt.nyetbox.sync.SyncHistoryRepository
 import dev.pschmitt.nyetbox.sync.SyncNotifier
 import dev.pschmitt.nyetbox.sync.SyncScheduler
@@ -37,8 +38,12 @@ class NyetboxApp : Application(), Configuration.Provider, SingletonImageLoader.F
     @Inject lateinit var backupScheduler: Lazy<BackupScheduler>
     @Inject lateinit var imageLoader: Lazy<ImageLoader>
     @Inject lateinit var errorReporting: Lazy<ErrorReporting>
+    @Inject lateinit var settingsRepository: Lazy<SettingsRepository>
 
     private val startupScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+
+    // NBC-491: the settings store is disk and Keystore bound, so it is warmed on the IO dispatcher.
+    private val warmUpScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
     override val workManagerConfiguration: Configuration
         get() = Configuration.Builder().setWorkerFactory(workerFactory).build()
@@ -46,6 +51,14 @@ class NyetboxApp : Application(), Configuration.Provider, SingletonImageLoader.F
     override fun onCreate() {
         instance = this
         super.onCreate()
+        // NBC-491: build SettingsRepository (Keystore-backed EncryptedSharedPreferences plus its
+        // initial reads) off the main thread, as early as possible. A main-thread consumer that
+        // arrives before it finishes blocks on the singleton's lock until it is ready - correct,
+        // and no slower than constructing it inline; see SettingsRepository.prefs.
+        warmUpScope.launch {
+            runCatching { settingsRepository.get() }
+                .onFailure { Timber.w(it, "Settings warm-up failed") }
+        }
         // Local crash capture stays first and synchronous: it is cheap and the only reporter that
         // sees a crash during the first moments of the process.
         CrashReportInstaller.install(this)

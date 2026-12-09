@@ -1,8 +1,11 @@
 package dev.pschmitt.nyetbox.data.repository
 
 import dev.pschmitt.nyetbox.data.api.GenericNetBoxApi
+import dev.pschmitt.nyetbox.data.db.ActiveServerGuard
 import dev.pschmitt.nyetbox.data.db.CableTraceDao
 import dev.pschmitt.nyetbox.data.db.CableTraceEntity
+import dev.pschmitt.nyetbox.data.db.NoActiveServerGuard
+import dev.pschmitt.nyetbox.data.db.requireStillActive
 import dev.pschmitt.nyetbox.data.schema.NetBoxRef
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -24,7 +27,11 @@ import kotlinx.serialization.json.intOrNull
 @Singleton
 class CableTraceRepository
 @Inject
-constructor(private val api: GenericNetBoxApi, private val dao: CableTraceDao) {
+constructor(
+    private val api: GenericNetBoxApi,
+    private val dao: CableTraceDao,
+    private val serverGuard: ActiveServerGuard = NoActiveServerGuard,
+) {
     private val parser = Json { ignoreUnknownKeys = true }
 
     fun observe(endpointPath: String, objectId: Int): Flow<List<CableTraceEntity>> =
@@ -32,6 +39,7 @@ constructor(private val api: GenericNetBoxApi, private val dao: CableTraceDao) {
 
     /** Refreshes the cached trace while leaving the existing Room snapshot intact on failure. */
     suspend fun refresh(endpointPath: String, objectId: Int): Result<Int> = runCatching {
+        val epoch = serverGuard.currentEpoch()
         val segments = api.getJsonArray("$endpointPath$objectId/trace/")
         val entities = segments.mapIndexedNotNull { index, element ->
             (element as? JsonArray)?.let {
@@ -44,6 +52,7 @@ constructor(private val api: GenericNetBoxApi, private val dao: CableTraceDao) {
                 )
             }
         }
+        serverGuard.requireStillActive(epoch, "cable trace refresh")
         dao.clear(endpointPath, objectId)
         dao.upsertAll(entities)
         entities.size

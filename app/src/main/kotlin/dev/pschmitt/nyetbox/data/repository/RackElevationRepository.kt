@@ -1,8 +1,11 @@
 package dev.pschmitt.nyetbox.data.repository
 
 import dev.pschmitt.nyetbox.data.api.GenericNetBoxApi
+import dev.pschmitt.nyetbox.data.db.ActiveServerGuard
+import dev.pschmitt.nyetbox.data.db.NoActiveServerGuard
 import dev.pschmitt.nyetbox.data.db.RackElevationDao
 import dev.pschmitt.nyetbox.data.db.RackElevationEntity
+import dev.pschmitt.nyetbox.data.db.requireStillActive
 import javax.inject.Inject
 import javax.inject.Singleton
 import kotlinx.coroutines.flow.Flow
@@ -20,7 +23,11 @@ enum class RackFace(val apiValue: String, val label: String) {
 @Singleton
 class RackElevationRepository
 @Inject
-constructor(private val api: GenericNetBoxApi, private val dao: RackElevationDao) {
+constructor(
+    private val api: GenericNetBoxApi,
+    private val dao: RackElevationDao,
+    private val serverGuard: ActiveServerGuard = NoActiveServerGuard,
+) {
 
     fun observe(rackId: Int, face: RackFace): Flow<List<RackElevationEntity>> =
         dao.observe(rackId, face.apiValue)
@@ -30,6 +37,7 @@ constructor(private val api: GenericNetBoxApi, private val dao: RackElevationDao
 
     /** Refreshes one face while leaving the existing Room snapshot intact on failure. */
     suspend fun refresh(rackId: Int, face: RackFace): Result<Int> = runCatching {
+        val epoch = serverGuard.currentEpoch()
         val slots =
             api.listObjects(
                     "api/dcim/racks/$rackId/elevation/",
@@ -37,6 +45,7 @@ constructor(private val api: GenericNetBoxApi, private val dao: RackElevationDao
                 )
                 .results
                 .mapNotNull { it.toRackElevationEntity(rackId, face.apiValue) }
+        serverGuard.requireStillActive(epoch, "rack elevation refresh")
         dao.clear(rackId, face.apiValue)
         dao.upsertAll(slots)
         slots.size

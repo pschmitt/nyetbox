@@ -2,6 +2,8 @@ package dev.pschmitt.nyetbox.data.repository
 
 import dev.pschmitt.nyetbox.data.api.GenericNetBoxApi
 import dev.pschmitt.nyetbox.data.api.dto.PagedResponseDto
+import dev.pschmitt.nyetbox.data.db.ActiveServerChangedException
+import dev.pschmitt.nyetbox.data.db.ActiveServerGuard
 import dev.pschmitt.nyetbox.data.db.MediaCandidateRow
 import dev.pschmitt.nyetbox.data.db.NetBoxObjectDao
 import dev.pschmitt.nyetbox.data.db.NetBoxObjectEntity
@@ -20,8 +22,14 @@ import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
+import okhttp3.MediaType.Companion.toMediaType
+import okhttp3.ResponseBody.Companion.toResponseBody
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
+import retrofit2.HttpException
+import retrofit2.Response
 
 class GenericObjectRepositoryTest {
     @Test
@@ -291,6 +299,98 @@ class GenericObjectRepositoryTest {
     private fun repository(dao: NetBoxObjectDao) =
         GenericObjectRepository(FakeGenericNetBoxApi(), dao, Json, SyncIssueReporter())
 
+    // NBC-489: a server switch while a request is in flight must not write the old server's data
+    // into the new server's cache.
+
+    private class SwitchableGuard : ActiveServerGuard {
+        var epoch = 0L
+
+        override fun currentEpoch(): Long = epoch
+    }
+
+    private fun siteJson(id: Int) =
+        JsonObject(mapOf("id" to JsonPrimitive(id), "name" to JsonPrimitive("Site $id")))
+
+    @Test
+    fun `refreshObject writes the response while the server is unchanged`() = runTest {
+        val dao = InMemoryNetBoxObjectDao()
+        val guard = SwitchableGuard()
+        val api = FakeGenericNetBoxApi(onGetObject = { siteJson(7) })
+        val repository = GenericObjectRepository(api, dao, Json, SyncIssueReporter(), guard)
+
+        val result = repository.refreshObject(endpointPath, 7)
+
+        assertTrue(result.isSuccess)
+        assertEquals(7, dao.stored(endpointPath, 7)?.id)
+    }
+
+    @Test
+    fun `refreshObject drops the write when the server switched mid-request`() = runTest {
+        val dao = InMemoryNetBoxObjectDao()
+        val guard = SwitchableGuard()
+        val api =
+            FakeGenericNetBoxApi(
+                onGetObject = {
+                    guard.epoch++
+                    siteJson(7)
+                }
+            )
+        val repository = GenericObjectRepository(api, dao, Json, SyncIssueReporter(), guard)
+
+        val result = repository.refreshObject(endpointPath, 7)
+
+        assertTrue(result.exceptionOrNull() is ActiveServerChangedException)
+        assertNull(dao.stored(endpointPath, 7))
+    }
+
+    @Test
+    fun `refreshObject does not delete a row on 404 after a server switch`() = runTest {
+        val existing = siteObject(id = 7, name = "Site 7", description = "")
+        val dao = InMemoryNetBoxObjectDao(listOf(existing))
+        val guard = SwitchableGuard()
+        val api =
+            FakeGenericNetBoxApi(
+                onGetObject = {
+                    guard.epoch++
+                    throw HttpException(
+                        Response.error<Any>(404, "".toResponseBody("text/plain".toMediaType()))
+                    )
+                }
+            )
+        val repository = GenericObjectRepository(api, dao, Json, SyncIssueReporter(), guard)
+
+        val result = repository.refreshObject(endpointPath, 7)
+
+        assertTrue(result.isFailure)
+        assertEquals(emptyList<Pair<String, Int>>(), dao.deleted)
+    }
+
+    @Test
+    fun `cacheSearchResults drops results fetched under a stale epoch`() = runTest {
+        val dao = InMemoryNetBoxObjectDao()
+        val guard = SwitchableGuard()
+        val repository =
+            GenericObjectRepository(FakeGenericNetBoxApi(), dao, Json, SyncIssueReporter(), guard)
+        val requestEpoch = guard.currentEpoch()
+        guard.epoch++
+
+        repository.cacheSearchResults(endpointPath, listOf(siteJson(3)), requestEpoch)
+
+        assertNull(dao.stored(endpointPath, 3))
+    }
+
+    @Test
+    fun `cacheSearchResults writes results fetched under the current epoch`() = runTest {
+        val dao = InMemoryNetBoxObjectDao()
+        val guard = SwitchableGuard()
+        val repository =
+            GenericObjectRepository(FakeGenericNetBoxApi(), dao, Json, SyncIssueReporter(), guard)
+
+        repository.cacheSearchResults(endpointPath, listOf(siteJson(3)), guard.currentEpoch())
+
+        assertEquals(3, dao.stored(endpointPath, 3)?.id)
+    }
+
     private fun siteObject(
         id: Int,
         name: String,
@@ -415,7 +515,12 @@ private class InMemoryNetBoxObjectDao(initial: List<NetBoxObjectEntity> = emptyL
         objects[obj.endpointPath to obj.id] = obj
     }
 
-    override suspend fun delete(endpointPath: String, id: Int) = error("unused")
+    val deleted = mutableListOf<Pair<String, Int>>()
+
+    override suspend fun delete(endpointPath: String, id: Int) {
+        deleted += endpointPath to id
+        objects.remove(endpointPath to id)
+    }
 
     override suspend fun count(endpointPath: String): Int =
         objects.values.count { it.endpointPath == endpointPath }
@@ -452,7 +557,9 @@ private class InMemoryNetBoxObjectDao(initial: List<NetBoxObjectEntity> = emptyL
     override suspend fun pruneStale(endpointPath: String, cutoff: Long) = error("unused")
 }
 
-private class FakeGenericNetBoxApi : GenericNetBoxApi {
+private class FakeGenericNetBoxApi(
+    private val onGetObject: suspend (String) -> JsonObject = { error("unused") }
+) : GenericNetBoxApi {
     override suspend fun getAuthenticationCheck(): JsonObject = error("unused")
 
     override suspend fun getApiRoot(): Map<String, String> = error("unused")
@@ -464,7 +571,7 @@ private class FakeGenericNetBoxApi : GenericNetBoxApi {
         query: Map<String, String>,
     ): PagedResponseDto<JsonObject> = error("unused")
 
-    override suspend fun getObject(url: String): JsonObject = error("unused")
+    override suspend fun getObject(url: String): JsonObject = onGetObject(url)
 
     override suspend fun getObjectOptions(url: String): JsonObject = error("unused")
 

@@ -1,7 +1,10 @@
 package dev.pschmitt.nyetbox.data.repository
 
 import dev.pschmitt.nyetbox.data.api.GenericNetBoxApi
+import dev.pschmitt.nyetbox.data.db.ActiveServerGuard
 import dev.pschmitt.nyetbox.data.db.NetBoxObjectEntity
+import dev.pschmitt.nyetbox.data.db.NoActiveServerGuard
+import dev.pschmitt.nyetbox.data.db.requireStillActive
 import javax.inject.Inject
 import javax.inject.Singleton
 import kotlinx.coroutines.flow.Flow
@@ -28,6 +31,7 @@ constructor(
     private val genericObjectRepository: GenericObjectRepository,
     private val pendingEditRepository: PendingEditRepository,
     private val settingsRepository: SettingsRepository,
+    private val serverGuard: ActiveServerGuard = NoActiveServerGuard,
 ) {
     private val parser = Json { ignoreUnknownKeys = true }
     private var contentTypeChoicesCache: List<String>? = null
@@ -47,6 +51,7 @@ constructor(
     suspend fun fetchJournalEntries(endpointPath: String, objectId: Int): Result<List<JsonObject>> =
         runCatching {
             if (settingsRepository.offlineMode.value) return@runCatching emptyList()
+            val epoch = serverGuard.currentEpoch()
             val assignedObjectType =
                 resolveAssignedObjectType(endpointPath)
                     ?: inferredAssignedObjectType(endpointPath)
@@ -60,6 +65,7 @@ constructor(
                     ),
                 )
                 .results
+                .also { serverGuard.requireStillActive(epoch, "journal refresh") }
                 .onEach {
                     genericObjectRepository.cacheLocalObject(JOURNAL_ENTRY_ENDPOINT_PATH, it)
                 }
