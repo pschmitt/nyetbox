@@ -1,8 +1,11 @@
 package dev.pschmitt.nyetbox.data.repository
 
 import dev.pschmitt.nyetbox.data.api.GenericNetBoxApi
+import dev.pschmitt.nyetbox.data.db.ActiveServerGuard
 import dev.pschmitt.nyetbox.data.db.CustomFieldDao
 import dev.pschmitt.nyetbox.data.db.CustomFieldEntity
+import dev.pschmitt.nyetbox.data.db.NoActiveServerGuard
+import dev.pschmitt.nyetbox.data.db.requireStillActive
 import javax.inject.Inject
 import javax.inject.Singleton
 import kotlinx.coroutines.flow.Flow
@@ -27,7 +30,11 @@ data class CustomFieldDefinition(
 @Singleton
 class CustomFieldRepository
 @Inject
-constructor(private val api: GenericNetBoxApi, private val dao: CustomFieldDao) {
+constructor(
+    private val api: GenericNetBoxApi,
+    private val dao: CustomFieldDao,
+    private val serverGuard: ActiveServerGuard = NoActiveServerGuard,
+) {
 
     suspend fun choicesFor(definition: CustomFieldDefinition): List<CreateChoice> {
         val url = definition.choiceSetUrl ?: return emptyList()
@@ -97,6 +104,7 @@ constructor(private val api: GenericNetBoxApi, private val dao: CustomFieldDao) 
     }
 
     suspend fun refresh(): Result<Int> = runCatching {
+        val epoch = serverGuard.currentEpoch()
         val fields = buildList {
             var offset = 0
             while (true) {
@@ -111,6 +119,7 @@ constructor(private val api: GenericNetBoxApi, private val dao: CustomFieldDao) 
                 if (page.next == null) break
             }
         }
+        serverGuard.requireStillActive(epoch, "custom field refresh")
         dao.replaceAll(fields)
         fields.size
     }

@@ -2,10 +2,13 @@ package dev.pschmitt.nyetbox.data.repository
 
 import dev.pschmitt.nyetbox.data.api.NetBoxApi
 import dev.pschmitt.nyetbox.data.api.dto.DeviceDto
+import dev.pschmitt.nyetbox.data.db.ActiveServerGuard
 import dev.pschmitt.nyetbox.data.db.ConnectedDeviceRow
 import dev.pschmitt.nyetbox.data.db.DeviceDao
 import dev.pschmitt.nyetbox.data.db.DeviceEntity
 import dev.pschmitt.nyetbox.data.db.DeviceLookup
+import dev.pschmitt.nyetbox.data.db.NoActiveServerGuard
+import dev.pschmitt.nyetbox.data.db.requireStillActive
 import javax.inject.Inject
 import javax.inject.Singleton
 import kotlinx.coroutines.CancellationException
@@ -19,7 +22,13 @@ import timber.log.Timber
  * Cache-first: reads always come from Room; [syncAll]/[refreshDevice] pull from the API and upsert.
  */
 @Singleton
-class DeviceRepository @Inject constructor(private val api: NetBoxApi, private val dao: DeviceDao) {
+class DeviceRepository
+@Inject
+constructor(
+    private val api: NetBoxApi,
+    private val dao: DeviceDao,
+    private val serverGuard: ActiveServerGuard = NoActiveServerGuard,
+) {
 
     /**
      * Understands the same `key:value` structured filter syntax as NBC-13's Global Search
@@ -54,20 +63,28 @@ class DeviceRepository @Inject constructor(private val api: NetBoxApi, private v
     }
 
     /** Pending local changes are never overwritten (NBC-458); a 404 drops the cached row. */
-    suspend fun refreshDevice(id: Int): Result<DeviceEntity> =
-        try {
+    suspend fun refreshDevice(id: Int): Result<DeviceEntity> {
+        val epoch = serverGuard.currentEpoch()
+        return try {
             val entity = api.getDevice(id).toEntity()
+            serverGuard.requireStillActive(epoch, "refresh of device $id")
             Result.success(
                 if (dao.upsertRespectingPending(entity)) entity else dao.getById(id) ?: entity
             )
         } catch (cancelled: CancellationException) {
             throw cancelled
         } catch (error: Exception) {
-            if (error is HttpException && error.code() == 404 && id !in dao.pendingDeviceIds()) {
+            if (
+                error is HttpException &&
+                    error.code() == 404 &&
+                    serverGuard.isCurrent(epoch) &&
+                    id !in dao.pendingDeviceIds()
+            ) {
                 dao.deleteById(id)
             }
             Result.failure(error)
         }
+    }
 
     /**
      * Resolves a scanner asset-tag payload from Room first, then performs a narrow best-effort API
@@ -79,12 +96,16 @@ class DeviceRepository @Inject constructor(private val api: NetBoxApi, private v
         dao.getByAssetTag(trimmed, withoutPrefix)?.let {
             return it
         }
+        val epoch = serverGuard.currentEpoch()
         return runCatching {
                 api.listDevices(limit = 50, search = withoutPrefix)
                     .results
                     .firstOrNull { normalizeAssetTag(it.assetTag) == normalizeAssetTag(trimmed) }
                     ?.toEntity()
-                    ?.also { dao.upsert(it) }
+                    ?.also {
+                        serverGuard.requireStillActive(epoch, "asset tag lookup of device")
+                        dao.upsert(it)
+                    }
             }
             .getOrNull()
     }
@@ -101,6 +122,7 @@ class DeviceRepository @Inject constructor(private val api: NetBoxApi, private v
         pageSize: Int = 200,
         lastUpdatedGte: String? = null,
     ): Result<ListSyncStats> = runCatching {
+        val epoch = serverGuard.currentEpoch()
         var offset = 0
         var total = 0
         var reported = 0
@@ -115,6 +137,7 @@ class DeviceRepository @Inject constructor(private val api: NetBoxApi, private v
                 }
             reported = page.count
             if (page.results.isEmpty()) break
+            serverGuard.requireStillActive(epoch, "device sync")
             dao.upsertAllRespectingPending(page.results.map { it.toEntity() })
             total += page.results.size
             // Advance by what the server actually returned, not by the requested page size.

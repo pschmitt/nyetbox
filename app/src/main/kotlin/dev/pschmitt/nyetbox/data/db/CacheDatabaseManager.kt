@@ -5,6 +5,7 @@ import androidx.room.Room
 import dagger.hilt.android.qualifiers.ApplicationContext
 import dev.pschmitt.nyetbox.data.repository.ServerProfile
 import dev.pschmitt.nyetbox.data.repository.SettingsRepository
+import java.util.concurrent.atomic.AtomicLong
 import javax.inject.Inject
 import javax.inject.Singleton
 import kotlinx.coroutines.Dispatchers
@@ -22,7 +23,7 @@ class CacheDatabaseManager
 constructor(
     @ApplicationContext private val context: Context,
     settingsRepository: SettingsRepository,
-) {
+) : ActiveServerGuard {
     private val databases = mutableMapOf<String, AppDatabase>()
     private val unconfiguredKey = "__unconfigured__"
     private val operationMutex = Mutex()
@@ -42,6 +43,20 @@ constructor(
         )
     val activeDatabase: StateFlow<AppDatabase> = _activeDatabase.asStateFlow()
 
+    private val epoch = AtomicLong()
+
+    /** Bumped every time [activeDatabase] is swapped to a different database (NBC-489). */
+    override fun currentEpoch(): Long = epoch.get()
+
+    private fun publishActive(database: AppDatabase) {
+        if (_activeDatabase.value !== database) {
+            // Bump first: a request that captured the old epoch must be rejected from the moment
+            // DAO calls can resolve the new database.
+            epoch.incrementAndGet()
+            _activeDatabase.value = database
+        }
+    }
+
     /**
      * Makes [profile]'s database the active one. [afterSwitch] runs inside the same lock right
      * after the swap, so the caller can flip the active credentials in the same breath: DAO calls
@@ -51,7 +66,7 @@ constructor(
     suspend fun switchTo(profile: ServerProfile, afterSwitch: () -> Unit = {}) {
         operationMutex.withLock {
             val database = withContext(Dispatchers.IO) { openDatabase(profile) }
-            _activeDatabase.value = database
+            publishActive(database)
             afterSwitch()
         }
     }
@@ -71,7 +86,7 @@ constructor(
                 val wasActive = databases[profile.id]?.let { it === _activeDatabase.value } ?: false
                 deleteFiles(profile)
                 val fresh = openDatabase(profile)
-                if (wasActive) _activeDatabase.value = fresh
+                if (wasActive) publishActive(fresh)
             }
         }
     }
