@@ -42,7 +42,7 @@ class PerfFixesTest {
             related(
                 "api/ipam/ip-addresses/",
                 """{"assigned_object_type":"virtualization.vminterface","assigned_object_id":9}""",
-            ),
+            )
         )
     }
 

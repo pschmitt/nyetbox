@@ -58,7 +58,11 @@ class Migration20To21Test {
         )
     }
 
-    private fun related(db: androidx.sqlite.db.SupportSQLiteDatabase, endpoint: String, id: Int): Int? =
+    private fun related(
+        db: androidx.sqlite.db.SupportSQLiteDatabase,
+        endpoint: String,
+        id: Int,
+    ): Int? =
         db.query(
                 "SELECT relatedObjectId FROM netbox_objects WHERE endpointPath = ? AND id = ?",
                 arrayOf<Any>(endpoint, id),
