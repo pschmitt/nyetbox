@@ -81,6 +81,14 @@ interface ActiveServerGuard {
     fun isCurrent(epoch: Long): Boolean = currentEpoch() == epoch
 }
 
+/**
+ * Serializes the work that must not overlap a server switch (a sync pass); [CacheDatabaseManager]
+ * holds the lock a switch also takes. A separate interface so a pass can be tested with a fake.
+ */
+interface ActiveServerLock {
+    suspend fun <T> withActiveServer(block: suspend () -> T): T
+}
+
 /** Guard that never reports a switch; the default for tests and single-server call sites. */
 object NoActiveServerGuard : ActiveServerGuard {
     override fun currentEpoch(): Long = 0L

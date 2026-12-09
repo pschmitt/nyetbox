@@ -9,6 +9,7 @@ import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
 import dev.pschmitt.nyetbox.R
 import dev.pschmitt.nyetbox.data.api.GenericNetBoxApi
+import dev.pschmitt.nyetbox.data.db.ActiveServerGuard
 import dev.pschmitt.nyetbox.data.db.BookmarkEntity
 import dev.pschmitt.nyetbox.data.db.ImageAttachmentEntity
 import dev.pschmitt.nyetbox.data.db.NetBoxObjectEntity
@@ -120,6 +121,7 @@ constructor(
     private val api: GenericNetBoxApi,
     private val directoryRepository: DirectoryRepository,
     private val mediaUploadRepository: MediaUploadRepository,
+    private val serverGuard: ActiveServerGuard,
 ) : ViewModel() {
 
     val route: Route.Generic = savedStateHandle.toRoute()
@@ -916,15 +918,16 @@ constructor(
             }
         _referenceOptions.value = references
 
+        // NBC-499: both choice reads below are pinned to the server this form was opened for, so a
+        // switch while they are in flight cannot fill the form with another server's choices.
+        val server = serverGuard.capture().server
         val choices = mutableMapOf<String, List<EditOption>>()
         if (
             fields.any { it.kind == EditFieldKind.CHOICE } && !settingsRepository.offlineMode.value
         ) {
             choices.putAll(
-                // Screen-scoped read for the open edit form: it fills in-memory UI state only and
-                // never a cache, so it deliberately follows the active server (NBC-497).
                 runCatching {
-                        api.getObjectOptions("${route.endpointPath}${route.id}/", server = null)
+                        api.getObjectOptions("${route.endpointPath}${route.id}/", server = server)
                     }
                     .getOrNull()
                     ?.let(::parseChoiceOptions)
@@ -943,7 +946,7 @@ constructor(
                         definitions.firstOrNull { it.name == field.customFieldName }
                             ?: return@forEach
                     val url = definition.choiceSetUrl ?: return@forEach
-                    runCatching { api.getObject(url, server = null) }
+                    runCatching { api.getObject(url, server = server) }
                         .getOrNull()
                         ?.let(::parseCustomChoiceOptions)
                         ?.takeIf { it.isNotEmpty() }

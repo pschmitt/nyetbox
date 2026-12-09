@@ -13,12 +13,34 @@ import timber.log.Timber
 /** Turns the cached changelog refresh into optional, background-only user notifications. */
 @Singleton
 class ChangeNotificationRepository
-@Inject
-constructor(
-    private val settingsRepository: SettingsRepository,
-    private val syncNotifier: SyncNotifier,
+internal constructor(
+    private val settings: ChangeNotificationSettings,
+    private val notifier: ChangeNotificationSink,
     private val serverGuard: ActiveServerGuard = NoActiveServerGuard,
 ) {
+    @Inject
+    constructor(
+        settingsRepository: SettingsRepository,
+        syncNotifier: SyncNotifier,
+        serverGuard: ActiveServerGuard = NoActiveServerGuard,
+    ) : this(
+        object : ChangeNotificationSettings {
+            override val cursor: Int
+                get() = settingsRepository.changeNotificationCursor
+
+            override fun recordCursor(id: Int) =
+                settingsRepository.recordChangeNotificationCursor(id)
+
+            override val enabled: Boolean
+                get() = settingsRepository.changeNotificationsEnabled.value
+
+            override val filters: Set<String>
+                get() = settingsRepository.changeNotificationFilters.value
+        },
+        ChangeNotificationSink(syncNotifier::notifyNetBoxChanges),
+        serverGuard,
+    )
+
     /**
      * [server] is the token the changelog page was fetched with (NBC-497). The notification cursor
      * is stored per *active* server and the notification names the active server's changes, so a
@@ -31,19 +53,33 @@ constructor(
         if (serverGuard.staleOrNull(server.epoch, "change notification processing") != null) return
         val events = rawChanges.mapNotNull { it.toChangeNotificationEvent() }
         val newestId = events.maxOfOrNull { it.id }
-        val cursor = settingsRepository.changeNotificationCursor
+        val cursor = settings.cursor
         // The first refresh is a baseline. Users enabling the option later should only receive
         // notifications for changes that happen after the app has observed the current server.
         val freshEvents = if (cursor == 0) emptyList() else events.filter { it.id > cursor }
-        newestId?.let(settingsRepository::recordChangeNotificationCursor)
-        if (!settingsRepository.changeNotificationsEnabled.value || freshEvents.isEmpty()) return
+        newestId?.let(settings::recordCursor)
+        if (!settings.enabled || freshEvents.isEmpty()) return
 
         val filters =
-            settingsRepository.changeNotificationFilters.value
-                .mapNotNull { ChangeNotificationFilter.fromStorage(it) }
-                .toSet()
+            settings.filters.mapNotNull { ChangeNotificationFilter.fromStorage(it) }.toSet()
         val matching = matchingChangeNotificationEvents(freshEvents, filters)
-        runCatching { syncNotifier.notifyNetBoxChanges(matching) }
+        runCatching { notifier.notify(matching) }
             .onFailure { Timber.w(it, "Couldn't post NetBox change notification") }
     }
+}
+
+/** The slice of [SettingsRepository] change-notification processing uses (a test seam). */
+internal interface ChangeNotificationSettings {
+    val cursor: Int
+
+    fun recordCursor(id: Int)
+
+    val enabled: Boolean
+
+    val filters: Set<String>
+}
+
+/** Where matching change events are posted ([SyncNotifier] in the app; a test seam). */
+internal fun interface ChangeNotificationSink {
+    fun notify(events: List<ChangeNotificationEvent>)
 }

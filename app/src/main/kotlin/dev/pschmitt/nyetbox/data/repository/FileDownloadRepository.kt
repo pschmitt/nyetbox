@@ -9,7 +9,9 @@ import dev.pschmitt.nyetbox.data.db.ActiveServerGuard
 import dev.pschmitt.nyetbox.data.db.ActiveServerToken
 import dev.pschmitt.nyetbox.data.db.NoActiveServerGuard
 import dev.pschmitt.nyetbox.di.DownloadClient
+import dev.pschmitt.nyetbox.ui.common.TextResolver
 import dev.pschmitt.nyetbox.ui.common.UserFacingException
+import dev.pschmitt.nyetbox.ui.common.textResolver
 import java.io.File
 import java.security.MessageDigest
 import java.time.Instant
@@ -186,13 +188,32 @@ internal fun httpDate(epochMillis: Long): String =
  */
 @Singleton
 class FileDownloadRepository
-@Inject
-constructor(
-    @DownloadClient private val okHttpClient: OkHttpClient,
-    @ApplicationContext private val context: Context,
-    private val settingsRepository: SettingsRepository,
+internal constructor(
+    private val okHttpClient: OkHttpClient,
+    private val filesDir: () -> File,
+    private val cacheDir: () -> File,
+    private val serverProfiles: () -> List<ServerProfile>,
+    private val activeServer: () -> ServerProfile?,
+    private val text: TextResolver,
     private val serverGuard: ActiveServerGuard = NoActiveServerGuard,
 ) {
+    // The seams above (directories, profiles, text) are what `Context` and `SettingsRepository`
+    // provide; unit tests supply temp directories and fake profiles instead (NBC-499).
+    @Inject
+    constructor(
+        @DownloadClient okHttpClient: OkHttpClient,
+        @ApplicationContext context: Context,
+        settingsRepository: SettingsRepository,
+        serverGuard: ActiveServerGuard = NoActiveServerGuard,
+    ) : this(
+        okHttpClient,
+        { context.filesDir },
+        { context.cacheDir },
+        { settingsRepository.serverProfiles.value },
+        { settingsRepository.activeServer.value },
+        context.textResolver(),
+        serverGuard,
+    )
 
     data class PersistentStats(val fileCount: Int, val bytes: Long)
 
@@ -276,10 +297,10 @@ constructor(
                 val temp = File(target.parentFile, "${target.name}.part")
                 temp.writeText(content)
                 if (target.exists() && !target.delete()) {
-                    error(context.getString(R.string.file_download_could_not_replace_cache_file))
+                    error(text.string(R.string.file_download_could_not_replace_cache_file))
                 }
                 check(temp.renameTo(target)) {
-                    context.getString(R.string.file_download_could_not_finalize_cache_file)
+                    text.string(R.string.file_download_could_not_finalize_cache_file)
                 }
                 registerPersistent(target)
                 target
@@ -297,7 +318,7 @@ constructor(
                 okHttpClient.newCall(pinnedRequest(url, server.server).build()).execute().use {
                     response ->
                     if (!response.isSuccessful) {
-                        error(context.getString(R.string.file_download_failed_http, response.code))
+                        error(text.string(R.string.file_download_failed_http, response.code))
                     }
                     downloadsDir.mkdirs()
                     val safeFilename = filename.substringAfterLast('/').substringAfterLast('\\')
@@ -327,18 +348,16 @@ constructor(
         namespaceFor(server.server)?.let { directoryForNamespace(it) } ?: persistentDirectory()
 
     private fun transientDirectoryFor(server: ActiveServerToken): File =
-        namespaceFor(server.server)?.let { File(context.cacheDir, "downloads/$it") }
+        namespaceFor(server.server)?.let { File(cacheDir(), "downloads/$it") }
             ?: transientDirectory()
 
     private fun namespaceFor(pin: ServerPin?): String? = pin?.let {
-        settingsRepository.serverProfiles.value
-            .firstOrNull { profile -> profile.id == it.serverId }
-            ?.cacheNamespace
+        serverProfiles().firstOrNull { profile -> profile.id == it.serverId }?.cacheNamespace
             ?: throw ServerChangedIOException("The server this download was issued for was removed")
     }
 
     private fun directoryForNamespace(namespace: String): File {
-        val root = File(context.filesDir, "offline-attachments")
+        val root = File(filesDir(), "offline-attachments")
         return if (namespace == LEGACY_CACHE_NAMESPACE) root else File(root, namespace)
     }
 
@@ -361,7 +380,7 @@ constructor(
      */
     suspend fun deletePersistentCache(profile: ServerProfile) =
         withContext(Dispatchers.IO) {
-            val root = File(context.filesDir, "offline-attachments")
+            val root = File(filesDir(), "offline-attachments")
             val directory =
                 if (profile.cacheNamespace == LEGACY_CACHE_NAMESPACE) root
                 else File(root, profile.cacheNamespace)
@@ -371,15 +390,14 @@ constructor(
         }
 
     private fun persistentDirectory(): File {
-        val namespace = settingsRepository.activeServer.value?.cacheNamespace
-        return if (namespace == null) File(context.filesDir, "offline-attachments")
+        val namespace = activeServer()?.cacheNamespace
+        return if (namespace == null) File(filesDir(), "offline-attachments")
         else directoryForNamespace(namespace)
     }
 
     private fun transientDirectory(): File {
-        val namespace =
-            settingsRepository.activeServer.value?.cacheNamespace ?: LEGACY_CACHE_NAMESPACE
-        return File(context.cacheDir, "downloads/$namespace")
+        val namespace = activeServer()?.cacheNamespace ?: LEGACY_CACHE_NAMESPACE
+        return File(cacheDir(), "downloads/$namespace")
     }
 
     private companion object {

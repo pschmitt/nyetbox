@@ -11,6 +11,9 @@ import dev.pschmitt.nyetbox.data.api.ServerPin
 import dev.pschmitt.nyetbox.data.db.ActiveServerGuard
 import dev.pschmitt.nyetbox.data.db.NoActiveServerGuard
 import dev.pschmitt.nyetbox.data.schema.NetBoxRef
+import dev.pschmitt.nyetbox.ui.common.TextResolver
+import dev.pschmitt.nyetbox.ui.common.textResolver
+import java.io.InputStream
 import javax.inject.Inject
 import javax.inject.Singleton
 import kotlinx.coroutines.Dispatchers
@@ -26,20 +29,64 @@ import okhttp3.RequestBody.Companion.toRequestBody
 
 data class MediaUploadReceipt(val id: Int?)
 
+/** The bytes and metadata of one picked file; the app reads them from a `ContentResolver`. */
+internal interface MediaContent {
+    fun mimeType(): String?
+
+    fun length(): Long?
+
+    fun open(): InputStream?
+}
+
+private class ResolverMediaContent(
+    private val resolver: android.content.ContentResolver,
+    private val uri: Uri,
+) : MediaContent {
+    override fun mimeType(): String? = resolver.getType(uri)
+
+    override fun length(): Long? = resolver.openAssetFileDescriptor(uri, "r")?.use { it.length }
+
+    override fun open(): InputStream? = resolver.openInputStream(uri)
+}
+
 /** Explicit, online-only multipart uploads. All reads after a successful upload refresh Room. */
 @Singleton
 class MediaUploadRepository
-@Inject
-constructor(
+internal constructor(
     private val api: MediaNetBoxApi,
     private val genericApi: GenericNetBoxApi,
     private val imageAttachmentRepository: ImageAttachmentRepository,
     private val genericObjectRepository: GenericObjectRepository,
     private val directoryRepository: DirectoryRepository,
-    private val settingsRepository: SettingsRepository,
-    @ApplicationContext private val context: Context,
+    private val isOffline: () -> Boolean,
+    private val text: TextResolver,
+    private val contentFor: (Uri) -> MediaContent,
     private val serverGuard: ActiveServerGuard = NoActiveServerGuard,
 ) {
+    // The offline flag, text and content access are what `SettingsRepository` and `Context`
+    // provide; unit tests supply plain lambdas and in-memory content instead (NBC-499).
+    @Inject
+    constructor(
+        api: MediaNetBoxApi,
+        genericApi: GenericNetBoxApi,
+        imageAttachmentRepository: ImageAttachmentRepository,
+        genericObjectRepository: GenericObjectRepository,
+        directoryRepository: DirectoryRepository,
+        settingsRepository: SettingsRepository,
+        @ApplicationContext context: Context,
+        serverGuard: ActiveServerGuard = NoActiveServerGuard,
+    ) : this(
+        api,
+        genericApi,
+        imageAttachmentRepository,
+        genericObjectRepository,
+        directoryRepository,
+        { settingsRepository.offlineMode.value },
+        context.textResolver(),
+        { uri -> ResolverMediaContent(context.contentResolver, uri) },
+        serverGuard,
+    )
+
     // The OPTIONS choices belong to one server, so each memo remembers the pin it was fetched for
     // and is refetched for another server (NBC-497).
     private var imageAttachmentContentTypesCache: Pair<ServerPin?, List<String>>? = null
@@ -113,20 +160,24 @@ constructor(
         uri: Uri,
         filename: String,
     ): Result<MediaUploadReceipt> =
+        uploadImageAttachmentContent(endpointPath, objectId, contentFor(uri), filename)
+
+    internal suspend fun uploadImageAttachmentContent(
+        endpointPath: String,
+        objectId: Int,
+        content: MediaContent,
+        filename: String,
+    ): Result<MediaUploadReceipt> =
         upload(
             operation = { pin ->
                 val objectType = contentTypeForEndpoint(endpointPath)
                 api.uploadFile(
                     "api/extras/image-attachments/",
-                    filePart("image", uri, filename),
+                    filePart("image", content, filename),
                     fields(
                         "object_type" to objectType,
                         "object_id" to objectId.toString(),
-                        "name" to
-                            filenameWithMimeExtension(
-                                filename,
-                                context.contentResolver.getType(uri),
-                            ),
+                        "name" to filenameWithMimeExtension(filename, content.mimeType()),
                     ),
                     pin,
                 )
@@ -143,11 +194,26 @@ constructor(
         uri: Uri,
         filename: String,
     ): Result<MediaUploadReceipt> =
+        replaceImageAttachmentContent(
+            endpointPath,
+            objectId,
+            attachmentId,
+            contentFor(uri),
+            filename,
+        )
+
+    internal suspend fun replaceImageAttachmentContent(
+        endpointPath: String,
+        objectId: Int,
+        attachmentId: Int,
+        content: MediaContent,
+        filename: String,
+    ): Result<MediaUploadReceipt> =
         upload(
             operation = { pin ->
                 api.patchFile(
                     "${IMAGE_ATTACHMENTS_ENDPOINT_PATH}$attachmentId/",
-                    filePart("image", uri, filename),
+                    filePart("image", content, filename),
                     server = pin,
                 )
             },
@@ -162,11 +228,19 @@ constructor(
         uri: Uri,
         filename: String,
     ): Result<MediaUploadReceipt> =
+        uploadDeviceTypePhotoContent(deviceTypeId, face, contentFor(uri), filename)
+
+    internal suspend fun uploadDeviceTypePhotoContent(
+        deviceTypeId: Int,
+        face: DeviceTypePhotoFace,
+        content: MediaContent,
+        filename: String,
+    ): Result<MediaUploadReceipt> =
         upload(
             operation = { pin ->
                 api.patchFile(
                     "${NetBoxRef.DEVICE_TYPES_ENDPOINT_PATH}$deviceTypeId/",
-                    filePart(face.fieldName, uri, filename),
+                    filePart(face.fieldName, content, filename),
                     server = pin,
                 )
             },
@@ -181,17 +255,30 @@ constructor(
         filename: String,
         documentTypeValue: String,
     ): Result<MediaUploadReceipt> =
+        uploadDocumentContent(
+            documentEndpointPath,
+            objectEndpointPath,
+            objectId,
+            contentFor(uri),
+            filename,
+            documentTypeValue,
+        )
+
+    internal suspend fun uploadDocumentContent(
+        documentEndpointPath: String,
+        objectEndpointPath: String,
+        objectId: Int,
+        content: MediaContent,
+        filename: String,
+        documentTypeValue: String,
+    ): Result<MediaUploadReceipt> =
         upload(
             operation = { pin ->
                 api.uploadFile(
                     documentEndpointPath,
-                    filePart("file", uri, filename),
+                    filePart("file", content, filename),
                     fields(
-                        "name" to
-                            filenameWithMimeExtension(
-                                filename,
-                                context.contentResolver.getType(uri),
-                            ),
+                        "name" to filenameWithMimeExtension(filename, content.mimeType()),
                         "document_type" to documentTypeValue,
                         "object_type" to contentTypeForEndpoint(objectEndpointPath),
                         "object_id" to objectId.toString(),
@@ -207,11 +294,9 @@ constructor(
         afterUpload: suspend () -> Unit,
     ): Result<MediaUploadReceipt> =
         withContext(Dispatchers.IO) {
-            if (settingsRepository.offlineMode.value) {
+            if (isOffline()) {
                 return@withContext Result.failure(
-                    IllegalStateException(
-                        context.getString(R.string.media_uploads_unavailable_offline)
-                    )
+                    IllegalStateException(text.string(R.string.media_uploads_unavailable_offline))
                 )
             }
             runCatching {
@@ -230,23 +315,24 @@ constructor(
             key to value.toRequestBody("text/plain".toMediaTypeOrNull())
         }
 
-    private fun filePart(field: String, uri: Uri, filename: String): MultipartBody.Part {
-        val resolver = context.contentResolver
-        val mediaTypeName = resolver.getType(uri)
+    private fun filePart(
+        field: String,
+        content: MediaContent,
+        filename: String,
+    ): MultipartBody.Part {
+        val mediaTypeName = content.mimeType()
         val mediaType = mediaTypeName?.toMediaTypeOrNull()
         val uploadFilename = filenameWithMimeExtension(filename, mediaTypeName)
         val body =
             object : RequestBody() {
                 override fun contentType() = mediaType
 
-                override fun contentLength(): Long =
-                    resolver.openAssetFileDescriptor(uri, "r")?.use { it.length }
-                        ?: super.contentLength()
+                override fun contentLength(): Long = content.length() ?: super.contentLength()
 
                 override fun writeTo(sink: okio.BufferedSink) {
-                    resolver.openInputStream(uri).use { input ->
+                    content.open().use { input ->
                         requireNotNull(input) {
-                            context.getString(R.string.media_could_not_open_selected_file)
+                            text.string(R.string.media_could_not_open_selected_file)
                         }
                         input.copyTo(sink.outputStream())
                     }

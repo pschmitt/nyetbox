@@ -23,7 +23,7 @@ class CacheDatabaseManager
 constructor(
     @ApplicationContext private val context: Context,
     settingsRepository: SettingsRepository,
-) : ActiveServerGuard {
+) : ActiveServerGuard, ActiveServerLock {
     private val databases = mutableMapOf<String, AppDatabase>()
     private val unconfiguredKey = "__unconfigured__"
     private val operationMutex = Mutex()
@@ -123,7 +123,7 @@ constructor(
         context.getDatabasePath("${profile.cacheDatabaseName}-shm").delete()
     }
 
-    suspend fun <T> withActiveServer(block: suspend () -> T): T = operationMutex.withLock {
+    override suspend fun <T> withActiveServer(block: suspend () -> T): T = operationMutex.withLock {
         block()
     }
 
