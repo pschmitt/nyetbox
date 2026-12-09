@@ -1,4 +1,4 @@
-FROM docker.io/netboxcommunity/netbox:v4.5-4.0.2
+FROM docker.io/netboxcommunity/netbox:v4.7-5.1.2
 
 COPY plugin_requirements.txt /opt/netbox/plugin_requirements.txt
 

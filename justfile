@@ -91,7 +91,7 @@ netbox-down:
 # separate docker build so the recipe also works with hosts whose Compose buildx is older than the
 # version required by recent Docker Compose releases.
 screenshots-netbox-build:
-    docker build --tag local/nyetbox-netbox-screenshots:4.5-plugins --file ci/netbox/Dockerfile-screenshots ci/netbox
+    docker build --tag local/nyetbox-netbox-screenshots:4.7-plugins --file ci/netbox/Dockerfile-screenshots ci/netbox
 
 # Start the disposable NetBox fixture with the plugins used by the screenshot capture.
 screenshots-netbox-up:
