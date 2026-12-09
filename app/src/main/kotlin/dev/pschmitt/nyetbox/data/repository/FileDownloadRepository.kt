@@ -8,6 +8,7 @@ import java.security.MessageDigest
 import java.time.Instant
 import java.time.ZoneOffset
 import java.time.format.DateTimeFormatter
+import java.util.concurrent.ConcurrentHashMap
 import javax.inject.Inject
 import javax.inject.Singleton
 import kotlinx.coroutines.Dispatchers
@@ -59,23 +60,55 @@ internal fun downloadOrRevalidate(
 }
 
 /**
- * Like [java.io.InputStream.copyTo], but reports the running byte count after each buffer flush
- * (NBC-331) so a caller can surface live "N bytes downloaded" progress instead of only knowing the
- * total once the whole file has landed.
+ * Rate limiter for progress callbacks (NBC-484): [shouldEmit] is `true` at most once per
+ * [intervalNanos] (4 Hz by default), so a download reading 8 KB chunks no longer pushes a progress
+ * update - a worker `setProgress` plus a notification rebuild - for every chunk. Callers always
+ * emit the final value themselves so the last reported total is exact.
  */
-private fun java.io.InputStream.copyToWithProgress(
+internal class ProgressThrottle(
+    private val intervalNanos: Long = DEFAULT_PROGRESS_INTERVAL_NANOS,
+    private val nanoTime: () -> Long = System::nanoTime,
+) {
+    private var lastEmit = 0L
+    private var hasEmitted = false
+
+    fun shouldEmit(): Boolean {
+        val now = nanoTime()
+        if (hasEmitted && now - lastEmit < intervalNanos) return false
+        hasEmitted = true
+        lastEmit = now
+        return true
+    }
+
+    companion object {
+        const val DEFAULT_PROGRESS_INTERVAL_NANOS = 250_000_000L
+    }
+}
+
+/**
+ * Like [java.io.InputStream.copyTo], but reports the running byte count (NBC-331) so a caller can
+ * surface live "N bytes downloaded" progress - throttled to ~4 Hz by [throttle] (NBC-484), with the
+ * final total always reported.
+ */
+internal fun java.io.InputStream.copyToWithProgress(
     output: java.io.OutputStream,
     onBytesDownloaded: (Long) -> Unit,
+    throttle: ProgressThrottle = ProgressThrottle(),
 ): Long {
     val buffer = ByteArray(DEFAULT_BUFFER_SIZE)
     var bytesCopied = 0L
+    var lastReported = -1L
     var bytes = read(buffer)
     while (bytes >= 0) {
         output.write(buffer, 0, bytes)
         bytesCopied += bytes
-        onBytesDownloaded(bytesCopied)
+        if (throttle.shouldEmit()) {
+            onBytesDownloaded(bytesCopied)
+            lastReported = bytesCopied
+        }
         bytes = read(buffer)
     }
+    if (bytesCopied != lastReported) onBytesDownloaded(bytesCopied)
     return bytesCopied
 }
 
@@ -145,13 +178,15 @@ constructor(
      * `hash.png`/`hash.avif` in the offline cache.
      */
     fun persistentFile(url: String, filename: String): File? {
-        val exact = persistentPath(url, filename)
-        if (exact.isFile) return exact
-
-        val hash = persistentHash(url)
-        return exact.parentFile?.listFiles()?.firstOrNull {
-            it.isFile && it.name.substringBeforeLast('.', it.name) == hash
-        }
+        // NBC-480: answered from an in-memory index of the persistent directory (built by one
+        // listing per directory per process, then maintained by every write below) plus a memoized
+        // URL hash - no SHA-256, no directory listing and no `isFile` probe per call, which used to
+        // happen once per document on every composition of a detail screen.
+        val candidates = indexFor(persistentDirectory()).byHash[persistentHash(url)] ?: return null
+        val exactName = persistentPath(url, filename).name
+        val hit = candidates.firstOrNull { it.name == exactName } ?: candidates.firstOrNull()
+        // One cheap stat on the hit guards against a file removed behind our back.
+        return hit?.takeIf { it.exists() }
     }
 
     /** Looks up a durable copy by URL alone, for callers with no meaningful display filename. */
@@ -179,12 +214,13 @@ constructor(
         withContext(Dispatchers.IO) {
             runCatching {
                 downloadOrRevalidate(
-                    okHttpClient,
-                    url,
-                    persistentPath(url, filename),
-                    revalidate,
-                    onBytesDownloaded,
-                )
+                        okHttpClient,
+                        url,
+                        persistentPath(url, filename),
+                        revalidate,
+                        onBytesDownloaded,
+                    )
+                    .also(::registerPersistent)
             }
         }
 
@@ -200,6 +236,7 @@ constructor(
                     error("Couldn't replace persistent cache file")
                 }
                 check(temp.renameTo(target)) { "Couldn't finalize persistent cache file" }
+                registerPersistent(target)
                 target
             }
         }
@@ -240,6 +277,8 @@ constructor(
                 if (profile.cacheNamespace == LEGACY_CACHE_NAMESPACE) root
                 else File(root, profile.cacheNamespace)
             directory.deleteRecursively()
+            persistentIndexes.remove(directory.absolutePath)
+            if (profile.cacheNamespace == LEGACY_CACHE_NAMESPACE) persistentIndexes.clear()
         }
 
     private fun persistentDirectory(): File {
@@ -257,10 +296,46 @@ constructor(
 
     private companion object {
         const val LEGACY_CACHE_NAMESPACE = "legacy"
+        const val MAX_MEMOIZED_HASHES = 20_000
+    }
+
+    /** `hash -> files` of one persistent directory; see [persistentFile]. */
+    private class PersistentIndex(val byHash: ConcurrentHashMap<String, List<File>>)
+
+    private val persistentIndexes = ConcurrentHashMap<String, PersistentIndex>()
+    private val hashMemo = ConcurrentHashMap<String, String>()
+
+    private fun indexFor(directory: File): PersistentIndex =
+        persistentIndexes.computeIfAbsent(directory.absolutePath) {
+            val byHash = ConcurrentHashMap<String, List<File>>()
+            directory
+                .listFiles()
+                .orEmpty()
+                .filter { it.isFile && !it.name.endsWith(".part") }
+                .forEach { file ->
+                    val hash = file.name.substringBeforeLast('.', file.name)
+                    byHash.merge(hash, listOf(file)) { old, added -> old + added }
+                }
+            PersistentIndex(byHash)
+        }
+
+    /** Records a file this repository just wrote, so [persistentFile] finds it immediately. */
+    private fun registerPersistent(file: File) {
+        val directory = file.parentFile ?: return
+        val hash = file.name.substringBeforeLast('.', file.name)
+        indexFor(directory).byHash.merge(hash, listOf(file)) { old, added ->
+            if (old.any { it.name == added.first().name }) old else old + added
+        }
     }
 
     private fun persistentHash(url: String): String {
+        hashMemo[url]?.let {
+            return it
+        }
         val digest = MessageDigest.getInstance("SHA-256").digest(url.toByteArray())
-        return digest.joinToString("") { "%02x".format(it) }
+        val hash = digest.joinToString("") { "%02x".format(it) }
+        if (hashMemo.size >= MAX_MEMOIZED_HASHES) hashMemo.clear()
+        hashMemo[url] = hash
+        return hash
     }
 }

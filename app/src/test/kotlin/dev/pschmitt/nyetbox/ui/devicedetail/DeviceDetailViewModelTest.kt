@@ -1,6 +1,7 @@
 package dev.pschmitt.nyetbox.ui.devicedetail
 
-import dev.pschmitt.nyetbox.data.db.DeviceEntity
+import dev.pschmitt.nyetbox.data.db.ConnectedDeviceRow
+import dev.pschmitt.nyetbox.data.repository.TopologySnapshot
 import dev.pschmitt.nyetbox.data.topology.TopologyEdge
 import dev.pschmitt.nyetbox.data.topology.TopologyGraph
 import dev.pschmitt.nyetbox.data.topology.TopologyNode
@@ -47,20 +48,27 @@ class DeviceDetailViewModelTest {
 
     @Test
     fun `resolves cached topology neighbors to device rows`() {
-        val current = device(1, "router")
-        val neighbor = device(2, "switch")
-        val unrelated = device(3, "server")
         val graph =
             TopologyGraph(
                 nodes = listOf(node("router"), node("switch"), node("server")),
                 edges = listOf(TopologyEdge("router-node", "switch-node", "#808080")),
             )
+        val names = TopologySnapshot(graph, cachedAt = 0L).neighborNamesOf("router")
+        assertEquals(setOf("switch"), names)
 
-        assertEquals(
-            listOf(neighbor),
-            connectedDevicesFor(current, listOf(unrelated, neighbor, current), graph),
-        )
+        // The DAO returns only rows matching the neighbor names; the current device is dropped.
+        val rows = listOf(row(2, "switch"), row(1, "router"))
+        assertEquals(listOf(row(2, "switch")), connectedDevicesFor(1, rows))
     }
+
+    private fun row(id: Int, name: String) =
+        ConnectedDeviceRow(
+            id = id,
+            name = name,
+            deviceTypeId = null,
+            deviceTypeModel = null,
+            statusLabel = "Active",
+        )
 
     private fun node(name: String) =
         TopologyNode(
@@ -70,29 +78,5 @@ class DeviceDetailViewModelTest {
             y = 0f,
             width = 50f,
             height = 50f,
-        )
-
-    private fun device(id: Int, name: String) =
-        DeviceEntity(
-            id = id,
-            name = name,
-            url = "https://example.invalid/api/dcim/devices/$id/",
-            statusValue = null,
-            statusLabel = "Active",
-            siteName = null,
-            siteId = null,
-            rackName = null,
-            rackId = null,
-            position = null,
-            roleName = null,
-            manufacturerName = null,
-            deviceTypeModel = null,
-            deviceTypeId = null,
-            serial = null,
-            assetTag = null,
-            primaryIp = null,
-            comments = null,
-            lastUpdated = null,
-            syncedAt = 0L,
         )
 }

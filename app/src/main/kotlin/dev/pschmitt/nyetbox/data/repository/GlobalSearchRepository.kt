@@ -6,6 +6,7 @@ import dev.pschmitt.nyetbox.data.db.DeviceEntity
 import dev.pschmitt.nyetbox.data.db.NetBoxModelEntity
 import dev.pschmitt.nyetbox.data.db.NetBoxObjectDao
 import dev.pschmitt.nyetbox.data.db.NetBoxObjectEntity
+import dev.pschmitt.nyetbox.data.db.ObjectFingerprintRow
 import dev.pschmitt.nyetbox.data.db.RecentVisitEntity
 import dev.pschmitt.nyetbox.data.schema.AssetTagState
 import dev.pschmitt.nyetbox.data.schema.NetBoxRef
@@ -27,7 +28,6 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.debounce
 import kotlinx.coroutines.flow.distinctUntilChanged
-import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
@@ -240,51 +240,76 @@ constructor(
      */
     private val searchScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
 
-    // A full sync upserts each model's cache in ~200-row pages (see GenericObjectRepository /
-    // OfflineSyncRepository.syncAll), and each page upsert invalidates this whole-table Room flow.
-    // Without debouncing, this rebuilds the entire (potentially thousands-of-rows) search index
-    // from scratch on every single page of every model during that burst - reparsing JSON and
-    // recursively walking every nested field each time. `SharingStarted.WhileSubscribed` (rather
-    // than `Eagerly`) matters just as much as the debounce: this index is otherwise rebuilt for the
-    // *entire app lifetime*, including while the user is nowhere near Search - e.g. mid-sync while
-    // just browsing the device list - which OOMed on a real 256MB-heap device (Pixel 5) even with
-    // the debounce in place. Scoping it to "only while Search is actually being observed" means a
-    // sync burst elsewhere in the app no longer competes for heap with whatever screen is active.
-    //
-    // Deliberately fanned out per endpoint (`observeAllEndpointPaths()` + one `observeAll(path)`
-    // per endpoint, `combine`d) rather than one `observeAllObjects()` `SELECT *` across every
-    // endpoint's rows: that single-cursor query used to hand Room a CursorWindow spanning the
-    // *entire* table's raw JSON at once, which on the same memory-constrained Pixel 5 could fail to
-    // page in fully under memory pressure and throw `IllegalStateException: Couldn't read row N,
-    // col 0 from CursorWindow` - a crash, not just the slow-path OOM the rest of this comment
-    // covers. Each per-endpoint query is bounded to that endpoint's own (typically page-sized)
-    // rows, matching the sync's own per-model page size instead of the whole cache at once. Each
-    // endpoint flow maps its raw rows to the compact index before the outer combine sees them -
-    // otherwise combine retains every raw entity list while the full index is being built, which
-    // recreates the same peak-memory pressure in a different place. The parsed JsonObject is also
-    // retained only for interfaces/IP addresses, the two endpoint families used by
-    // networkDeviceMatch; all other endpoints keep only their scalar search projection.
+    // NBC-482: the whole-cache index used to be rebuilt from scratch (JSON decode + recursive field
+    // walk of every cached row) on *any* `netbox_objects` write - every sync page, and every
+    // search-result upsert, which then re-triggered another full rebuild. It is now driven by a
+    // per-endpoint fingerprint (row count + newest syncedAt, one cheap aggregate query that never
+    // reads the `json` column): the fingerprints are de-duplicated and debounced *before* any heavy
+    // work, only endpoints whose fingerprint changed are touched, and inside a changed endpoint
+    // only rows whose `(id, syncedAt)` is new are re-decoded - parsed entries are cached by
+    // (endpoint, id, syncedAt). Rows are loaded in bounded id chunks, never as one endpoint-sized
+    // (let alone table-sized) cursor, which keeps the 256MB-heap / CursorWindow constraints that
+    // motivated the old per-endpoint fan-out. `SharingStarted.WhileSubscribed` still scopes the
+    // work to "Search is on screen"; the parsed entries are kept (immutable, swapped atomically)
+    // across re-subscriptions so reopening Search does not re-decode anything.
+    private data class StampedEntry(val syncedAt: Long, val indexed: IndexedGenericObject?)
+
+    private class EndpointIndex(
+        val fingerprint: ObjectFingerprintRow,
+        val byId: Map<Int, StampedEntry>,
+        val ordered: List<IndexedGenericObject>,
+    )
+
+    @Volatile private var searchIndexState: Map<String, EndpointIndex> = emptyMap()
+
     private val cachedGenericObjects =
         netBoxObjectDao
-            .observeAllEndpointPaths()
+            .observeFingerprints()
             .distinctUntilChanged()
-            .flatMapLatest { endpointPaths ->
-                if (endpointPaths.isEmpty()) {
-                    flowOf(emptyList())
-                } else {
-                    combine(
-                        endpointPaths.map { endpointPath ->
-                            netBoxObjectDao.observeAll(endpointPath).map { objects ->
-                                objects.mapNotNull(::indexGenericObject)
-                            }
-                        }
-                    ) { perEndpoint ->
-                        perEndpoint.asList().flatten()
-                    }
-                }
-            }
             .debounce(300)
+            .map { fingerprints -> updateSearchIndex(fingerprints) }
+            .flowOn(Dispatchers.Default)
             .stateIn(searchScope, SharingStarted.WhileSubscribed(5000), emptyList())
+
+    private suspend fun updateSearchIndex(
+        fingerprints: List<ObjectFingerprintRow>
+    ): List<IndexedGenericObject> {
+        val previous = searchIndexState
+        val next = HashMap<String, EndpointIndex>(fingerprints.size)
+        for (fingerprint in fingerprints) {
+            val old = previous[fingerprint.endpointPath]
+            next[fingerprint.endpointPath] =
+                if (old != null && old.fingerprint == fingerprint) old
+                else reindexEndpoint(fingerprint, old)
+        }
+        searchIndexState = next
+        return fingerprints.flatMap { next.getValue(it.endpointPath).ordered }
+    }
+
+    private suspend fun reindexEndpoint(
+        fingerprint: ObjectFingerprintRow,
+        old: EndpointIndex?,
+    ): EndpointIndex {
+        val endpointPath = fingerprint.endpointPath
+        val reusable = old?.byId.orEmpty()
+        val byId = HashMap<Int, StampedEntry>()
+        val toLoad = ArrayList<Int>()
+        netBoxObjectDao.stamps(endpointPath).forEach { stamp ->
+            val cached = reusable[stamp.id]
+            if (cached != null && cached.syncedAt == stamp.syncedAt) byId[stamp.id] = cached
+            else toLoad += stamp.id
+        }
+        toLoad.chunked(SEARCH_INDEX_LOAD_CHUNK).forEach { ids ->
+            netBoxObjectDao.getByIds(endpointPath, ids).forEach { row ->
+                byId[row.id] = StampedEntry(row.syncedAt, indexGenericObject(row))
+            }
+        }
+        val ordered =
+            byId.values
+                .mapNotNull { it.indexed }
+                .sortedWith(compareBy(String.CASE_INSENSITIVE_ORDER) { it.display })
+        return EndpointIndex(fingerprint, byId, ordered)
+    }
 
     private fun indexGenericObject(entity: NetBoxObjectEntity): IndexedGenericObject? {
         val decodedObject = decodeObject(entity.json) ?: return null
@@ -649,6 +674,7 @@ constructor(
         const val DEVICE_TYPES_ENDPOINT_PATH = NetBoxRef.DEVICE_TYPES_ENDPOINT_PATH
         const val INTERFACES_ENDPOINT_PATH = NetBoxRef.INTERFACES_ENDPOINT_PATH
         const val IP_ADDRESSES_ENDPOINT_PATH = NetBoxRef.IP_ADDRESSES_ENDPOINT_PATH
+        private const val SEARCH_INDEX_LOAD_CHUNK = 200
 
         // Baseline model set for the network refresh + result labeling - GlobalSearchViewModel
         // unions this with the user's pinned model paths so anything explicitly starred in the

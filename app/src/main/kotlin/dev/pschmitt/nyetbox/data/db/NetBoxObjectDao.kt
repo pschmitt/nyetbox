@@ -10,6 +10,21 @@ import kotlinx.coroutines.flow.Flow
 /** See [NetBoxObjectEntity.frontImageUrl] - a thumbnail-only projection, no `json` column. */
 data class ObjectThumbnail(val id: Int, val frontImageUrl: String)
 
+/**
+ * A row's `json` plus its relation column - see [NetBoxObjectDao.observeInterfaceIpAddressRows].
+ */
+data class RelatedJsonRow(val id: Int, val relatedObjectId: Int?, val json: String)
+
+/** One page entry of [NetBoxObjectDao.mediaCandidatePage]: the SQLite rowid is the page cursor. */
+data class MediaCandidateRow(val rowId: Long, val json: String)
+
+/** One endpoint's change fingerprint, see [NetBoxObjectDao.observeFingerprints]. */
+data class ObjectFingerprintRow(val endpointPath: String, val rowCount: Int, val maxSyncedAt: Long)
+
+data class ObjectStamp(val id: Int, val syncedAt: Long)
+
+data class ObjectLastUpdated(val id: Int, val lastUpdated: String?)
+
 @Dao
 interface NetBoxObjectDao {
     @Query(
@@ -51,17 +66,17 @@ interface NetBoxObjectDao {
     ): Flow<List<NetBoxObjectEntity>>
 
     /**
-     * Narrows to rows whose precomputed [NetBoxObjectEntity.relatedObjectId] matches - a real
-     * indexed lookup instead of [observeAll]'s full-endpoint scan. Rows that predate the sync pass
-     * which started populating that column (`relatedObjectId IS NULL`) are kept in the result so
-     * the caller's existing JSON-based relation check stays the correctness authority: this query
-     * only narrows the candidate set, it never has to be the sole source of truth.
+     * Rows whose precomputed [NetBoxObjectEntity.relatedObjectId] matches - a real indexed lookup
+     * instead of [observeAll]'s full-endpoint scan. Strict (NBC-483): rows without a precomputed
+     * relation are not returned. Every write path goes through the shared precompute rule and the
+     * schema 20 -> 21 migration backfilled legacy rows, so `NULL` really means "no parent" (for
+     * example a rackless device) rather than "not computed yet"; the old `OR relatedObjectId IS
+     * NULL` branch made a rack screen load every rackless device in the install.
      */
     @Query(
         """
         SELECT * FROM netbox_objects
-        WHERE endpointPath = :endpointPath
-          AND (relatedObjectId = :relatedObjectId OR relatedObjectId IS NULL)
+        WHERE endpointPath = :endpointPath AND relatedObjectId = :relatedObjectId
         ORDER BY display COLLATE NOCASE
         """
     )
@@ -74,8 +89,7 @@ interface NetBoxObjectDao {
     @Query(
         """
         SELECT * FROM netbox_objects
-        WHERE endpointPath = :endpointPath
-          AND (relatedObjectId = :relatedObjectId OR relatedObjectId IS NULL)
+        WHERE endpointPath = :endpointPath AND relatedObjectId = :relatedObjectId
         ORDER BY display COLLATE NOCASE
         """
     )
@@ -83,6 +97,70 @@ interface NetBoxObjectDao {
         endpointPath: String,
         relatedObjectId: Int,
     ): List<NetBoxObjectEntity>
+
+    /**
+     * IP addresses assigned to any interface of [deviceId] (NBC-477): the interface ids come from
+     * the indexed `(interfaces, relatedObjectId = device)` lookup and the addresses from the
+     * indexed `(ip-addresses, relatedObjectId IN interfaces)` lookup, all inside SQLite - no
+     * full-endpoint scan, no decode of unrelated addresses, no bind-variable limit.
+     */
+    @Query(
+        """
+        SELECT ip.id AS id, ip.relatedObjectId AS relatedObjectId, ip.json AS json
+        FROM netbox_objects ip
+        WHERE ip.endpointPath = :ipEndpointPath
+          AND ip.relatedObjectId IN (
+              SELECT i.id FROM netbox_objects i
+              WHERE i.endpointPath = :interfaceEndpointPath AND i.relatedObjectId = :deviceId
+          )
+        """
+    )
+    fun observeInterfaceIpAddressRows(
+        ipEndpointPath: String,
+        interfaceEndpointPath: String,
+        deviceId: Int,
+    ): Flow<List<RelatedJsonRow>>
+
+    /**
+     * Cheap per-endpoint change fingerprint (NBC-482): a row count plus the newest `syncedAt`,
+     * answered without reading the `json` column, so a consumer can skip decoding everything when
+     * nothing changed.
+     */
+    @Query(
+        """
+        SELECT endpointPath, COUNT(*) AS rowCount, MAX(syncedAt) AS maxSyncedAt
+        FROM netbox_objects GROUP BY endpointPath
+        """
+    )
+    fun observeFingerprints(): Flow<List<ObjectFingerprintRow>>
+
+    /** `(id, syncedAt)` of every row of one endpoint, without the `json` column (NBC-482). */
+    @Query("SELECT id, syncedAt FROM netbox_objects WHERE endpointPath = :endpointPath")
+    suspend fun stamps(endpointPath: String): List<ObjectStamp>
+
+    /** Loads specific rows of one endpoint; callers chunk [ids] to stay under bind limits. */
+    @Query("SELECT * FROM netbox_objects WHERE endpointPath = :endpointPath AND id IN (:ids)")
+    suspend fun getByIds(endpointPath: String, ids: List<Int>): List<NetBoxObjectEntity>
+
+    /** Existing `last_updated` of the given rows, to skip no-op upserts (NBC-482). */
+    @Query(
+        "SELECT id, lastUpdated FROM netbox_objects WHERE endpointPath = :endpointPath AND id IN (:ids)"
+    )
+    suspend fun lastUpdatedFor(endpointPath: String, ids: List<Int>): List<ObjectLastUpdated>
+
+    /**
+     * Pages rows whose JSON mentions a `/media/` URL (NBC-481) by SQLite rowid: a cheap `LIKE`
+     * pre-filter so the sync pass only decodes rows that can carry an attachment, with a bounded
+     * memory footprint per page.
+     */
+    @Query(
+        """
+        SELECT rowid AS rowId, json FROM netbox_objects
+        WHERE rowid > :afterRowId AND json LIKE '%/media/%'
+        ORDER BY rowid LIMIT :limit
+        """
+    )
+    suspend fun mediaCandidatePage(afterRowId: Long, limit: Int): List<MediaCandidateRow>
 
     @Query("SELECT * FROM netbox_objects WHERE endpointPath = :endpointPath AND id = :id")
     fun observeById(endpointPath: String, id: Int): Flow<NetBoxObjectEntity?>

@@ -2,9 +2,14 @@ package dev.pschmitt.nyetbox.data.repository
 
 import dev.pschmitt.nyetbox.data.api.GenericNetBoxApi
 import dev.pschmitt.nyetbox.data.api.dto.PagedResponseDto
+import dev.pschmitt.nyetbox.data.db.MediaCandidateRow
 import dev.pschmitt.nyetbox.data.db.NetBoxObjectDao
 import dev.pschmitt.nyetbox.data.db.NetBoxObjectEntity
+import dev.pschmitt.nyetbox.data.db.ObjectFingerprintRow
+import dev.pschmitt.nyetbox.data.db.ObjectLastUpdated
+import dev.pschmitt.nyetbox.data.db.ObjectStamp
 import dev.pschmitt.nyetbox.data.db.ObjectThumbnail
+import dev.pschmitt.nyetbox.data.db.RelatedJsonRow
 import dev.pschmitt.nyetbox.data.schema.NetBoxRef
 import dev.pschmitt.nyetbox.sync.SyncIssueReporter
 import kotlinx.coroutines.flow.Flow
@@ -240,33 +245,33 @@ class GenericObjectRepositoryTest {
     }
 
     @Test
-    fun `rows cached before the relation column existed still match via the null fallback`() =
-        runTest {
-            val interfacesEndpoint = NetBoxRef.INTERFACES_ENDPOINT_PATH
-            val legacyRow =
-                NetBoxObjectEntity(
-                    endpointPath = interfacesEndpoint,
-                    id = 1,
-                    display = "Gi1/0/1",
-                    secondaryLine = null,
-                    json =
-                        Json.encodeToString(
-                            JsonObject.serializer(),
-                            interfaceObject(id = 1, name = "Gi1/0/1", deviceId = 42),
-                        ),
-                    syncedAt = 0,
-                    relatedObjectId = null,
-                )
-            val dao = InMemoryNetBoxObjectDao(listOf(legacyRow))
-            val repository = repository(dao)
+    fun `rows without a precomputed relation are not candidates for a relation lookup`() = runTest {
+        val interfacesEndpoint = NetBoxRef.INTERFACES_ENDPOINT_PATH
+        val legacyRow =
+            NetBoxObjectEntity(
+                endpointPath = interfacesEndpoint,
+                id = 1,
+                display = "Gi1/0/1",
+                secondaryLine = null,
+                json =
+                    Json.encodeToString(
+                        JsonObject.serializer(),
+                        interfaceObject(id = 1, name = "Gi1/0/1", deviceId = 42),
+                    ),
+                syncedAt = 0,
+                relatedObjectId = null,
+            )
+        val dao = InMemoryNetBoxObjectDao(listOf(legacyRow))
+        val repository = repository(dao)
 
-            val result =
-                repository
-                    .observeObjects(interfacesEndpoint, "", filterKey = "device", filterValue = 42)
-                    .first()
+        val result =
+            repository
+                .observeObjects(interfacesEndpoint, "", filterKey = "device", filterValue = 42)
+                .first()
 
-            assertEquals(listOf(1), result.map { it.id })
-        }
+        // The schema 20 -> 21 migration backfills legacy rows, so NULL no longer means "maybe".
+        assertEquals(emptyList<Int>(), result.map { it.id })
+    }
 
     private fun interfaceObject(id: Int, name: String, deviceId: Int): JsonObject =
         JsonObject(
@@ -364,8 +369,7 @@ private class InMemoryNetBoxObjectDao(initial: List<NetBoxObjectEntity> = emptyL
     ): Flow<List<NetBoxObjectEntity>> =
         flowOf(
             objects.values.filter {
-                it.endpointPath == endpointPath &&
-                    (it.relatedObjectId == relatedObjectId || it.relatedObjectId == null)
+                it.endpointPath == endpointPath && it.relatedObjectId == relatedObjectId
             }
         )
 
@@ -374,8 +378,7 @@ private class InMemoryNetBoxObjectDao(initial: List<NetBoxObjectEntity> = emptyL
         relatedObjectId: Int,
     ): List<NetBoxObjectEntity> =
         objects.values.filter {
-            it.endpointPath == endpointPath &&
-                (it.relatedObjectId == relatedObjectId || it.relatedObjectId == null)
+            it.endpointPath == endpointPath && it.relatedObjectId == relatedObjectId
         }
 
     override fun observeById(endpointPath: String, id: Int): Flow<NetBoxObjectEntity?> =
@@ -422,6 +425,29 @@ private class InMemoryNetBoxObjectDao(initial: List<NetBoxObjectEntity> = emptyL
     override suspend fun getAll(): List<NetBoxObjectEntity> = objects.values.toList()
 
     override suspend fun pendingIds(endpointPath: String): List<Int> = emptyList()
+
+    override fun observeInterfaceIpAddressRows(
+        ipEndpointPath: String,
+        interfaceEndpointPath: String,
+        deviceId: Int,
+    ): Flow<List<RelatedJsonRow>> = flowOf(emptyList())
+
+    override fun observeFingerprints(): Flow<List<ObjectFingerprintRow>> = flowOf(emptyList())
+
+    override suspend fun stamps(endpointPath: String): List<ObjectStamp> = emptyList()
+
+    override suspend fun getByIds(endpointPath: String, ids: List<Int>): List<NetBoxObjectEntity> =
+        emptyList()
+
+    override suspend fun lastUpdatedFor(
+        endpointPath: String,
+        ids: List<Int>,
+    ): List<ObjectLastUpdated> = emptyList()
+
+    override suspend fun mediaCandidatePage(
+        afterRowId: Long,
+        limit: Int,
+    ): List<MediaCandidateRow> = emptyList()
 
     override suspend fun pruneStale(endpointPath: String, cutoff: Long) = error("unused")
 }

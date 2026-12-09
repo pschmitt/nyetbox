@@ -3,6 +3,66 @@
 Running backlog/changelog for Nyetbox. One `## NBC-N:` entry per feature or fix,
 numbered sequentially (never reuse or renumber an id). See `AGENTS.md` for the full convention.
 
+## NBC-477: device detail IP addresses via precomputed relation
+
+- [x] `netbox_objects.relatedObjectId` is precomputed for ip-addresses (interface id); the device screen queries only that device's rows via an indexed subquery on a background dispatcher. Room schema 21 backfills legacy rows (`MIGRATION_20_21`).
+
+Status: done, 2026-12-09 - compiled and unit tested on the remote build host; not exercised on a physical device.
+
+## NBC-478: connected devices without the whole devices table
+
+- [x] `observeByNames` narrow lookup replaces `allDevicesFlow`; `tabsReady` gates on it.
+
+Status: done, 2026-12-09 - compiled and unit tested on the remote build host; not exercised on a physical device.
+
+## NBC-479: cached parsed topology
+
+- [x] `TopologyRepository` memoizes the parsed XML by file mtime/length, invalidated on refresh; neighbor names are indexed once.
+
+Status: done, 2026-12-09 - compiled and unit tested on the remote build host; not exercised on a physical device.
+
+## NBC-480: documents plugin via indexed relation
+
+- [x] Documents use `relatedObjectId` plus an indexed query; local files and viewer items resolve on IO off composition; `persistentFile` uses an in-memory per-directory index (no SHA-256 or listing per call).
+
+Status: done, 2026-12-09 - compiled and unit tested on the remote build host; not exercised on a physical device.
+
+## NBC-481: paged media attachment scan
+
+- [x] `cachedMediaAttachments` is SQL-prefiltered (`/media/`) and rowid-paged with bounded memory.
+
+Status: done, 2026-12-09 - compiled and unit tested on the remote build host; not exercised on a physical device.
+
+## NBC-482: incremental global search index
+
+- [x] Index driven by per-endpoint (count, max syncedAt) fingerprints, per-entry (endpoint, id, syncedAt) cache, debounce, and no upsert for unchanged search results.
+
+Status: done, 2026-12-09 - compiled and unit tested on the remote build host; not exercised on a physical device.
+
+## NBC-483: detail/list ViewModel work off Main
+
+- [x] flowOn(Default) on heavy flows, thumbnail-only device type lookups, strict rack query, interface rows and list asset-tag state computed in the ViewModel. `editableFields` is only moved off Main, not restricted to edit mode (the screen needs it outside editing).
+
+Status: done, 2026-12-09 - compiled and unit tested on the remote build host; not exercised on a physical device.
+
+## NBC-484: throttled download progress
+
+- [x] Progress is emitted at about 4 Hz with the final value always emitted.
+
+Status: done, 2026-12-09 - compiled and unit tested on the remote build host; not exercised on a physical device.
+
+## NBC-485: topology screen/ViewModel performance
+
+- [x] Node info built off Main and independent of node positions (a drag no longer rebuilds it); gestures keyed on stable inputs; overlay thumbnails culled to the viewport and placed in the layout phase; `SvgDiagramView` reloads only when the SVG changed.
+
+Status: done, 2026-12-09 - compiled and unit tested on the remote build host; not exercised on a physical device.
+
+## NBC-486: cold start (conservative subset)
+
+- [x] Sentry init and WorkManager scheduling moved to a background coroutine with `Lazy` injection so `SettingsRepository` is not built on Main in `Application.onCreate`. Trade-off: Sentry's handler installs slightly later; the local crash reporter is unchanged.
+
+Status: done, 2026-12-09 - compiled and unit tested on the remote build host; not exercised on a physical device.
+
 ## NBC-467: scanner opens results cache-first
 
 - [x] `ScannerViewModel` no longer awaits `refreshDevice`/`refreshObject` before emitting `Found`;

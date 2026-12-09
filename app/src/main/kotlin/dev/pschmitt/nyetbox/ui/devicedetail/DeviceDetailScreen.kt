@@ -65,7 +65,7 @@ import androidx.core.content.getSystemService
 import androidx.core.net.toUri
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import dev.pschmitt.nyetbox.data.db.DeviceEntity
+import dev.pschmitt.nyetbox.data.db.ConnectedDeviceRow
 import dev.pschmitt.nyetbox.data.db.DeviceTypeEntity
 import dev.pschmitt.nyetbox.data.db.ImageAttachmentEntity
 import dev.pschmitt.nyetbox.data.repository.CachedDocument
@@ -110,7 +110,6 @@ import dev.pschmitt.nyetbox.ui.common.fileViewIntent
 import dev.pschmitt.nyetbox.ui.common.formatNetBoxDateTime
 import dev.pschmitt.nyetbox.ui.common.journalKindPresentation
 import dev.pschmitt.nyetbox.ui.common.shareIntent
-import dev.pschmitt.nyetbox.ui.common.toDocumentViewerItem
 import dev.pschmitt.nyetbox.ui.common.toImageViewerItem
 import dev.pschmitt.nyetbox.ui.directory.AppIcons
 import dev.pschmitt.nyetbox.ui.generic.FieldRow
@@ -120,15 +119,6 @@ import dev.pschmitt.nyetbox.ui.generic.actionValue
 import dev.pschmitt.nyetbox.ui.generic.fieldRows
 import java.text.DateFormat
 import java.util.Date
-import kotlinx.serialization.json.Json
-import kotlinx.serialization.json.JsonArray
-import kotlinx.serialization.json.JsonElement
-import kotlinx.serialization.json.JsonObject
-import kotlinx.serialization.json.JsonPrimitive
-import kotlinx.serialization.json.contentOrNull
-import kotlinx.serialization.json.jsonObject
-
-private val interfaceJson = Json { ignoreUnknownKeys = true }
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalFoundationApi::class)
 @Composable
@@ -246,16 +236,10 @@ fun DeviceDetailScreen(
     val imageAttachmentViewerItems = imageAttachments.map {
         it.toImageViewerItem(sourceLabel = "Image attachment")
     }
-    val documentViewerItems: Map<CachedDocument, ImageViewerItem> =
-        documents
-            .mapNotNull { document ->
-                val localFile =
-                    document.documentUrl?.let {
-                        viewModel.localAttachmentFile(it, document.filename)
-                    }
-                document.toDocumentViewerItem(localFile)?.let { document to it }
-            }
-            .toMap()
+    // Resolved off the main thread by the ViewModel (NBC-480) - no file-system probing or PDF page
+    // counting while composing.
+    val documentMedia by viewModel.documentMedia.collectAsStateWithLifecycle()
+    val documentViewerItems: Map<CachedDocument, ImageViewerItem> = documentMedia.viewerItems
     val allImageViewerItems =
         deviceTypeViewerItems + imageAttachmentViewerItems + documentViewerItems.values
 
@@ -691,9 +675,7 @@ fun DeviceDetailScreen(
                                 supportsDocuments = documentPluginAvailable,
                                 onAttachmentLongPress = { imageAttachmentAction = it },
                                 localFileFor = { document ->
-                                    document.documentUrl?.let {
-                                        viewModel.localAttachmentFile(it, document.filename)
-                                    }
+                                    documentMedia.localFiles[document.id]
                                 },
                                 onDeleteDocument =
                                     if (documentPluginAvailable) viewModel::deleteDocument
@@ -1205,8 +1187,8 @@ private fun tabIcon(tab: DeviceRelatedTab) =
  * made switching to this tab feel sluggish.
  */
 private fun LazyListScope.deviceConnectedDevicesItems(
-    devices: List<DeviceEntity>,
-    deviceTypeImages: Map<Int, DeviceTypeEntity>,
+    devices: List<ConnectedDeviceRow>,
+    deviceTypeImages: Map<Int, String>,
     onDeviceClick: (Int) -> Unit,
 ) {
     if (devices.isEmpty()) {
@@ -1220,7 +1202,7 @@ private fun LazyListScope.deviceConnectedDevicesItems(
         return
     }
     items(devices, key = { "connected-${it.id}" }) { connected ->
-        val frontImage = connected.deviceTypeId?.let(deviceTypeImages::get)?.frontImageUrl
+        val frontImage = connected.deviceTypeId?.let(deviceTypeImages::get)
         NyetboxCard(modifier = Modifier.padding(vertical = 4.dp)) {
             NyetboxListItem(
                 leadingContent = {
@@ -1260,7 +1242,7 @@ private fun LazyListScope.deviceConnectedDevicesItems(
  */
 private fun LazyListScope.deviceRelatedObjectsItems(
     tab: DeviceRelatedTab,
-    objects: List<dev.pschmitt.nyetbox.data.db.NetBoxObjectEntity>,
+    objects: List<RelatedObjectRow>,
     interfaceIpAddresses: Map<Int, List<InterfaceIpAddress>> = emptyMap(),
     onObjectClick: (Int) -> Unit,
     onIpClick: (InterfaceIpAddress) -> Unit,
@@ -1283,12 +1265,7 @@ private fun LazyListScope.deviceRelatedObjectsItems(
             } else {
                 emptyList()
             }
-        val macAddresses =
-            if (tab.endpointPath == INTERFACES_TAB_ENDPOINT_PATH) {
-                objectEntity.interfaceMacAddresses()
-            } else {
-                emptyList()
-            }
+        val macAddresses = objectEntity.macAddresses
         NyetboxCard(modifier = Modifier.padding(vertical = 4.dp)) {
             NyetboxListItem(
                 leadingContent = {
@@ -1339,12 +1316,7 @@ private fun LazyListScope.deviceRelatedObjectsItems(
                             }
                         }
                     } else {
-                        (if (tab.endpointPath == INTERFACES_TAB_ENDPOINT_PATH) {
-                                objectEntity.interfaceSubtitle(emptyList())
-                            } else {
-                                objectEntity.secondaryLine
-                            })
-                            ?.let { Text(it) }
+                        objectEntity.subtitle?.let { Text(it) }
                     }
                 },
                 modifier = Modifier.clickable { onObjectClick(objectEntity.id) },
@@ -1478,57 +1450,6 @@ private fun deviceTypeImageMetadataLinks(
         )
     )
 }
-
-/** Pull the useful network identity into interface list subtitles when NetBox includes it. */
-private fun dev.pschmitt.nyetbox.data.db.NetBoxObjectEntity.interfaceMacAddresses(): List<String> {
-    val objectJson =
-        runCatching { interfaceJson.parseToJsonElement(json).jsonObject }.getOrNull()
-            ?: return emptyList()
-    return buildList {
-            listOf("mac_address", "primary_mac_address").forEach { key ->
-                objectJson[key]?.displayValue()?.let(::add)
-            }
-            (objectJson["mac_addresses"] as? JsonArray).orEmpty().forEach { element ->
-                element.displayValue()?.let(::add)
-            }
-        }
-        .distinct()
-}
-
-private fun dev.pschmitt.nyetbox.data.db.NetBoxObjectEntity.interfaceSubtitle(
-    cachedIpAddresses: List<String>
-): String? {
-    val objectJson =
-        runCatching { interfaceJson.parseToJsonElement(json).jsonObject }.getOrNull()
-            ?: return secondaryLine
-    val addresses =
-        buildList {
-                val ipList = objectJson["ip_addresses"] as? JsonArray
-                ipList.orEmpty().forEach { element -> element.displayValue()?.let(::add) }
-                listOf("primary_ip4", "primary_ip6", "ip_address").forEach { key ->
-                    objectJson[key]?.displayValue()?.let(::add)
-                }
-                addAll(cachedIpAddresses)
-            }
-            .distinct()
-    val macAddresses = interfaceMacAddresses()
-    val networkParts = buildList {
-        if (addresses.isNotEmpty()) add("IP: ${addresses.joinToString(", ")}")
-        if (macAddresses.isNotEmpty()) add("MAC: ${macAddresses.joinToString(", ")}")
-    }
-    return networkParts.joinToString(" · ").takeIf { it.isNotBlank() } ?: secondaryLine
-}
-
-private fun JsonElement.displayValue(): String? =
-    when (this) {
-        is JsonPrimitive -> contentOrNull?.takeIf { it.isNotBlank() }
-        is JsonObject ->
-            listOf("address", "display", "cidr", "value")
-                .asSequence()
-                .mapNotNull { key -> this[key]?.displayValue() }
-                .firstOrNull()
-        else -> null
-    }
 
 private fun LazyListScope.detailField(
     label: String,

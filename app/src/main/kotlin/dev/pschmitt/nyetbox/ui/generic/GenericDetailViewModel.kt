@@ -43,13 +43,16 @@ import dev.pschmitt.nyetbox.data.schema.assetTagState
 import dev.pschmitt.nyetbox.sync.SyncScheduler
 import dev.pschmitt.nyetbox.sync.SyncStatusRepository
 import dev.pschmitt.nyetbox.sync.TargetedSyncEngine
+import dev.pschmitt.nyetbox.ui.common.DocumentMediaState
 import dev.pschmitt.nyetbox.ui.common.OFFLINE_REFRESH_MESSAGE
 import dev.pschmitt.nyetbox.ui.common.REFRESH_QUEUED_TOAST
+import dev.pschmitt.nyetbox.ui.common.documentMediaFlow
 import dev.pschmitt.nyetbox.ui.common.shouldShowRefreshQueuedToast
 import dev.pschmitt.nyetbox.ui.common.targetedSyncToast
 import dev.pschmitt.nyetbox.ui.navigation.Route
 import java.io.File
 import javax.inject.Inject
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -61,6 +64,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.take
@@ -211,9 +215,10 @@ constructor(
     val fileToOpen: StateFlow<File?> = _fileToOpen.asStateFlow()
 
     private val journalEntriesFlow =
-        journalEntryRepository.observeJournalEntries(route.endpointPath, route.id).map { entries ->
-            entries.mapNotNull { it.toJournalEntryUi() }
-        }
+        journalEntryRepository
+            .observeJournalEntries(route.endpointPath, route.id)
+            .map { entries -> entries.mapNotNull { it.toJournalEntryUi() } }
+            .flowOn(Dispatchers.Default)
 
     val journalEntries: StateFlow<List<JournalEntryUi>> =
         journalEntriesFlow.stateIn(
@@ -241,10 +246,21 @@ constructor(
             .observeChangelog(route.endpointPath, route.id)
             .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
 
+    private val documentsFlow = documentRepository.observeFor(route.endpointPath, route.id)
+
     val documents: StateFlow<List<CachedDocument>> =
-        documentRepository
-            .observeFor(route.endpointPath, route.id)
-            .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+        documentsFlow.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+
+    /** Bumped after an on-demand download so [documentMedia] re-resolves the persisted copies. */
+    private val documentFilesVersion = MutableStateFlow(0)
+
+    /**
+     * Persisted copy and viewer entry per document, resolved on IO (NBC-480) instead of the screen
+     * hashing URLs, probing the file system and counting PDF pages while composing.
+     */
+    val documentMedia: StateFlow<DocumentMediaState> =
+        documentMediaFlow(documentsFlow, documentFilesVersion, fileDownloadRepository)
+            .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), DocumentMediaState())
 
     private val imageAttachmentObjectType: String? =
         runCatching {
@@ -284,6 +300,7 @@ constructor(
     private val decodedObject: StateFlow<JsonObject?> =
         objectEntity
             .map { entity -> entity?.let { decode(it.json) } }
+            .flowOn(Dispatchers.Default)
             .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), null)
 
     val title: StateFlow<String?> =
@@ -309,12 +326,14 @@ constructor(
         combine(decodedObject, customFieldRepository.observeDefinitions()) { obj, definitions ->
                 obj?.let { buildFieldRows(it, definitions, route.endpointPath) } ?: emptyList()
             }
+            .flowOn(Dispatchers.Default)
             .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
 
     val editableFields: StateFlow<List<EditableField>> =
         combine(decodedObject, customFieldRepository.observeDefinitions()) { obj, definitions ->
                 obj?.let { buildEditableFields(it, definitions, route.endpointPath) } ?: emptyList()
             }
+            .flowOn(Dispatchers.Default)
             .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
 
     private val _referenceOptions = MutableStateFlow<Map<String, List<EditOption>>>(emptyMap())
@@ -349,6 +368,7 @@ constructor(
                     repository.observeObjects(it.endpointPath, "", it.relationKey, it.parentId)
                 } ?: flowOf(emptyList())
             }
+            .flowOn(Dispatchers.Default)
             .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
 
     val relatedPreviewUrls: StateFlow<Map<Int, String>> =
@@ -362,6 +382,7 @@ constructor(
                     }
                     .toMap()
             }
+            .flowOn(Dispatchers.Default)
             .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyMap())
 
     val isRack: Boolean = route.endpointPath == "api/dcim/racks/"
@@ -408,6 +429,7 @@ constructor(
                     }
                     .toMap()
             }
+            .flowOn(Dispatchers.Default)
             .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyMap())
 
     val isCable: Boolean = route.endpointPath == NetBoxRef.CABLES_ENDPOINT_PATH
@@ -428,6 +450,7 @@ constructor(
             .map { entities ->
                 entities.mapNotNull { parseCableTraceSegment(it.segmentIndex, it.json) }
             }
+            .flowOn(Dispatchers.Default)
             .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
 
     private fun loadCableTrace() {
@@ -902,7 +925,10 @@ constructor(
             _isDownloading.value = true
             fileDownloadRepository
                 .downloadToPersistent(url, filename)
-                .onSuccess { _fileToOpen.value = it }
+                .onSuccess {
+                    documentFilesVersion.update { version -> version + 1 }
+                    _fileToOpen.value = it
+                }
                 .onFailure { _errorMessage.value = it.message ?: "Couldn't download $filename" }
             _isDownloading.value = false
         }
@@ -911,9 +937,6 @@ constructor(
     fun fileOpened() {
         _fileToOpen.value = null
     }
-
-    fun localAttachmentFile(url: String, filename: String): File? =
-        fileDownloadRepository.persistentFile(url, filename)
 
     private fun previewImageUrl(
         entity: NetBoxObjectEntity,

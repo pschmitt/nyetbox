@@ -4,11 +4,13 @@ import dev.pschmitt.nyetbox.data.db.NetBoxObjectEntity
 import dev.pschmitt.nyetbox.data.schema.documentTypePresentation
 import javax.inject.Inject
 import javax.inject.Singleton
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
@@ -48,7 +50,10 @@ constructor(
             .map { models -> models.firstOrNull(::isDocumentsPluginModel)?.endpointPath }
             .distinctUntilChanged()
             .flatMapLatest { documentEndpointPath ->
-                documentEndpointPath?.let { genericObjectRepository.observeObjects(it, "") }
+                // NBC-480: indexed lookup on the precomputed assigned-object id - only this
+                // object's documents are loaded and decoded, not every document in the install.
+                // The assigned object *type* is still verified below on that tiny candidate set.
+                documentEndpointPath?.let { genericObjectRepository.observeRelated(it, objectId) }
                     ?: flowOf(emptyList())
             }
             .map { objects ->
@@ -64,6 +69,7 @@ constructor(
                     )
                     .map { it.document }
             }
+            .flowOn(Dispatchers.Default)
 
     /** Deletes a cached document immediately when possible, or queues it for offline sync. */
     suspend fun delete(documentId: Int, offline: Boolean): Result<DeleteSubmission> {

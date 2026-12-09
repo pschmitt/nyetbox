@@ -8,6 +8,8 @@ import dagger.hilt.android.lifecycle.HiltViewModel
 import dev.pschmitt.nyetbox.data.db.NetBoxObjectEntity
 import dev.pschmitt.nyetbox.data.repository.GenericObjectRepository
 import dev.pschmitt.nyetbox.data.repository.SettingsRepository
+import dev.pschmitt.nyetbox.data.schema.AssetTagState
+import dev.pschmitt.nyetbox.data.schema.assetTagStateFromRawJson
 import dev.pschmitt.nyetbox.sync.SyncScheduler
 import dev.pschmitt.nyetbox.sync.SyncStatusRepository
 import dev.pschmitt.nyetbox.ui.common.OFFLINE_REFRESH_MESSAGE
@@ -25,6 +27,21 @@ import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
+
+/** A list row together with its asset-tag state, decoded off the main thread (NBC-483). */
+data class GenericListRow(val entity: NetBoxObjectEntity, val assetTag: AssetTagState) {
+    val id: Int
+        get() = entity.id
+}
+
+private val NO_ASSET_TAG = AssetTagState(hasField = false, value = null)
+
+/**
+ * The asset-tag state of [entity]'s JSON. Rows whose JSON never mentions `asset_tag` (most object
+ * types) skip the decode altogether.
+ */
+internal fun assetTagStateOf(entity: NetBoxObjectEntity): AssetTagState =
+    if ("\"asset_tag\"" in entity.json) assetTagStateFromRawJson(entity.json) else NO_ASSET_TAG
 
 @OptIn(ExperimentalCoroutinesApi::class, FlowPreview::class)
 @HiltViewModel
@@ -58,7 +75,12 @@ constructor(
     private val _errorMessage = MutableStateFlow<String?>(null)
     val errorMessage: StateFlow<String?> = _errorMessage.asStateFlow()
 
-    val objects: StateFlow<List<NetBoxObjectEntity>> =
+    // Decoded asset-tag states by (id, syncedAt): a sync that rewrites a few rows of a long list
+    // only
+    // re-decodes those rows instead of the whole list.
+    private val assetTagCache = HashMap<Pair<Int, Long>, AssetTagState>()
+
+    val objects: StateFlow<List<GenericListRow>> =
         _query
             .debounce(300)
             .flatMapLatest {
@@ -68,6 +90,19 @@ constructor(
                     route.filterKey,
                     route.filterValue,
                 )
+            }
+            .map { entities ->
+                val rows = entities.map { entity ->
+                    GenericListRow(
+                        entity,
+                        assetTagCache.getOrPut(entity.id to entity.syncedAt) {
+                            assetTagStateOf(entity)
+                        },
+                    )
+                }
+                val live = rows.mapTo(HashSet()) { it.entity.id to it.entity.syncedAt }
+                assetTagCache.keys.retainAll(live)
+                rows
             }
             .flowOn(Dispatchers.Default)
             .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())

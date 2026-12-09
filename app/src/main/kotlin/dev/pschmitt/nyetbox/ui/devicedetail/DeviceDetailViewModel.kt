@@ -6,6 +6,7 @@ import androidx.lifecycle.viewModelScope
 import androidx.navigation.toRoute
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dev.pschmitt.nyetbox.data.db.BookmarkEntity
+import dev.pschmitt.nyetbox.data.db.ConnectedDeviceRow
 import dev.pschmitt.nyetbox.data.db.DeviceEntity
 import dev.pschmitt.nyetbox.data.db.DeviceTypeEntity
 import dev.pschmitt.nyetbox.data.db.ImageAttachmentEntity
@@ -27,14 +28,16 @@ import dev.pschmitt.nyetbox.data.repository.PendingEditRepository
 import dev.pschmitt.nyetbox.data.repository.RecentVisitRepository
 import dev.pschmitt.nyetbox.data.repository.SettingsRepository
 import dev.pschmitt.nyetbox.data.repository.TopologyRepository
+import dev.pschmitt.nyetbox.data.repository.TopologySnapshot
 import dev.pschmitt.nyetbox.data.repository.hiddenFieldPreferenceKey
 import dev.pschmitt.nyetbox.data.repository.isDocumentsPluginModel
 import dev.pschmitt.nyetbox.data.repository.isTopologyPluginModel
 import dev.pschmitt.nyetbox.data.schema.NetBoxRef
-import dev.pschmitt.nyetbox.data.topology.TopologyGraph
 import dev.pschmitt.nyetbox.sync.TargetedSyncEngine
+import dev.pschmitt.nyetbox.ui.common.DocumentMediaState
 import dev.pschmitt.nyetbox.ui.common.OFFLINE_REFRESH_MESSAGE
 import dev.pschmitt.nyetbox.ui.common.REFRESH_QUEUED_TOAST
+import dev.pschmitt.nyetbox.ui.common.documentMediaFlow
 import dev.pschmitt.nyetbox.ui.common.shouldShowRefreshQueuedToast
 import dev.pschmitt.nyetbox.ui.common.targetedSyncToast
 import dev.pschmitt.nyetbox.ui.generic.FieldRow
@@ -45,6 +48,7 @@ import dev.pschmitt.nyetbox.ui.generic.toJournalEntryUi
 import dev.pschmitt.nyetbox.ui.navigation.Route
 import java.io.File
 import javax.inject.Inject
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -52,9 +56,11 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.take
@@ -82,36 +88,20 @@ data class DeviceRelatedTab(val label: String, val endpointPath: String)
 
 data class InterfaceIpAddress(val id: Int, val address: String)
 
+/**
+ * The neighbors of [currentId] among the already narrowed [rows] (those whose name matched a
+ * topology neighbor name): drops the device itself, de-duplicates by id and sorts by name.
+ */
 internal fun connectedDevicesFor(
-    current: DeviceEntity?,
-    devices: List<DeviceEntity>,
-    graph: TopologyGraph?,
-): List<DeviceEntity> {
-    if (current == null || graph == null) return emptyList()
-    val nodeNames =
-        graph.nodes.associate { node ->
-            node.id to node.label.lineSequence().firstOrNull()?.trim().orEmpty()
-        }
-    val currentNodeIds = nodeNames.filterValues { it.equals(current.name, ignoreCase = true) }.keys
-    if (currentNodeIds.isEmpty()) return emptyList()
-    val neighborNodeIds =
-        graph.edges
-            .flatMap { edge ->
-                when {
-                    edge.source in currentNodeIds -> listOf(edge.target)
-                    edge.target in currentNodeIds -> listOf(edge.source)
-                    else -> emptyList()
-                }
-            }
-            .toSet()
-    val neighborNames = neighborNodeIds.mapNotNull(nodeNames::get).map(String::lowercase).toSet()
-    return devices
+    currentId: Int,
+    rows: List<ConnectedDeviceRow>,
+): List<ConnectedDeviceRow> =
+    rows
         .asSequence()
-        .filter { it.id != current.id && it.name.lowercase() in neighborNames }
+        .filter { it.id != currentId }
         .distinctBy { it.id }
         .sortedBy { it.name.lowercase() }
         .toList()
-}
 
 internal data class ParsedInterfaceIpAddress(
     val interfaceId: Int,
@@ -288,10 +278,13 @@ constructor(
             }
             .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), null)
 
-    val deviceTypeImages: StateFlow<Map<Int, DeviceTypeEntity>> =
-        deviceTypeRepository
-            .observeAll()
-            .map { types -> types.associateBy { it.id } }
+    /**
+     * Device type id -> front image URL, from the narrow precomputed thumbnail projection (NBC-422)
+     * rather than every cached device type row; only the connected devices tab reads it.
+     */
+    val deviceTypeImages: StateFlow<Map<Int, String>> =
+        genericObjectRepository
+            .observeThumbnails(DEVICE_TYPES_ENDPOINT_PATH)
             .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyMap())
 
     /** Manufacturer references live in the cached generic device-type object. */
@@ -304,6 +297,8 @@ constructor(
                         .map { objectEntity -> objectEntity?.json?.let(::parseManufacturerId) }
                 } ?: flowOf(null)
             }
+            .distinctUntilChanged()
+            .flowOn(Dispatchers.Default)
             .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), null)
 
     /** Custom fields are stored with the typed device row so this remains usable offline. */
@@ -319,6 +314,7 @@ constructor(
                     "api/dcim/devices/",
                 )
             }
+            .flowOn(Dispatchers.Default)
             .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
 
     val imageAttachments: StateFlow<List<ImageAttachmentEntity>> =
@@ -326,15 +322,27 @@ constructor(
             .observeFor(DEVICE_OBJECT_TYPE, deviceId)
             .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
 
+    private val documentsFlow = documentRepository.observeFor("api/dcim/devices/", deviceId)
+
     val documents: StateFlow<List<CachedDocument>> =
-        documentRepository
-            .observeFor("api/dcim/devices/", deviceId)
-            .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+        documentsFlow.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+
+    /** Bumped after an on-demand download so [documentMedia] re-resolves the persisted copies. */
+    private val documentFilesVersion = MutableStateFlow(0)
+
+    /**
+     * Persisted copy and viewer entry per document, resolved on IO (NBC-480) instead of the screen
+     * hashing URLs, probing the file system and counting PDF pages while composing.
+     */
+    val documentMedia: StateFlow<DocumentMediaState> =
+        documentMediaFlow(documentsFlow, documentFilesVersion, fileDownloadRepository)
+            .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), DocumentMediaState())
 
     private val journalEntriesFlow =
-        journalEntryRepository.observeJournalEntries("api/dcim/devices/", deviceId).map { entries ->
-            entries.mapNotNull { it.toJournalEntryUi() }
-        }
+        journalEntryRepository
+            .observeJournalEntries("api/dcim/devices/", deviceId)
+            .map { entries -> entries.mapNotNull { it.toJournalEntryUi() } }
+            .flowOn(Dispatchers.Default)
 
     val journalEntries: StateFlow<List<JournalEntryUi>> =
         journalEntriesFlow.stateIn(
@@ -349,16 +357,37 @@ constructor(
     val changelog: StateFlow<List<ObjectChangeEntity>> =
         changelogFlow.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
 
-    private val cachedTopologyGraph = MutableStateFlow<TopologyGraph?>(null)
+    private val cachedTopology = MutableStateFlow<TopologySnapshot?>(null)
 
-    private val allDevicesFlow = deviceRepository.observeDevices("")
-
-    /** Resolve graph neighbors against the typed cache so this tab never needs a live lookup. */
-    val connectedDevices: StateFlow<List<DeviceEntity>> =
-        combine(device, allDevicesFlow, cachedTopologyGraph) { current, devices, graph ->
-                connectedDevicesFor(current, devices, graph)
+    /**
+     * Resolve graph neighbors against the typed cache so this tab never needs a live lookup. The
+     * neighbor names come from the snapshot's precomputed index (NBC-479) and only those devices
+     * are read, as narrow rows (NBC-478) - not the whole devices table.
+     */
+    private val connectedDevicesFlow: Flow<List<ConnectedDeviceRow>> =
+        combine(device.map { it?.let { current -> current.id to current.name } }, cachedTopology) {
+                current,
+                snapshot ->
+                current to snapshot
             }
-            .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+            .distinctUntilChanged()
+            .flatMapLatest { (current, snapshot) ->
+                if (current == null || snapshot == null) {
+                    flowOf(emptyList())
+                } else {
+                    val (currentId, currentName) = current
+                    deviceRepository
+                        .observeConnectedDevices(snapshot.neighborNamesOf(currentName))
+                        .map { rows -> connectedDevicesFor(currentId, rows) }
+                }
+            }
+
+    val connectedDevices: StateFlow<List<ConnectedDeviceRow>> =
+        connectedDevicesFlow.stateIn(
+            viewModelScope,
+            SharingStarted.WhileSubscribed(5000),
+            emptyList(),
+        )
 
     private val _journalMutationState = MutableStateFlow(JournalMutationUiState())
     val journalMutationState: StateFlow<JournalMutationUiState> =
@@ -374,14 +403,25 @@ constructor(
                     genericObjectRepository.observeObjects(tab.endpointPath, "", "device", deviceId)
             }
 
-    val relatedObjects: Map<String, StateFlow<List<NetBoxObjectEntity>>> =
+    /**
+     * Display rows per tab (NBC-483): the interface JSON (IPs, MACs) is decoded here, on a
+     * background dispatcher, instead of in the lazy list's item composition.
+     */
+    val relatedObjects: Map<String, StateFlow<List<RelatedObjectRow>>> =
         DEVICE_RELATED_TABS.associate { tab ->
             tab.endpointPath to
-                (relatedObjectFlows[tab.endpointPath] ?: flowOf(emptyList())).stateIn(
-                    viewModelScope,
-                    SharingStarted.WhileSubscribed(5000),
-                    emptyList(),
-                )
+                (relatedObjectFlows[tab.endpointPath]
+                        ?.map { objects ->
+                            val isInterface = tab.endpointPath == INTERFACES_TAB_ENDPOINT_PATH
+                            objects.map { it.toRelatedObjectRow(isInterface) }
+                        }
+                        ?.distinctUntilChanged()
+                        ?.flowOn(Dispatchers.Default) ?: flowOf(emptyList()))
+                    .stateIn(
+                        viewModelScope,
+                        SharingStarted.WhileSubscribed(5000),
+                        emptyList(),
+                    )
         }
 
     private val topologyGraphChecked = MutableStateFlow(false)
@@ -398,7 +438,7 @@ constructor(
                 buildList {
                     add(journalEntriesFlow.map { true })
                     add(changelogFlow.map { true })
-                    add(allDevicesFlow.map { true })
+                    add(connectedDevicesFlow.map { true })
                     add(topologyPluginAvailableFlow.map { true })
                     add(topologyGraphChecked)
                     relatedObjectFlows.values.forEach { add(it.map { true }) }
@@ -408,21 +448,17 @@ constructor(
             }
             .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), false)
 
+    /**
+     * IP addresses per interface id of this device only (NBC-477): an indexed lookup on the
+     * precomputed interface id, decoded on a background dispatcher - not every cached IP address of
+     * the install parsed on Main.
+     */
     val interfaceIpAddresses: StateFlow<Map<Int, List<InterfaceIpAddress>>> =
         genericObjectRepository
-            .observeObjects(IP_ADDRESSES_ENDPOINT_PATH, "")
-            .map { objects ->
-                buildMap {
-                        objects.forEach { objectEntity ->
-                            parseInterfaceIpAddress(objectEntity.id, objectEntity.json)?.let {
-                                assignment ->
-                                getOrPut(assignment.interfaceId) { mutableListOf() }
-                                    .add(assignment.ipAddress)
-                            }
-                        }
-                    }
-                    .mapValues { (_, addresses) -> addresses.distinctBy { it.id } }
-            }
+            .observeInterfaceIpAddressRows(deviceId)
+            .map(::buildInterfaceIpAddressMap)
+            .distinctUntilChanged()
+            .flowOn(Dispatchers.Default)
             .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyMap())
 
     init {
@@ -431,9 +467,7 @@ constructor(
         }
         viewModelScope.launch { refreshJournal() }
         viewModelScope.launch {
-            topologyRepository.cached().onSuccess { snapshot ->
-                cachedTopologyGraph.value = snapshot?.graph
-            }
+            topologyRepository.cached().onSuccess { snapshot -> cachedTopology.value = snapshot }
             topologyGraphChecked.value = true
         }
     }
@@ -609,7 +643,10 @@ constructor(
             _isDownloading.value = true
             fileDownloadRepository
                 .downloadToPersistent(url, filename)
-                .onSuccess { _fileToOpen.value = it }
+                .onSuccess {
+                    documentFilesVersion.update { version -> version + 1 }
+                    _fileToOpen.value = it
+                }
                 .onFailure { _errorMessage.value = it.message ?: "Couldn't download $filename" }
             _isDownloading.value = false
         }
@@ -618,9 +655,6 @@ constructor(
     fun fileOpened() {
         _fileToOpen.value = null
     }
-
-    fun localAttachmentFile(url: String, filename: String): File? =
-        fileDownloadRepository.persistentFile(url, filename)
 
     private fun apiUrlToWebUrl(apiUrl: HttpUrl): String =
         apiUrl.newBuilder().encodedPath(apiUrl.encodedPath.removePrefix("/api")).build().toString()

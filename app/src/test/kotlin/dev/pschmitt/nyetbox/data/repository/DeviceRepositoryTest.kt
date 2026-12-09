@@ -6,6 +6,7 @@ import dev.pschmitt.nyetbox.data.api.dto.DeviceTypeDto
 import dev.pschmitt.nyetbox.data.api.dto.ImageAttachmentDto
 import dev.pschmitt.nyetbox.data.api.dto.IpAddressRefDto
 import dev.pschmitt.nyetbox.data.api.dto.PagedResponseDto
+import dev.pschmitt.nyetbox.data.db.ConnectedDeviceRow
 import dev.pschmitt.nyetbox.data.db.DeviceDao
 import dev.pschmitt.nyetbox.data.db.DeviceEntity
 import dev.pschmitt.nyetbox.data.db.DeviceLookup
@@ -188,6 +189,11 @@ private class FakeDeviceDao(private val devices: List<DeviceEntity>) : DeviceDao
     override suspend fun pendingDeviceIds(): List<Int> = emptyList()
 
     override suspend fun pruneStale(cutoff: Long) = error("unused")
+
+    override fun observeByNames(
+        names: List<String>,
+        lowerNames: List<String>,
+    ): Flow<List<ConnectedDeviceRow>> = flowOf(emptyList())
 
     override suspend fun countChangedInRack(rackId: Int, cutoff: Long): Int = devices.count {
         it.rackId == rackId && it.syncedAt >= cutoff

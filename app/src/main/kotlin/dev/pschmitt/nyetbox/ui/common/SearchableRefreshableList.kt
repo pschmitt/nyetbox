@@ -27,12 +27,12 @@ import androidx.compose.ui.unit.dp
 private val FabClearance = 88.dp
 
 /**
- * The body shared by the device and generic object lists: search field, pull-to-refresh, a
- * pullable empty state and a create FAB.
+ * The body shared by the device and generic object lists: search field, pull-to-refresh, a pullable
+ * empty state and a create FAB.
  *
  * The empty state lives inside the [LazyColumn] (as a single item filling the viewport) rather than
- * in a plain `Box`, because pull-to-refresh only reacts to a scrollable child - otherwise the
- * "pull to sync" hint it shows could not actually be pulled.
+ * in a plain `Box`, because pull-to-refresh only reacts to a scrollable child - otherwise the "pull
+ * to sync" hint it shows could not actually be pulled.
  */
 @Composable
 fun <T> SearchableRefreshableList(
@@ -65,13 +65,19 @@ fun <T> SearchableRefreshableList(
                     value = query,
                     onValueChange = onQueryChange,
                     placeholder = searchPlaceholder,
-                    modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp),
+                    modifier =
+                        Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp),
                 )
                 LazyColumn(
                     state = listState,
                     modifier = Modifier.weight(1f).then(listModifier),
                     contentPadding =
-                        PaddingValues(start = 16.dp, end = 16.dp, top = 4.dp, bottom = FabClearance),
+                        PaddingValues(
+                            start = 16.dp,
+                            end = 16.dp,
+                            top = 4.dp,
+                            bottom = FabClearance,
+                        ),
                     verticalArrangement = Arrangement.spacedBy(10.dp),
                 ) {
                     if (items.isEmpty()) {

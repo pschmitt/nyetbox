@@ -22,7 +22,7 @@ import androidx.room.RoomDatabase
             CableTraceEntity::class,
             SyncStateEntity::class,
         ],
-    version = 20,
+    version = 21,
     exportSchema = true,
 )
 abstract class AppDatabase : RoomDatabase() {

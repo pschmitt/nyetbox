@@ -4,10 +4,10 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dev.pschmitt.nyetbox.data.db.DeviceEntity
-import dev.pschmitt.nyetbox.data.db.DeviceTypeEntity
 import dev.pschmitt.nyetbox.data.repository.DeviceRepository
-import dev.pschmitt.nyetbox.data.repository.DeviceTypeRepository
+import dev.pschmitt.nyetbox.data.repository.GenericObjectRepository
 import dev.pschmitt.nyetbox.data.repository.SettingsRepository
+import dev.pschmitt.nyetbox.data.schema.NetBoxRef
 import dev.pschmitt.nyetbox.sync.SyncScheduler
 import dev.pschmitt.nyetbox.sync.SyncStatusRepository
 import dev.pschmitt.nyetbox.ui.common.OFFLINE_REFRESH_MESSAGE
@@ -31,7 +31,7 @@ class DeviceListViewModel
 @Inject
 constructor(
     private val deviceRepository: DeviceRepository,
-    private val deviceTypeRepository: DeviceTypeRepository,
+    private val genericObjectRepository: GenericObjectRepository,
     private val settingsRepository: SettingsRepository,
     private val syncScheduler: SyncScheduler,
     syncStatusRepository: SyncStatusRepository,
@@ -62,11 +62,13 @@ constructor(
             .flowOn(Dispatchers.Default)
             .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
 
-    /** Device-type id -> cached stock-photo entity, for list-row thumbnails. */
-    val deviceTypeImages: StateFlow<Map<Int, DeviceTypeEntity>> =
-        deviceTypeRepository
-            .observeAll()
-            .map { types -> types.associateBy { it.id } }
+    /**
+     * Device-type id -> front stock-photo URL for list-row thumbnails, from the narrow precomputed
+     * thumbnail projection (NBC-483) rather than every cached device type row.
+     */
+    val deviceTypeImages: StateFlow<Map<Int, String>> =
+        genericObjectRepository
+            .observeThumbnails(NetBoxRef.DEVICE_TYPES_ENDPOINT_PATH)
             .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyMap())
 
     fun onQueryChange(newQuery: String) {

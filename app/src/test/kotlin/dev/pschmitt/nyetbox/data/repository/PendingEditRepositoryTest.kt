@@ -2,11 +2,16 @@ package dev.pschmitt.nyetbox.data.repository
 
 import dev.pschmitt.nyetbox.data.api.GenericNetBoxApi
 import dev.pschmitt.nyetbox.data.api.dto.PagedResponseDto
+import dev.pschmitt.nyetbox.data.db.MediaCandidateRow
 import dev.pschmitt.nyetbox.data.db.NetBoxObjectDao
 import dev.pschmitt.nyetbox.data.db.NetBoxObjectEntity
+import dev.pschmitt.nyetbox.data.db.ObjectFingerprintRow
+import dev.pschmitt.nyetbox.data.db.ObjectLastUpdated
+import dev.pschmitt.nyetbox.data.db.ObjectStamp
 import dev.pschmitt.nyetbox.data.db.ObjectThumbnail
 import dev.pschmitt.nyetbox.data.db.PendingEditDao
 import dev.pschmitt.nyetbox.data.db.PendingEditEntity
+import dev.pschmitt.nyetbox.data.db.RelatedJsonRow
 import dev.pschmitt.nyetbox.sync.SyncIssueReporter
 import java.io.IOException
 import kotlinx.coroutines.flow.Flow
@@ -589,6 +594,29 @@ internal class FakeNetBoxObjectDao : NetBoxObjectDao {
 
     override suspend fun pendingIds(endpointPath: String): List<Int> =
         pending.filter { it.first == endpointPath }.map { it.second }
+
+    override fun observeInterfaceIpAddressRows(
+        ipEndpointPath: String,
+        interfaceEndpointPath: String,
+        deviceId: Int,
+    ): Flow<List<RelatedJsonRow>> = flowOf(emptyList())
+
+    override fun observeFingerprints(): Flow<List<ObjectFingerprintRow>> = flowOf(emptyList())
+
+    override suspend fun stamps(endpointPath: String): List<ObjectStamp> = emptyList()
+
+    override suspend fun getByIds(endpointPath: String, ids: List<Int>): List<NetBoxObjectEntity> =
+        emptyList()
+
+    override suspend fun lastUpdatedFor(
+        endpointPath: String,
+        ids: List<Int>,
+    ): List<ObjectLastUpdated> = emptyList()
+
+    override suspend fun mediaCandidatePage(
+        afterRowId: Long,
+        limit: Int,
+    ): List<MediaCandidateRow> = emptyList()
 
     override suspend fun pruneStale(endpointPath: String, cutoff: Long) = Unit
 }

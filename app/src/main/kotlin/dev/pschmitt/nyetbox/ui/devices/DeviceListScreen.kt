@@ -113,7 +113,7 @@ fun DeviceListScreen(
         ) { device ->
             DeviceRow(
                 device = device,
-                frontImageUrl = deviceTypeImages[device.deviceTypeId]?.frontImageUrl,
+                frontImageUrl = deviceTypeImages[device.deviceTypeId],
                 fallbackTint = rowColor,
                 highlightQuery = highlightQuery,
                 onClick = { onDeviceClick(device.id) },

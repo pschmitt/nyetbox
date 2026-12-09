@@ -1,8 +1,11 @@
 package dev.pschmitt.nyetbox.data.repository
 
 import dev.pschmitt.nyetbox.data.api.GenericNetBoxApi
+import dev.pschmitt.nyetbox.data.db.DEVICE_SCOPED_ENDPOINTS
 import dev.pschmitt.nyetbox.data.db.NetBoxObjectDao
 import dev.pschmitt.nyetbox.data.db.NetBoxObjectEntity
+import dev.pschmitt.nyetbox.data.db.RelatedJsonRow
+import dev.pschmitt.nyetbox.data.db.precomputedRelatedObjectId
 import dev.pschmitt.nyetbox.data.schema.NetBoxRef
 import dev.pschmitt.nyetbox.data.schema.frontImageUrl
 import dev.pschmitt.nyetbox.data.schema.jsonInt
@@ -28,18 +31,21 @@ import timber.log.Timber
 
 private const val CONTENT_TYPES_ENDPOINT_PATH = "api/contenttypes/content-types/"
 private val JSON_FORM_KEYS = setOf("default", "related_object_filter")
+private const val MEDIA_SCAN_PAGE_SIZE = 200
+private const val SQL_ID_CHUNK = 500
 
-/** Endpoints whose rows are always scoped to one owning device via a `device` reference. */
-private val DEVICE_SCOPED_ENDPOINTS =
-    setOf(
-        NetBoxRef.INTERFACES_ENDPOINT_PATH,
-        "api/dcim/front-ports/",
-        "api/dcim/rear-ports/",
-        "api/dcim/power-ports/",
-        "api/dcim/console-ports/",
-        "api/dcim/power-outlets/",
-        "api/dcim/module-bays/",
-    )
+/**
+ * A live search hit is only worth writing when the cache has no copy yet, or the copy's
+ * `last_updated` differs from (or cannot be compared to) the hit's.
+ */
+internal fun shouldCacheSearchResult(
+    existingLastUpdated: Map<Int, String?>,
+    candidate: NetBoxObjectEntity,
+): Boolean {
+    if (candidate.id !in existingLastUpdated) return true
+    val cached = existingLastUpdated[candidate.id]
+    return cached == null || candidate.lastUpdated == null || cached != candidate.lastUpdated
+}
 
 /**
  * The relation key [observeObjects] callers must pass for [precomputedRelatedObjectId] to have
@@ -51,23 +57,6 @@ private fun precomputedRelationKeyFor(endpointPath: String): String? =
         endpointPath in DEVICE_SCOPED_ENDPOINTS -> "device"
         endpointPath == NetBoxRef.DEVICES_ENDPOINT_PATH -> "rack"
         endpointPath == JOURNAL_ENTRY_ENDPOINT_PATH -> "assigned_object_id"
-        else -> null
-    }
-
-/**
- * Precomputes this object's single "parent" relation id, so a device's interfaces/ports, a device's
- * journal entries, and a rack's devices can be looked up with a real SQL index
- * ([NetBoxObjectDao.observeByRelatedObjectId]) instead of decoding every cached row of the endpoint
- * to find matches at read time (the [matchesRelation] fallback still does that, but only needs to
- * re-check the now much smaller candidate set). Mirrors the relation shapes [matchesRelation]
- * already understands for these three specific (endpoint, relation key) pairs.
- */
-private fun JsonObject.precomputedRelatedObjectId(endpointPath: String): Int? =
-    when {
-        endpointPath in DEVICE_SCOPED_ENDPOINTS -> (this["device"] as? JsonObject)?.jsonInt("id")
-        endpointPath == NetBoxRef.DEVICES_ENDPOINT_PATH ->
-            (this["rack"] as? JsonObject)?.jsonInt("id")
-        endpointPath == JOURNAL_ENTRY_ENDPOINT_PATH -> jsonInt("assigned_object_id")
         else -> null
     }
 
@@ -348,23 +337,69 @@ constructor(
             .distinctBy(CreateChoice::value)
             .sortedBy { it.label.lowercase() }
 
-    suspend fun cachedMediaAttachments(): List<OfflineAttachment> =
-        dao.getAll().flatMap { entity ->
-            val objectJson =
-                runCatching { json.decodeFromString(JsonObject.serializer(), entity.json) }
-                    .getOrNull() ?: return@flatMap emptyList()
-            objectJson.mediaAttachments()
+    /**
+     * Every `/media/` attachment URL found in the cache (NBC-481). Paged by SQLite rowid with a
+     * `LIKE '%/media/%'` pre-filter in SQL, so only rows that can carry an attachment are decoded
+     * and at most [MEDIA_SCAN_PAGE_SIZE] raw JSON payloads are in memory at a time - instead of
+     * loading and decoding the whole table on every sync pass. The result is the same set a full
+     * scan would produce (a media URL necessarily contains the literal `/media/`), so incremental
+     * passes still retry attachments that failed earlier.
+     */
+    suspend fun cachedMediaAttachments(): List<OfflineAttachment> {
+        val found = LinkedHashMap<String, OfflineAttachment>()
+        var afterRowId = Long.MIN_VALUE
+        while (true) {
+            val page = dao.mediaCandidatePage(afterRowId, MEDIA_SCAN_PAGE_SIZE)
+            if (page.isEmpty()) break
+            page.forEach { row ->
+                runCatching { json.decodeFromString(JsonObject.serializer(), row.json) }
+                    .getOrNull()
+                    ?.mediaAttachments()
+                    ?.forEach { found.putIfAbsent(it.url, it) }
+            }
+            afterRowId = page.last().rowId
+            if (page.size < MEDIA_SCAN_PAGE_SIZE) break
         }
+        return found.values.toList()
+    }
 
     /**
      * Upserts arbitrary already-fetched objects (e.g. [GlobalSearchRepository]'s `?q=` hits) into
      * the same cache [observeObjects] reads from, so a live search result is also offline-findable
      * from then on - reuses the same [toEntity] mapping [syncAll] uses, not a separate path.
+     *
+     * Rows already cached with the same non-null `last_updated` are skipped (NBC-482): rewriting an
+     * identical row only re-stamps `syncedAt`, which invalidates every observer of the table
+     * (search index, lists) for nothing.
      */
     suspend fun cacheSearchResults(endpointPath: String, objects: List<JsonObject>) {
         if (objects.isEmpty()) return
-        dao.upsertAllRespectingPending(objects.map { it.toEntity(endpointPath) })
+        val candidates = objects.map { it.toEntity(endpointPath) }
+        val existing =
+            candidates
+                .map { it.id }
+                .chunked(SQL_ID_CHUNK)
+                .flatMap { dao.lastUpdatedFor(endpointPath, it) }
+                .associate { it.id to it.lastUpdated }
+        val changed = candidates.filter { shouldCacheSearchResult(existing, it) }
+        if (changed.isNotEmpty()) dao.upsertAllRespectingPending(changed)
     }
+
+    /**
+     * Observes the rows whose precomputed relation column equals [relatedObjectId]: an indexed
+     * lookup (see [NetBoxObjectDao.observeByRelatedObjectId]) for the endpoints [observeObjects]
+     * already understands plus ip-addresses and Documents plugin documents (NBC-480/NBC-477).
+     */
+    fun observeRelated(endpointPath: String, relatedObjectId: Int): Flow<List<NetBoxObjectEntity>> =
+        dao.observeByRelatedObjectId(endpointPath, relatedObjectId)
+
+    /** IP addresses assigned to interfaces of [deviceId], see [NetBoxObjectDao]. */
+    fun observeInterfaceIpAddressRows(deviceId: Int): Flow<List<RelatedJsonRow>> =
+        dao.observeInterfaceIpAddressRows(
+            NetBoxRef.IP_ADDRESSES_ENDPOINT_PATH,
+            NetBoxRef.INTERFACES_ENDPOINT_PATH,
+            deviceId,
+        )
 
     /** Writes a locally merged object into the same cache used by the detail screen. */
     suspend fun cacheLocalObject(endpointPath: String, objectJson: JsonObject) {

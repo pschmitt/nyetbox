@@ -6,8 +6,8 @@ import dev.pschmitt.nyetbox.ui.generic.JournalEntryUi
 
 /**
  * Savers for the small non-Parcelable payloads the detail screens keep in UI state (open dialog
- * targets), so a rotation/process death doesn't silently turn "edit this entry" into "new entry".
- * A null value is simply not saved and restores as null.
+ * targets), so a rotation/process death doesn't silently turn "edit this entry" into "new entry". A
+ * null value is simply not saved and restores as null.
  */
 private fun <T : Any> nullableListSaver(
     save: (T) -> List<Any?>,
@@ -16,8 +16,7 @@ private fun <T : Any> nullableListSaver(
     Saver(
         save = { value -> value?.let { ArrayList(save(it)) } },
         restore = {
-            @Suppress("UNCHECKED_CAST")
-            restore(it as List<Any?>)
+            @Suppress("UNCHECKED_CAST") restore(it as List<Any?>)
         },
     )
 

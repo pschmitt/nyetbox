@@ -99,7 +99,6 @@ import dev.pschmitt.nyetbox.ui.common.formatNetBoxDateTime
 import dev.pschmitt.nyetbox.ui.common.journalKindPresentation
 import dev.pschmitt.nyetbox.ui.common.objectTypeLabel
 import dev.pschmitt.nyetbox.ui.common.shareIntent
-import dev.pschmitt.nyetbox.ui.common.toDocumentViewerItem
 import dev.pschmitt.nyetbox.ui.common.toImageViewerItem
 import dev.pschmitt.nyetbox.ui.directory.AppIcons
 
@@ -224,16 +223,10 @@ fun GenericDetailScreen(
         viewModel.isDeviceType && it is FieldRow.Image
     }
     val imageAttachmentViewerItems = imageAttachments.map { it.toImageViewerItem() }
-    val documentViewerItems: Map<CachedDocument, ImageViewerItem> =
-        documents
-            .mapNotNull { document ->
-                val localFile =
-                    document.documentUrl?.let {
-                        viewModel.localAttachmentFile(it, document.filename)
-                    }
-                document.toDocumentViewerItem(localFile)?.let { document to it }
-            }
-            .toMap()
+    // Resolved off the main thread by the ViewModel (NBC-480) - no file-system probing or PDF page
+    // counting while composing.
+    val documentMedia by viewModel.documentMedia.collectAsStateWithLifecycle()
+    val documentViewerItems: Map<CachedDocument, ImageViewerItem> = documentMedia.viewerItems
     val deviceTypePhotoViewerItems = deviceTypePhotoItems(deviceTypePhotoRows, title)
     val mediaViewerItems = imageAttachmentViewerItems + documentViewerItems.values
     val allMediaViewerItems = deviceTypePhotoViewerItems + mediaViewerItems
@@ -859,12 +852,7 @@ fun GenericDetailScreen(
                                             supportsDocuments = showDocuments,
                                             onAttachmentLongPress = { imageAttachmentAction = it },
                                             localFileFor = { document ->
-                                                document.documentUrl?.let {
-                                                    viewModel.localAttachmentFile(
-                                                        it,
-                                                        document.filename,
-                                                    )
-                                                }
+                                                documentMedia.localFiles[document.id]
                                             },
                                             onDeleteDocument =
                                                 if (showDocuments) viewModel::deleteDocument

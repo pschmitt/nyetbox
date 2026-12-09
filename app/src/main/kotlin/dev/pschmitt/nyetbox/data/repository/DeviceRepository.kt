@@ -2,6 +2,7 @@ package dev.pschmitt.nyetbox.data.repository
 
 import dev.pschmitt.nyetbox.data.api.NetBoxApi
 import dev.pschmitt.nyetbox.data.api.dto.DeviceDto
+import dev.pschmitt.nyetbox.data.db.ConnectedDeviceRow
 import dev.pschmitt.nyetbox.data.db.DeviceDao
 import dev.pschmitt.nyetbox.data.db.DeviceEntity
 import dev.pschmitt.nyetbox.data.db.DeviceLookup
@@ -9,6 +10,7 @@ import javax.inject.Inject
 import javax.inject.Singleton
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 import retrofit2.HttpException
 import timber.log.Timber
@@ -43,6 +45,13 @@ class DeviceRepository @Inject constructor(private val api: NetBoxApi, private v
 
     /** See [DeviceLookup] - backs dashboard/search list-row thumbnail, asset tag, and status. */
     fun observeDeviceLookup(): Flow<List<DeviceLookup>> = dao.observeLookup()
+
+    /** Narrow rows of the devices named [names] only, see [DeviceDao.observeByNames]. */
+    fun observeConnectedDevices(names: Collection<String>): Flow<List<ConnectedDeviceRow>> {
+        val limited = names.filter { it.isNotBlank() }.distinct().take(MAX_NAME_LOOKUP)
+        if (limited.isEmpty()) return flowOf(emptyList())
+        return dao.observeByNames(limited, limited.map { it.lowercase() })
+    }
 
     /** Pending local changes are never overwritten (NBC-458); a 404 drops the cached row. */
     suspend fun refreshDevice(id: Int): Result<DeviceEntity> =
@@ -161,6 +170,8 @@ internal fun DeviceDto.toEntity(): DeviceEntity =
         customFieldsJson = customFields?.toString(),
         primaryIpId = primaryIp?.id,
     )
+
+private const val MAX_NAME_LOOKUP = 900
 
 private fun normalizeAssetTag(value: String?): String =
     value.orEmpty().trim().removePrefix("#").lowercase()

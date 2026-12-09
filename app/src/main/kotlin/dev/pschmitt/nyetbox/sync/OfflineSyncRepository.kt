@@ -15,6 +15,7 @@ import dev.pschmitt.nyetbox.data.repository.LastSyncSummary
 import dev.pschmitt.nyetbox.data.repository.ListSyncStats
 import dev.pschmitt.nyetbox.data.repository.OfflineAttachment
 import dev.pschmitt.nyetbox.data.repository.PendingEditRepository
+import dev.pschmitt.nyetbox.data.repository.ProgressThrottle
 import dev.pschmitt.nyetbox.data.repository.RackElevationRepository
 import dev.pschmitt.nyetbox.data.repository.RackFace
 import dev.pschmitt.nyetbox.data.repository.ReconciliationSummary
@@ -773,6 +774,10 @@ constructor(
 
         val downloaded = AtomicInteger(0)
         val totalBytesDownloaded = AtomicLong(0)
+        // NBC-484: per-chunk byte updates from all concurrent downloads share one ~4 Hz throttle
+        // (each file's own copy loop is already throttled); completions and the final total are
+        // always reported.
+        val byteProgressThrottle = ProgressThrottle()
         onProgress(0, attachments.size, 0)
         attachments.syncConcurrently(concurrency) { attachment ->
             // NBC-434: incremental passes stay as cheap as before (an existing file is trusted,
@@ -790,11 +795,10 @@ constructor(
                         // convert to a delta before folding it into the cross-attachment counter.
                         val delta = bytes - lastReportedBytes
                         lastReportedBytes = bytes
-                        onProgress(
-                            downloaded.get(),
-                            attachments.size,
-                            totalBytesDownloaded.addAndGet(delta),
-                        )
+                        val total = totalBytesDownloaded.addAndGet(delta)
+                        val emit =
+                            synchronized(byteProgressThrottle) { byteProgressThrottle.shouldEmit() }
+                        if (emit) onProgress(downloaded.get(), attachments.size, total)
                     },
                 )
                 .onSuccess {
@@ -811,6 +815,7 @@ constructor(
                     )
                 }
         }
+        onProgress(downloaded.get(), attachments.size, totalBytesDownloaded.get())
         Timber.i("Synced %d durable attachments", downloaded.get())
         return downloaded.get()
     }

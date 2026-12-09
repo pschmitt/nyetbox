@@ -19,6 +19,18 @@ data class DeviceLookup(
     val statusLabel: String?,
 )
 
+/**
+ * What the "Connected devices" tab renders per row (NBC-478) - identity, name, device type and
+ * status; none of the wide `comments`/`customFieldsJson` columns.
+ */
+data class ConnectedDeviceRow(
+    val id: Int,
+    val name: String,
+    val deviceTypeId: Int?,
+    val deviceTypeModel: String?,
+    val statusLabel: String?,
+)
+
 @Dao
 interface DeviceDao {
     @Query("SELECT * FROM devices ORDER BY name COLLATE NOCASE")
@@ -26,6 +38,23 @@ interface DeviceDao {
 
     @Query("SELECT id, deviceTypeId, assetTag, statusLabel FROM devices")
     fun observeLookup(): Flow<List<DeviceLookup>>
+
+    /**
+     * Just the devices called [names] (matched exactly, or ASCII-case-insensitively via
+     * [lowerNames], the same names lowercased) as narrow [ConnectedDeviceRow]s - the connected
+     * devices tab used to observe the whole `devices` table with every column for this (NBC-478).
+     */
+    @Query(
+        """
+        SELECT id, name, deviceTypeId, deviceTypeModel, statusLabel FROM devices
+        WHERE name IN (:names) OR lower(name) IN (:lowerNames)
+        ORDER BY name COLLATE NOCASE
+        """
+    )
+    fun observeByNames(
+        names: List<String>,
+        lowerNames: List<String>,
+    ): Flow<List<ConnectedDeviceRow>>
 
     @Query(
         """
