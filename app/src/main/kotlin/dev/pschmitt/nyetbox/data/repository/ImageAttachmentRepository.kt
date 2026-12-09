@@ -3,6 +3,7 @@ package dev.pschmitt.nyetbox.data.repository
 import dev.pschmitt.nyetbox.data.api.NetBoxApi
 import dev.pschmitt.nyetbox.data.api.dto.ImageAttachmentDto
 import dev.pschmitt.nyetbox.data.db.ActiveServerGuard
+import dev.pschmitt.nyetbox.data.db.ActiveServerToken
 import dev.pschmitt.nyetbox.data.db.CacheDaos
 import dev.pschmitt.nyetbox.data.db.ImageAttachmentDao
 import dev.pschmitt.nyetbox.data.db.ImageAttachmentEntity
@@ -28,7 +29,9 @@ constructor(
     fun observeFor(objectType: String, objectId: Int): Flow<List<ImageAttachmentEntity>> =
         dao.observeFor(objectType, objectId)
 
-    suspend fun cachedAll(): List<ImageAttachmentEntity> = dao.getAll()
+    suspend fun cachedAll(
+        server: ActiveServerToken = serverGuard.capture()
+    ): List<ImageAttachmentEntity> = server.dao(CacheDaos::imageAttachmentDao, dao).getAll()
 
     suspend fun refresh(objectType: String, objectId: Int): Result<List<ImageAttachmentEntity>> =
         runCatching {
@@ -46,8 +49,10 @@ constructor(
         }
 
     /** Refreshes every attachment for an object type with one paginated collection walk. */
-    suspend fun refreshAll(objectType: String): Result<List<ImageAttachmentEntity>> = runCatching {
-        val server = serverGuard.capture()
+    suspend fun refreshAll(
+        objectType: String,
+        server: ActiveServerToken = serverGuard.capture(),
+    ): Result<List<ImageAttachmentEntity>> = runCatching {
         val entities = mutableListOf<ImageAttachmentEntity>()
         var offset = 0
         while (true) {

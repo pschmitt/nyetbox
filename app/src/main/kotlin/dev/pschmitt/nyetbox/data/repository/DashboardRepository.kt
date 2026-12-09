@@ -134,12 +134,12 @@ constructor(
      * pre-3.5 NetBox instance) shouldn't blank out the others; the first failure encountered (if
      * any) is surfaced so the UI can still show a "sync failed" message.
      */
-    suspend fun refresh(): Result<Unit> {
+    suspend fun refresh(server: ActiveServerToken = serverGuard.capture()): Result<Unit> {
         val failures =
             listOfNotNull(
-                refreshBookmarks().exceptionOrNull(),
-                refreshChangelog().exceptionOrNull(),
-                refreshStats().exceptionOrNull(),
+                refreshBookmarks(server).exceptionOrNull(),
+                refreshChangelog(server).exceptionOrNull(),
+                refreshStats(server).exceptionOrNull(),
             )
         newsRepository.refresh().onFailure {
             // The external feed is optional; an outage must never mark inventory sync as failed.
@@ -148,42 +148,44 @@ constructor(
         return if (failures.isEmpty()) Result.success(Unit) else Result.failure(failures.first())
     }
 
-    suspend fun refreshBookmarks(): Result<Int> = runCatching {
-        val server = serverGuard.capture()
-        val page =
-            api.listObjects(
-                "api/extras/bookmarks/",
-                mapOf("limit" to "50", "ordering" to "-created"),
-                server.server,
-            )
-        val entities =
-            page.results.mapNotNull { it.toBookmarkEntity(syncedAt = System.currentTimeMillis()) }
-        dropIfClosed("bookmark refresh") {
-            server.dao(CacheDaos::bookmarkDao, bookmarkDao).replaceAll(entities)
-        }
-        entities.size
-    }
-
-    suspend fun refreshChangelog(): Result<Int> = runCatching {
-        val server = serverGuard.capture()
-        val page =
-            api.listObjects(
-                "api/core/object-changes/",
-                mapOf("limit" to "25", "ordering" to "-time"),
-                server.server,
-            )
-        runCatching { changeNotificationRepository.process(page.results, server) }
-            .onFailure { Timber.w(it, "Couldn't process NetBox change notifications") }
-        val entities =
-            page.results.mapNotNull {
-                it.toObjectChangeEntity(syncedAt = System.currentTimeMillis())
+    suspend fun refreshBookmarks(server: ActiveServerToken = serverGuard.capture()): Result<Int> =
+        runCatching {
+            val page =
+                api.listObjects(
+                    "api/extras/bookmarks/",
+                    mapOf("limit" to "50", "ordering" to "-created"),
+                    server.server,
+                )
+            val entities =
+                page.results.mapNotNull {
+                    it.toBookmarkEntity(syncedAt = System.currentTimeMillis())
+                }
+            dropIfClosed("bookmark refresh") {
+                server.dao(CacheDaos::bookmarkDao, bookmarkDao).replaceAll(entities)
             }
-        dropIfClosed("changelog refresh") {
-            server.dao(CacheDaos::objectChangeDao, objectChangeDao).replaceAll(entities)
+            entities.size
         }
-        cacheObjectChangeDetails(page.results, server)
-        entities.size
-    }
+
+    suspend fun refreshChangelog(server: ActiveServerToken = serverGuard.capture()): Result<Int> =
+        runCatching {
+            val page =
+                api.listObjects(
+                    "api/core/object-changes/",
+                    mapOf("limit" to "25", "ordering" to "-time"),
+                    server.server,
+                )
+            runCatching { changeNotificationRepository.process(page.results, server) }
+                .onFailure { Timber.w(it, "Couldn't process NetBox change notifications") }
+            val entities =
+                page.results.mapNotNull {
+                    it.toObjectChangeEntity(syncedAt = System.currentTimeMillis())
+                }
+            dropIfClosed("changelog refresh") {
+                server.dao(CacheDaos::objectChangeDao, objectChangeDao).replaceAll(entities)
+            }
+            cacheObjectChangeDetails(page.results, server)
+            entities.size
+        }
 
     private suspend fun cacheObjectChangeDetails(
         summaries: List<JsonObject>,
@@ -212,29 +214,29 @@ constructor(
         }
     }
 
-    suspend fun refreshStats(): Result<Int> = runCatching {
-        val server = serverGuard.capture()
-        val entities = STAT_ENDPOINTS.mapNotNull { endpointPath ->
-            runCatching {
-                    api.listObjects(endpointPath, mapOf("limit" to "1"), server.server).count
-                }
-                // A stopped sync is not a stat that failed to load: let it propagate (NBC-465).
-                .onFailure { if (it is CancellationException) throw it }
-                .getOrNull()
-                ?.let { count ->
-                    DashboardStatEntity(
-                        endpointPath,
-                        endpointPath,
-                        count,
-                        System.currentTimeMillis(),
-                    )
-                }
+    suspend fun refreshStats(server: ActiveServerToken = serverGuard.capture()): Result<Int> =
+        runCatching {
+            val entities = STAT_ENDPOINTS.mapNotNull { endpointPath ->
+                runCatching {
+                        api.listObjects(endpointPath, mapOf("limit" to "1"), server.server).count
+                    }
+                    // A stopped sync is not a stat that failed to load: let it propagate (NBC-465).
+                    .onFailure { if (it is CancellationException) throw it }
+                    .getOrNull()
+                    ?.let { count ->
+                        DashboardStatEntity(
+                            endpointPath,
+                            endpointPath,
+                            count,
+                            System.currentTimeMillis(),
+                        )
+                    }
+            }
+            dropIfClosed("dashboard stats refresh") {
+                server.dao(CacheDaos::dashboardStatDao, statDao).upsertAll(entities)
+            }
+            entities.size
         }
-        dropIfClosed("dashboard stats refresh") {
-            server.dao(CacheDaos::dashboardStatDao, statDao).upsertAll(entities)
-        }
-        entities.size
-    }
 
     private fun JsonObject.toObjectChangeCacheEntity(): NetBoxObjectEntity? {
         val id = jsonInt("id") ?: return null

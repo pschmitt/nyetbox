@@ -3,6 +3,7 @@ package dev.pschmitt.nyetbox.data.repository
 import dev.pschmitt.nyetbox.R
 import dev.pschmitt.nyetbox.data.api.TopologyApi
 import dev.pschmitt.nyetbox.data.db.ActiveServerGuard
+import dev.pschmitt.nyetbox.data.db.ActiveServerToken
 import dev.pschmitt.nyetbox.data.db.NoActiveServerGuard
 import dev.pschmitt.nyetbox.data.db.requireStillActive
 import dev.pschmitt.nyetbox.data.topology.TopologyGraph
@@ -100,13 +101,15 @@ constructor(
             }
         }
 
-    suspend fun refresh(): Result<TopologySnapshot> =
+    suspend fun refresh(
+        server: ActiveServerToken = serverGuard.capture()
+    ): Result<TopologySnapshot> =
         withContext(Dispatchers.IO) {
             runCatching {
-                // Epoch first: a switch between the two captures then fails the result below
-                // instead of returning one server's topology as the other's.
-                val server = serverGuard.capture()
-                val directory = fileDownloadRepository.activePersistentDirectory()
+                // The token comes first: a switch after it fails the result below instead of
+                // returning one server's topology as the other's. Its namespace directory (not the
+                // active one) receives the file (NBC-500).
+                val directory = fileDownloadRepository.persistentDirectoryFor(server)
                 val xml = api.export(EXPORT_URL, server.server).use { it.string() }
                 if (!xml.contains("<mxfile")) {
                     throw UserFacingException(

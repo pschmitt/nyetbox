@@ -4,6 +4,7 @@ import androidx.annotation.StringRes
 import dev.pschmitt.nyetbox.R
 import dev.pschmitt.nyetbox.data.api.GenericNetBoxApi
 import dev.pschmitt.nyetbox.data.db.ActiveServerGuard
+import dev.pschmitt.nyetbox.data.db.ActiveServerToken
 import dev.pschmitt.nyetbox.data.db.CacheDaos
 import dev.pschmitt.nyetbox.data.db.NoActiveServerGuard
 import dev.pschmitt.nyetbox.data.db.RackElevationDao
@@ -36,11 +37,17 @@ constructor(
         dao.observe(rackId, face.apiValue)
 
     /** Whether this rack has any cached elevation slots at all, either face (NBC-432). */
-    suspend fun hasCached(rackId: Int): Boolean = dao.count(rackId) > 0
+    suspend fun hasCached(
+        rackId: Int,
+        server: ActiveServerToken = serverGuard.capture(),
+    ): Boolean = server.dao(CacheDaos::rackElevationDao, dao).count(rackId) > 0
 
     /** Refreshes one face while leaving the existing Room snapshot intact on failure. */
-    suspend fun refresh(rackId: Int, face: RackFace): Result<Int> = runCatching {
-        val server = serverGuard.capture()
+    suspend fun refresh(
+        rackId: Int,
+        face: RackFace,
+        server: ActiveServerToken = serverGuard.capture(),
+    ): Result<Int> = runCatching {
         val slots =
             api.listObjects(
                     "api/dcim/racks/$rackId/elevation/",

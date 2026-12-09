@@ -2,6 +2,7 @@ package dev.pschmitt.nyetbox.data.repository
 
 import dev.pschmitt.nyetbox.data.api.GenericNetBoxApi
 import dev.pschmitt.nyetbox.data.db.ActiveServerGuard
+import dev.pschmitt.nyetbox.data.db.ActiveServerToken
 import dev.pschmitt.nyetbox.data.db.NoActiveServerGuard
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -32,9 +33,12 @@ constructor(
         }
 
     /** Whether a diagram is already persisted for [cacheKey] (NBC-433) - no network/read cost. */
-    suspend fun isCached(cacheKey: String): Boolean =
+    suspend fun isCached(
+        cacheKey: String,
+        server: ActiveServerToken = serverGuard.capture(),
+    ): Boolean =
         withContext(Dispatchers.IO) {
-            fileDownloadRepository.persistentFile(cacheKey, FILENAME) != null
+            fileDownloadRepository.persistentFile(cacheKey, FILENAME, server) != null
         }
 
     /**
@@ -45,10 +49,13 @@ constructor(
      * diagram downloads can neither send the request to, nor store the diagram for, the other
      * server.
      */
-    suspend fun refresh(url: String, cacheKey: String): Result<String> =
+    suspend fun refresh(
+        url: String,
+        cacheKey: String,
+        server: ActiveServerToken = serverGuard.capture(),
+    ): Result<String> =
         withContext(Dispatchers.IO) {
             runCatching {
-                val server = serverGuard.capture()
                 val directory = fileDownloadRepository.persistentDirectoryFor(server)
                 val svg = api.getSvg(url, server.server).use { it.string() }
                 fileDownloadRepository.writeToPersistent(cacheKey, FILENAME, svg, directory)

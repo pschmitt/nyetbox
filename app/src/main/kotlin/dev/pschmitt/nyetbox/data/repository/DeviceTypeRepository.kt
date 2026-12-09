@@ -3,6 +3,7 @@ package dev.pschmitt.nyetbox.data.repository
 import dev.pschmitt.nyetbox.data.api.NetBoxApi
 import dev.pschmitt.nyetbox.data.api.dto.DeviceTypeDto
 import dev.pschmitt.nyetbox.data.db.ActiveServerGuard
+import dev.pschmitt.nyetbox.data.db.ActiveServerToken
 import dev.pschmitt.nyetbox.data.db.CacheDaos
 import dev.pschmitt.nyetbox.data.db.DeviceTypeDao
 import dev.pschmitt.nyetbox.data.db.DeviceTypeEntity
@@ -28,17 +29,25 @@ constructor(
 
     fun observe(id: Int): Flow<DeviceTypeEntity?> = dao.observeById(id)
 
-    suspend fun cachedAll(): List<DeviceTypeEntity> = dao.getAll()
+    suspend fun cachedAll(
+        server: ActiveServerToken = serverGuard.capture()
+    ): List<DeviceTypeEntity> = server.dao(CacheDaos::deviceTypeDao, dao).getAll()
 
     /**
      * Fetches and caches [id] only if it isn't already cached - device-type photos rarely change.
      * Returns success immediately for an already-cached id; otherwise mirrors [refresh]'s result.
      */
-    suspend fun ensureCached(id: Int): Result<Unit> =
-        if (dao.getById(id) != null) Result.success(Unit) else refresh(id).map {}
+    suspend fun ensureCached(
+        id: Int,
+        server: ActiveServerToken = serverGuard.capture(),
+    ): Result<Unit> =
+        if (server.dao(CacheDaos::deviceTypeDao, dao).getById(id) != null) Result.success(Unit)
+        else refresh(id, server).map {}
 
-    suspend fun refresh(id: Int): Result<DeviceTypeEntity> = runCatching {
-        val server = serverGuard.capture()
+    suspend fun refresh(
+        id: Int,
+        server: ActiveServerToken = serverGuard.capture(),
+    ): Result<DeviceTypeEntity> = runCatching {
         val entity = api.getDeviceType(id, server = server.server).toEntity()
         dropIfClosed("refresh of device type $id") {
             server.dao(CacheDaos::deviceTypeDao, dao).upsert(entity)
