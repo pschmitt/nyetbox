@@ -16,6 +16,7 @@ import dev.pschmitt.nyetbox.data.repository.DeviceTypeRepository
 import dev.pschmitt.nyetbox.data.repository.GenericObjectRepository
 import dev.pschmitt.nyetbox.data.schema.Humanize
 import dev.pschmitt.nyetbox.data.schema.NetBoxRef
+import dev.pschmitt.nyetbox.ui.common.displayMessage
 import dev.pschmitt.nyetbox.ui.navigation.Route
 import javax.inject.Inject
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -106,7 +107,8 @@ constructor(
             }
             result.exceptionOrNull()?.let {
                 _errorMessage.value =
-                    it.message ?: context.getString(R.string.dashboard_couldn_t_load_this_change)
+                    it.displayMessage(context)
+                        ?: context.getString(R.string.dashboard_couldn_t_load_this_change)
             }
             _isLoading.value = false
         }

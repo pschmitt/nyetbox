@@ -187,7 +187,7 @@ constructor(
                     _state.value =
                         MediaUploadUiState(
                             error =
-                                error.message
+                                error.displayMessage(context)
                                     ?: context.getString(R.string.common_couldn_t_upload_the_file)
                         )
                 }
@@ -226,7 +226,7 @@ constructor(
                     _state.value =
                         MediaUploadUiState(
                             error =
-                                error.message
+                                error.displayMessage(context)
                                     ?: context.getString(R.string.common_couldn_t_save_changes)
                         )
                 }

@@ -13,6 +13,7 @@ import dev.pschmitt.nyetbox.data.db.requireStillActive
 import dev.pschmitt.nyetbox.data.db.staleOrNull
 import dev.pschmitt.nyetbox.sync.SyncIssueReporter
 import dev.pschmitt.nyetbox.ui.common.TextResolver
+import dev.pschmitt.nyetbox.ui.common.displayMessage
 import java.io.IOException
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -494,7 +495,7 @@ constructor(
             if (owners.any { it.state == PendingEditEntity.REJECTED }) {
                 reject(
                     edit,
-                    "Depends on a queued create that the server rejected (local id $reference)",
+                    text.string(R.string.pending_depends_on_rejected_create, reference),
                 )
                 return null
             }
@@ -526,7 +527,13 @@ constructor(
             }
         } catch (error: Exception) {
             Timber.w(error, "Offline create sync failed for %s/%d", endpointPath, id)
-            syncIssueReporter.report("Queued create for $endpointPath failed: ${error.message}")
+            syncIssueReporter.report(
+                text.string(
+                    R.string.pending_report_create_failed,
+                    endpointPath,
+                    error.displayMessage(text).toString(),
+                )
+            )
             null
         }
     }
@@ -605,7 +612,13 @@ constructor(
             }
         } catch (error: Exception) {
             Timber.w(error, "Pending delete sync failed for %s/%d", endpointPath, id)
-            syncIssueReporter.report("Queued delete for $endpointPath$id failed: ${error.message}")
+            syncIssueReporter.report(
+                text.string(
+                    R.string.pending_report_delete_failed,
+                    "$endpointPath$id",
+                    error.displayMessage(text).toString(),
+                )
+            )
             null
         }
     }
@@ -653,7 +666,13 @@ constructor(
             }
         } catch (error: Exception) {
             Timber.w(error, "Pending edit sync failed for %s/%d", endpointPath, id)
-            syncIssueReporter.report("Queued edit for $endpointPath$id failed: ${error.message}")
+            syncIssueReporter.report(
+                text.string(
+                    R.string.pending_report_edit_failed,
+                    "$endpointPath$id",
+                    error.displayMessage(text).toString(),
+                )
+            )
             null
         }
     }
@@ -694,7 +713,11 @@ constructor(
             message,
         )
         syncIssueReporter.report(
-            "Change to ${edit.endpointPath}${edit.id} rejected by NetBox: $message"
+            text.string(
+                R.string.pending_report_change_rejected,
+                "${edit.endpointPath}${edit.id}",
+                message,
+            )
         )
     }
 

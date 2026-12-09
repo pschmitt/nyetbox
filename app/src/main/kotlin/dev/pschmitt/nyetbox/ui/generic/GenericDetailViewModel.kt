@@ -49,6 +49,7 @@ import dev.pschmitt.nyetbox.sync.TargetedSyncEngine
 import dev.pschmitt.nyetbox.ui.common.DocumentMediaState
 import dev.pschmitt.nyetbox.ui.common.OFFLINE_REFRESH_MESSAGE
 import dev.pschmitt.nyetbox.ui.common.REFRESH_QUEUED_TOAST
+import dev.pschmitt.nyetbox.ui.common.displayMessage
 import dev.pschmitt.nyetbox.ui.common.documentMediaFlow
 import dev.pschmitt.nyetbox.ui.common.shouldShowRefreshQueuedToast
 import dev.pschmitt.nyetbox.ui.common.targetedSyncToast
@@ -663,7 +664,7 @@ constructor(
                     _journalMutationState.value =
                         JournalMutationUiState(
                             error =
-                                error.message
+                                error.displayMessage(context)
                                     ?: context.getString(
                                         R.string.device_detail_couldn_t_save_journal_entry
                                     )
@@ -715,7 +716,8 @@ constructor(
                 }
                 .onFailure {
                     _errorMessage.value =
-                        it.message ?: context.getString(R.string.generic_couldn_t_delete_item)
+                        it.displayMessage(context)
+                            ?: context.getString(R.string.generic_couldn_t_delete_item)
                 }
             _isDeleting.value = false
         }
@@ -740,7 +742,8 @@ constructor(
                 else dashboardRepository.addBookmark(route.endpointPath, route.id)
             result.onFailure {
                 _errorMessage.value =
-                    it.message ?: context.getString(R.string.device_detail_couldn_t_update_bookmark)
+                    it.displayMessage(context)
+                        ?: context.getString(R.string.device_detail_couldn_t_update_bookmark)
             }
             _isTogglingBookmark.value = false
         }
@@ -755,7 +758,7 @@ constructor(
                 .onSuccess { _documentDeleteResult.value = it }
                 .onFailure {
                     _errorMessage.value =
-                        it.message
+                        it.displayMessage(context)
                             ?: context.getString(R.string.device_detail_couldn_t_delete_document)
                 }
             _isDeleting.value = false
@@ -847,7 +850,8 @@ constructor(
                     }
                     .onFailure {
                         _errorMessage.value =
-                            it.message ?: context.getString(R.string.common_couldn_t_save_changes)
+                            it.displayMessage(context)
+                                ?: context.getString(R.string.common_couldn_t_save_changes)
                     }
             }
             _editSession.update { it.copy(isSaving = false) }
@@ -971,7 +975,7 @@ constructor(
                 }
                 .onFailure {
                     _errorMessage.value =
-                        it.message
+                        it.displayMessage(context)
                             ?: context.getString(R.string.device_detail_couldn_t_download, filename)
                 }
             _isDownloading.value = false

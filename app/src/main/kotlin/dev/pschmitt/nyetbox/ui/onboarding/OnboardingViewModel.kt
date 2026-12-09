@@ -12,6 +12,7 @@ import dev.pschmitt.nyetbox.data.backup.SettingsBackupManager
 import dev.pschmitt.nyetbox.data.backup.SettingsBackupPasswordRequiredException
 import dev.pschmitt.nyetbox.data.repository.SettingsRepository
 import dev.pschmitt.nyetbox.sync.SyncScheduler
+import dev.pschmitt.nyetbox.ui.common.displayMessage
 import java.net.SocketTimeoutException
 import javax.inject.Inject
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -90,7 +91,7 @@ constructor(
             } catch (error: Exception) {
                 _uiState.value =
                     OnboardingUiState.Error(
-                        error.message?.takeIf { it.isNotBlank() }
+                        error.displayMessage(context)?.takeIf { it.isNotBlank() }
                             ?: context.getString(R.string.onboarding_could_not_restore_the_settings)
                     )
             }

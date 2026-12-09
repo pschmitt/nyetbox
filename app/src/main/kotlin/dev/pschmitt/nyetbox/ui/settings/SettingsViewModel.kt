@@ -33,6 +33,7 @@ import dev.pschmitt.nyetbox.sync.SyncOverview
 import dev.pschmitt.nyetbox.sync.SyncProgress
 import dev.pschmitt.nyetbox.sync.SyncScheduler
 import dev.pschmitt.nyetbox.sync.SyncStatusRepository
+import dev.pschmitt.nyetbox.ui.common.displayMessage
 import dev.pschmitt.nyetbox.widget.WidgetUpdater
 import javax.inject.Inject
 import kotlinx.coroutines.flow.Flow
@@ -612,7 +613,7 @@ constructor(
                 .onFailure {
                     settingsRepository.save(previous.baseUrl, previous.token)
                     _errorMessage.value =
-                        it.message
+                        it.displayMessage(context)
                             ?: context.getString(R.string.settings_couldn_t_reach_that_netbox)
                 }
             _isUpdatingBaseUrl.value = false

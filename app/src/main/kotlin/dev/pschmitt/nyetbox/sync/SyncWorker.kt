@@ -13,6 +13,7 @@ import dagger.assisted.Assisted
 import dagger.assisted.AssistedInject
 import dev.pschmitt.nyetbox.R
 import dev.pschmitt.nyetbox.data.repository.SettingsRepository
+import dev.pschmitt.nyetbox.ui.common.displayMessage
 import dev.pschmitt.nyetbox.widget.WidgetUpdater
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.coroutineScope
@@ -173,7 +174,7 @@ constructor(
                         now = System.currentTimeMillis(),
                         isFullSync = (error as? SyncPassException)?.isFullSync,
                         message =
-                            error.message
+                            error.displayMessage(applicationContext)
                                 ?: error::class.simpleName
                                 ?: applicationContext.getString(R.string.sync_failed_message),
                         warnings = (error as? SyncPassException)?.warnings.orEmpty(),
@@ -183,7 +184,7 @@ constructor(
                         syncNotifier.notifySyncRetry(runAttemptCount + 1)
                         Result.retry()
                     } else {
-                        syncNotifier.notifySyncFailed(error.message)
+                        syncNotifier.notifySyncFailed(error.displayMessage(applicationContext))
                         Result.failure()
                     }
                 },

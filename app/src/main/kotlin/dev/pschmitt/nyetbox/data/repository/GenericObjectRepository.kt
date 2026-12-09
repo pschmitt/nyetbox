@@ -17,6 +17,8 @@ import dev.pschmitt.nyetbox.data.schema.jsonInt
 import dev.pschmitt.nyetbox.data.schema.jsonString
 import dev.pschmitt.nyetbox.sync.SyncIssueReporter
 import dev.pschmitt.nyetbox.ui.common.TextResolver
+import dev.pschmitt.nyetbox.ui.common.UiText
+import dev.pschmitt.nyetbox.ui.common.UserFacingException
 import javax.inject.Inject
 import javax.inject.Singleton
 import kotlinx.coroutines.CancellationException
@@ -274,7 +276,7 @@ constructor(
             // ignored. A partial mix is suspicious and remains visible as a sync warning.
             if (skippedCount > 0 && entities.isNotEmpty()) {
                 syncIssueReporter.report(
-                    "Skipped $skippedCount record(s) from $endpointPath because they have no numeric id"
+                    UiText.of(R.string.sync_skipped_records_without_id, skippedCount, endpointPath)
                 )
             }
             serverGuard.requireStillActive(epoch, "sync of $endpointPath")
@@ -460,7 +462,13 @@ constructor(
         }
 
     private fun JsonObject.toEntity(endpointPath: String): NetBoxObjectEntity {
-        val id = jsonInt("id") ?: error("NetBox object at $endpointPath has no id")
+        val id =
+            jsonInt("id")
+                ?: throw UserFacingException(
+                    R.string.generic_error_object_has_no_id,
+                    "NetBox object at $endpointPath has no id",
+                    endpointPath,
+                )
         val display = jsonString("display") ?: jsonString("name") ?: "#$id"
         val secondaryLine =
             (this["status"] as? JsonObject)?.jsonString("label")

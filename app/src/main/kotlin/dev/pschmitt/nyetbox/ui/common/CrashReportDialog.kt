@@ -19,11 +19,14 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
 import dev.pschmitt.nyetbox.R
+import dev.pschmitt.nyetbox.crash.CrashReportFormatter
 
 @Composable
 fun CrashReportDialog(
@@ -32,6 +35,9 @@ fun CrashReportDialog(
     onRestart: () -> Unit,
     onDismiss: () -> Unit,
 ) {
+    val context = LocalContext.current
+    val displayed =
+        remember(report) { CrashReportFormatter.display(report, context.textResolver()) }
     AlertDialog(
         onDismissRequest = onDismiss,
         icon = { Icon(Icons.Default.Warning, contentDescription = null) },
@@ -44,7 +50,7 @@ fun CrashReportDialog(
                 )
                 SelectionContainer {
                     Text(
-                        report,
+                        displayed,
                         modifier =
                             Modifier.padding(top = 12.dp)
                                 .heightIn(max = 300.dp)

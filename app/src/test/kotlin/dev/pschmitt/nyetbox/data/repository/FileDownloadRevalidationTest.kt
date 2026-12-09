@@ -1,5 +1,7 @@
 package dev.pschmitt.nyetbox.data.repository
 
+import dev.pschmitt.nyetbox.ui.common.TestText
+import dev.pschmitt.nyetbox.ui.common.UserFacingException
 import java.io.File
 import java.nio.file.Files
 import okhttp3.OkHttpClient
@@ -117,13 +119,33 @@ class FileDownloadRevalidationTest {
         assertEquals("freshcontent", result.readText())
     }
 
-    @Test(expected = IllegalStateException::class)
+    @Test(expected = UserFacingException::class)
     fun `a failed download attempt after a changed HEAD throws without corrupting the existing file`() {
         val target = File(tempDir, "target").apply { writeText("cached") }
         server.enqueue(MockResponse().setResponseCode(200).setHeader("Content-Length", 999))
         server.enqueue(MockResponse().setResponseCode(500))
 
         downloadOrRevalidate(client, server.url("/file").toString(), target, revalidate = true)
+    }
+
+    @Test
+    fun `a failed download carries resource-backed user text and an English detail`() {
+        val target = File(tempDir, "target")
+        server.enqueue(MockResponse().setResponseCode(500))
+
+        val error =
+            runCatching {
+                    downloadOrRevalidate(
+                        client,
+                        server.url("/file").toString(),
+                        target,
+                        revalidate = false,
+                    )
+                }
+                .exceptionOrNull() as UserFacingException
+
+        assertEquals("Download failed: HTTP 500", error.message)
+        assertEquals("Download failed: HTTP 500", error.userText.resolve(TestText))
     }
 
     // NBC-331: a fresh download reports a running byte count as it streams, so callers can surface

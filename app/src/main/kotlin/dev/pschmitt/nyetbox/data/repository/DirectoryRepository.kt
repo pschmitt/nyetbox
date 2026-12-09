@@ -1,10 +1,14 @@
 package dev.pschmitt.nyetbox.data.repository
 
+import dev.pschmitt.nyetbox.R
 import dev.pschmitt.nyetbox.data.api.GenericNetBoxApi
 import dev.pschmitt.nyetbox.data.db.NetBoxModelDao
 import dev.pschmitt.nyetbox.data.db.NetBoxModelEntity
 import dev.pschmitt.nyetbox.data.schema.Humanize
 import dev.pschmitt.nyetbox.sync.SyncIssueReporter
+import dev.pschmitt.nyetbox.ui.common.UiText
+import dev.pschmitt.nyetbox.ui.common.UserFacingException
+import dev.pschmitt.nyetbox.ui.common.displayText
 import javax.inject.Inject
 import javax.inject.Singleton
 import kotlinx.coroutines.CancellationException
@@ -57,7 +61,11 @@ constructor(
                     Timber.w(it, "Failed to discover NetBox app '%s'", appKey)
                     failedApps += appKey
                     syncIssueReporter.report(
-                        "Directory discovery failed for $appKey: ${it.message}"
+                        UiText.of(
+                            R.string.directory_discovery_failed_for_app,
+                            appKey,
+                            it.displayText(),
+                        )
                     )
                 }
         }
@@ -65,7 +73,12 @@ constructor(
             // Keep the last complete directory available to the cache-first sync. Replacing it
             // with a partial result would silently skip whole model families (notably plugin
             // documents) whenever one app is temporarily unavailable.
-            error("Directory discovery failed for: ${failedApps.joinToString(", ")}")
+            val failed = failedApps.joinToString(", ")
+            throw UserFacingException(
+                R.string.directory_discovery_failed_for,
+                "Directory discovery failed for: $failed",
+                failed,
+            )
         }
         dao.replaceAll(models)
         models.size

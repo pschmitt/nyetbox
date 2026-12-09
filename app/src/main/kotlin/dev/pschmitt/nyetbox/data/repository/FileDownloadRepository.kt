@@ -4,6 +4,7 @@ import android.content.Context
 import dagger.hilt.android.qualifiers.ApplicationContext
 import dev.pschmitt.nyetbox.R
 import dev.pschmitt.nyetbox.di.DownloadClient
+import dev.pschmitt.nyetbox.ui.common.UserFacingException
 import java.io.File
 import java.security.MessageDigest
 import java.time.Instant
@@ -49,14 +50,25 @@ internal fun downloadOrRevalidate(
     target.parentFile?.mkdirs()
     val temp = File(target.parentFile, "${target.name}.part")
     okHttpClient.newCall(Request.Builder().url(url).build()).execute().use { response ->
-        if (!response.isSuccessful) error("Download failed: HTTP ${response.code}")
+        if (!response.isSuccessful) {
+            throw UserFacingException(
+                R.string.file_download_failed_http,
+                "Download failed: HTTP ${response.code}",
+                response.code,
+            )
+        }
         response.body.byteStream().use { input ->
             temp.outputStream().use { output ->
                 input.copyToWithProgress(output, onBytesDownloaded)
             }
         }
     }
-    check(temp.renameTo(target)) { "Couldn't finalize downloaded attachment" }
+    if (!temp.renameTo(target)) {
+        throw UserFacingException(
+            R.string.file_download_could_not_finalize_attachment,
+            "Couldn't finalize downloaded attachment",
+        )
+    }
     return target
 }
 

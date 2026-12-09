@@ -19,6 +19,7 @@ import dev.pschmitt.nyetbox.data.topology.TopologyGraph
 import dev.pschmitt.nyetbox.data.topology.TopologyPosition
 import dev.pschmitt.nyetbox.data.topology.withPositions
 import dev.pschmitt.nyetbox.ui.common.CacheFirstRefreshState
+import dev.pschmitt.nyetbox.ui.common.displayMessage
 import dev.pschmitt.nyetbox.ui.common.runCacheFirstRefresh
 import java.io.File
 import javax.inject.Inject
@@ -155,7 +156,7 @@ constructor(
                             it.copy(
                                 isLoading = false,
                                 errorMessage =
-                                    error.message
+                                    error.displayMessage(context)
                                         ?: context.getString(
                                             R.string.topology_couldn_t_read_the_cached
                                         ),
@@ -175,7 +176,8 @@ constructor(
                 .runCacheFirstRefresh(
                     operation = { repository.refresh() },
                     errorMessage = {
-                        it.message ?: context.getString(R.string.topology_couldn_t_refresh_topology)
+                        it.displayMessage(context)
+                            ?: context.getString(R.string.topology_couldn_t_refresh_topology)
                     },
                 )
                 ?.onSuccess { snapshot ->

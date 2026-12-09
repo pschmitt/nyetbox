@@ -1,5 +1,7 @@
 package dev.pschmitt.nyetbox.data.schema
 
+import androidx.annotation.StringRes
+import dev.pschmitt.nyetbox.R
 import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 
 /**
@@ -41,10 +43,13 @@ object NetBoxRef {
     }
 }
 
-/** Metadata for the model types the app treats specially beyond generic NetBox navigation. */
+/**
+ * Metadata for the model types the app treats specially beyond generic NetBox navigation.
+ * [labelRes] is the display name of the object type; identity is the [endpointPath].
+ */
 data class NetBoxEndpointMetadata(
     val endpointPath: String,
-    val label: String,
+    @StringRes val labelRes: Int,
     val appKey: String,
     val typedDetail: Boolean = false,
     val supportsDeviceTypeImages: Boolean = false,
@@ -56,54 +61,106 @@ object NetBoxEndpointCatalog {
         listOf(
             NetBoxEndpointMetadata(
                 NetBoxRef.DEVICES_ENDPOINT_PATH,
-                "Devices",
+                R.string.endpoint_label_devices,
                 "dcim",
                 typedDetail = true,
                 supportsDeviceTypeImages = true,
             ),
             NetBoxEndpointMetadata(
                 NetBoxRef.DEVICE_TYPES_ENDPOINT_PATH,
-                "Device Types",
+                R.string.endpoint_label_device_types,
                 "dcim",
                 supportsDeviceTypeImages = true,
             ),
-            NetBoxEndpointMetadata(NetBoxRef.SITES_ENDPOINT_PATH, "Sites", "dcim"),
-            NetBoxEndpointMetadata(NetBoxRef.RACKS_ENDPOINT_PATH, "Racks", "dcim"),
+            NetBoxEndpointMetadata(
+                NetBoxRef.SITES_ENDPOINT_PATH,
+                R.string.endpoint_label_sites,
+                "dcim",
+            ),
+            NetBoxEndpointMetadata(
+                NetBoxRef.RACKS_ENDPOINT_PATH,
+                R.string.endpoint_label_racks,
+                "dcim",
+            ),
             NetBoxEndpointMetadata(
                 NetBoxRef.IP_ADDRESSES_ENDPOINT_PATH,
-                "IP Addresses",
+                R.string.endpoint_label_ip_addresses,
                 "ipam",
             ),
-            NetBoxEndpointMetadata("api/ipam/prefixes/", "Prefixes", "ipam"),
-            NetBoxEndpointMetadata("api/circuits/circuits/", "Circuits", "circuits"),
+            NetBoxEndpointMetadata("api/ipam/prefixes/", R.string.endpoint_label_prefixes, "ipam"),
+            NetBoxEndpointMetadata(
+                "api/circuits/circuits/",
+                R.string.endpoint_label_circuits,
+                "circuits",
+            ),
             NetBoxEndpointMetadata(
                 "api/virtualization/virtual-machines/",
-                "Virtual Machines",
+                R.string.endpoint_label_virtual_machines,
                 "virtualization",
             ),
-            NetBoxEndpointMetadata("api/tenancy/tenants/", "Tenants", "tenancy"),
+            NetBoxEndpointMetadata(
+                "api/tenancy/tenants/",
+                R.string.endpoint_label_tenants,
+                "tenancy",
+            ),
             // NBC-437: the dashboard's stat tiles are user-choosable (see
             // SettingsRepository.statsOrder/hiddenStats), so this list is deliberately broader than
             // just the handful that used to be the only hardcoded options - one entry per commonly
             // browsed NetBox model across the apps this catalog already knows an icon for
             // (AppIcons.BY_APP_KEY), not an exhaustive sweep of NetBox's full data model.
-            NetBoxEndpointMetadata(NetBoxRef.LOCATIONS_ENDPOINT_PATH, "Locations", "dcim"),
-            NetBoxEndpointMetadata("api/dcim/manufacturers/", "Manufacturers", "dcim"),
-            NetBoxEndpointMetadata("api/dcim/device-roles/", "Device Roles", "dcim"),
-            NetBoxEndpointMetadata(NetBoxRef.INTERFACES_ENDPOINT_PATH, "Interfaces", "dcim"),
-            NetBoxEndpointMetadata(NetBoxRef.CABLES_ENDPOINT_PATH, "Cables", "dcim"),
-            NetBoxEndpointMetadata("api/dcim/power-feeds/", "Power Feeds", "dcim"),
-            NetBoxEndpointMetadata("api/ipam/vlans/", "VLANs", "ipam"),
-            NetBoxEndpointMetadata("api/ipam/vrfs/", "VRFs", "ipam"),
-            NetBoxEndpointMetadata("api/ipam/asns/", "ASNs", "ipam"),
+            NetBoxEndpointMetadata(
+                NetBoxRef.LOCATIONS_ENDPOINT_PATH,
+                R.string.endpoint_label_locations,
+                "dcim",
+            ),
+            NetBoxEndpointMetadata(
+                "api/dcim/manufacturers/",
+                R.string.endpoint_label_manufacturers,
+                "dcim",
+            ),
+            NetBoxEndpointMetadata(
+                "api/dcim/device-roles/",
+                R.string.endpoint_label_device_roles,
+                "dcim",
+            ),
+            NetBoxEndpointMetadata(
+                NetBoxRef.INTERFACES_ENDPOINT_PATH,
+                R.string.endpoint_label_interfaces,
+                "dcim",
+            ),
+            NetBoxEndpointMetadata(
+                NetBoxRef.CABLES_ENDPOINT_PATH,
+                R.string.endpoint_label_cables,
+                "dcim",
+            ),
+            NetBoxEndpointMetadata(
+                "api/dcim/power-feeds/",
+                R.string.endpoint_label_power_feeds,
+                "dcim",
+            ),
+            NetBoxEndpointMetadata("api/ipam/vlans/", R.string.endpoint_label_vlans, "ipam"),
+            NetBoxEndpointMetadata("api/ipam/vrfs/", R.string.endpoint_label_vrfs, "ipam"),
+            NetBoxEndpointMetadata("api/ipam/asns/", R.string.endpoint_label_asns, "ipam"),
             NetBoxEndpointMetadata(
                 "api/virtualization/clusters/",
-                "Clusters",
+                R.string.endpoint_label_clusters,
                 "virtualization",
             ),
-            NetBoxEndpointMetadata("api/circuits/providers/", "Providers", "circuits"),
-            NetBoxEndpointMetadata("api/wireless/wireless-lans/", "Wireless LANs", "wireless"),
-            NetBoxEndpointMetadata("api/tenancy/contacts/", "Contacts", "tenancy"),
+            NetBoxEndpointMetadata(
+                "api/circuits/providers/",
+                R.string.endpoint_label_providers,
+                "circuits",
+            ),
+            NetBoxEndpointMetadata(
+                "api/wireless/wireless-lans/",
+                R.string.endpoint_label_wireless_lans,
+                "wireless",
+            ),
+            NetBoxEndpointMetadata(
+                "api/tenancy/contacts/",
+                R.string.endpoint_label_contacts,
+                "tenancy",
+            ),
         )
 
     private val byPath = coreModels.associateBy { it.endpointPath }

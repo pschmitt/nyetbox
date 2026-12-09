@@ -1,5 +1,7 @@
 package dev.pschmitt.nyetbox.printing
 
+import dev.pschmitt.nyetbox.R
+import dev.pschmitt.nyetbox.ui.common.UserFacingException
 import java.io.ByteArrayOutputStream
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
@@ -128,9 +130,17 @@ data class BrotherPrinterStatus(
 }
 
 fun parseBrotherPrinterStatus(bytes: ByteArray): BrotherPrinterStatus {
-    require(bytes.size == 32) { "Brother status must be exactly 32 bytes" }
-    require(bytes.copyOfRange(0, 4).contentEquals(byteArrayOf(0x80.toByte(), 0x20, 0x42, 0x30))) {
-        "Invalid Brother printer status response"
+    if (bytes.size != 32) {
+        throw UserFacingException(
+            R.string.print_error_status_length,
+            "Brother status must be exactly 32 bytes",
+        )
+    }
+    if (!bytes.copyOfRange(0, 4).contentEquals(byteArrayOf(0x80.toByte(), 0x20, 0x42, 0x30))) {
+        throw UserFacingException(
+            R.string.print_error_invalid_status,
+            "Invalid Brother printer status response",
+        )
     }
     fun unsigned(index: Int): Int = bytes[index].toInt() and 0xff
     fun bigEndianShort(index: Int): Int = (unsigned(index) shl 8) or unsigned(index + 1)

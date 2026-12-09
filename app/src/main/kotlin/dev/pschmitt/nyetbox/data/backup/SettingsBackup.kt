@@ -3,8 +3,10 @@ package dev.pschmitt.nyetbox.data.backup
 import android.content.Context
 import android.net.Uri
 import androidx.annotation.Keep
+import androidx.annotation.StringRes
 import dagger.hilt.android.qualifiers.ApplicationContext
 import dev.pschmitt.nyetbox.BuildConfig
+import dev.pschmitt.nyetbox.R
 import dev.pschmitt.nyetbox.data.repository.BackupFrequency
 import dev.pschmitt.nyetbox.data.repository.DEFAULT_SYNC_ATTACHMENTS_TO_DISK
 import dev.pschmitt.nyetbox.data.repository.DEFAULT_SYNC_INTERVAL_HOURS
@@ -19,6 +21,9 @@ import dev.pschmitt.nyetbox.data.repository.SettingsRepository
 import dev.pschmitt.nyetbox.data.repository.ThemeAccent
 import dev.pschmitt.nyetbox.data.repository.ThemeMode
 import dev.pschmitt.nyetbox.data.topology.TopologyPosition
+import dev.pschmitt.nyetbox.ui.common.UiText
+import dev.pschmitt.nyetbox.ui.common.UserFacingError
+import dev.pschmitt.nyetbox.ui.common.UserFacingException
 import java.security.SecureRandom
 import javax.crypto.Cipher
 import javax.crypto.SecretKeyFactory
@@ -91,11 +96,21 @@ data class SettingsBackupEnvelope(
     val settings: SettingsBackupSettings,
 )
 
-class SettingsBackupFormatException(message: String) : Exception(message)
+/** [detail] is the technical (log) text; screens show [userText]. */
+class SettingsBackupFormatException(@StringRes id: Int, detail: String) :
+    Exception(detail), UserFacingError {
+    override val userText: UiText = UiText.of(id)
+}
 
-class SettingsBackupPasswordRequiredException : Exception("This backup is password-protected")
+class SettingsBackupPasswordRequiredException :
+    Exception("This backup is password-protected"), UserFacingError {
+    override val userText: UiText = UiText.of(R.string.backup_error_password_protected)
+}
 
-class SettingsBackupWrongPasswordException : Exception("Incorrect backup password")
+class SettingsBackupWrongPasswordException :
+    Exception("Incorrect backup password"), UserFacingError {
+    override val userText: UiText = UiText.of(R.string.settings_incorrect_backup_password)
+}
 
 /**
  * Small self-contained wrapper so backups remain readable without adding another archive library.
@@ -123,7 +138,10 @@ object SettingsBackupCrypto {
 
     fun decode(bytes: ByteArray, password: String?): ByteArray {
         if (bytes.size < magic.size + 1 || !bytes.copyOfRange(0, magic.size).contentEquals(magic)) {
-            throw SettingsBackupFormatException("Not a valid Nyetbox settings backup")
+            throw SettingsBackupFormatException(
+                R.string.backup_error_not_valid,
+                "Not a valid Nyetbox settings backup",
+            )
         }
         val payload = bytes.copyOfRange(magic.size + 1, bytes.size)
         return when (bytes[magic.size]) {
@@ -131,7 +149,10 @@ object SettingsBackupCrypto {
             encryptedFlag -> {
                 if (password.isNullOrEmpty()) throw SettingsBackupPasswordRequiredException()
                 if (payload.size < saltSize + ivSize) {
-                    throw SettingsBackupFormatException("The backup file is incomplete")
+                    throw SettingsBackupFormatException(
+                        R.string.backup_error_incomplete,
+                        "The backup file is incomplete",
+                    )
                 }
                 val salt = payload.copyOfRange(0, saltSize)
                 val iv = payload.copyOfRange(saltSize, saltSize + ivSize)
@@ -150,13 +171,19 @@ object SettingsBackupCrypto {
                 }
             }
             else ->
-                throw SettingsBackupFormatException("The backup uses an unknown encryption mode")
+                throw SettingsBackupFormatException(
+                    R.string.backup_error_unknown_encryption,
+                    "The backup uses an unknown encryption mode",
+                )
         }
     }
 
     fun isEncrypted(bytes: ByteArray): Boolean {
         if (bytes.size < magic.size + 1 || !bytes.copyOfRange(0, magic.size).contentEquals(magic)) {
-            throw SettingsBackupFormatException("Not a valid Nyetbox settings backup")
+            throw SettingsBackupFormatException(
+                R.string.backup_error_not_valid,
+                "Not a valid Nyetbox settings backup",
+            )
         }
         return bytes[magic.size] == encryptedFlag
     }
@@ -244,7 +271,10 @@ constructor(
                     .toByteArray()
             val bytes = SettingsBackupCrypto.encode(plain, password)
             context.contentResolver.openOutputStream(uri)?.use { it.write(bytes) }
-                ?: error("Could not open the selected file for writing")
+                ?: throw UserFacingException(
+                    R.string.backup_error_cannot_write,
+                    "Could not open the selected file for writing",
+                )
         }
     }
 
@@ -252,15 +282,22 @@ constructor(
         withContext(Dispatchers.IO) {
             val bytes =
                 context.contentResolver.openInputStream(uri)?.use { it.readBytes() }
-                    ?: error("Could not open the selected backup")
+                    ?: throw UserFacingException(
+                        R.string.backup_error_cannot_open,
+                        "Could not open the selected backup",
+                    )
             val plain = SettingsBackupCrypto.decode(bytes, password)
             val envelope = json.decodeFromString(SettingsBackupEnvelope.serializer(), String(plain))
             if (envelope.format != SETTINGS_BACKUP_FORMAT) {
-                throw SettingsBackupFormatException("This is not a Nyetbox settings backup")
+                throw SettingsBackupFormatException(
+                    R.string.backup_error_not_a_backup,
+                    "This is not a Nyetbox settings backup",
+                )
             }
             if (envelope.formatVersion > SETTINGS_BACKUP_FORMAT_VERSION) {
                 throw SettingsBackupFormatException(
-                    "This backup was created by a newer Nyetbox version"
+                    R.string.backup_error_newer_version,
+                    "This backup was created by a newer Nyetbox version",
                 )
             }
             envelope
@@ -276,7 +313,10 @@ constructor(
         withContext(Dispatchers.IO) {
             val bytes =
                 context.contentResolver.openInputStream(uri)?.use { it.readBytes() }
-                    ?: error("Could not open the selected backup")
+                    ?: throw UserFacingException(
+                        R.string.backup_error_cannot_open,
+                        "Could not open the selected backup",
+                    )
             SettingsBackupCrypto.isEncrypted(bytes)
         }
 }

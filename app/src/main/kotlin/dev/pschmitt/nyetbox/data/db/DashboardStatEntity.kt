@@ -11,6 +11,8 @@ import androidx.room.PrimaryKey
 @Entity(tableName = "dashboard_stats")
 data class DashboardStatEntity(
     @PrimaryKey val endpointPath: String,
+    // Legacy display text of older versions; the label shown is resolved from
+    // NetBoxEndpointCatalog by endpointPath, so new rows store the endpoint path here.
     val label: String,
     val count: Int,
     val syncedAt: Long,

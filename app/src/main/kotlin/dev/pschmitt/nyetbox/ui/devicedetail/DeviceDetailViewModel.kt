@@ -41,6 +41,7 @@ import dev.pschmitt.nyetbox.sync.TargetedSyncEngine
 import dev.pschmitt.nyetbox.ui.common.DocumentMediaState
 import dev.pschmitt.nyetbox.ui.common.OFFLINE_REFRESH_MESSAGE
 import dev.pschmitt.nyetbox.ui.common.REFRESH_QUEUED_TOAST
+import dev.pschmitt.nyetbox.ui.common.displayMessage
 import dev.pschmitt.nyetbox.ui.common.documentMediaFlow
 import dev.pschmitt.nyetbox.ui.common.shouldShowRefreshQueuedToast
 import dev.pschmitt.nyetbox.ui.common.targetedSyncToast
@@ -574,7 +575,7 @@ constructor(
                     _journalMutationState.value =
                         JournalMutationUiState(
                             error =
-                                error.message
+                                error.displayMessage(context)
                                     ?: context.getString(
                                         R.string.device_detail_couldn_t_save_journal_entry
                                     )
@@ -615,7 +616,7 @@ constructor(
                 }
                 .onFailure {
                     _errorMessage.value =
-                        it.message
+                        it.displayMessage(context)
                             ?: context.getString(R.string.device_detail_couldn_t_delete_device)
                 }
             _isDeleting.value = false
@@ -641,7 +642,8 @@ constructor(
                 else dashboardRepository.addBookmark("api/dcim/devices/", deviceId)
             result.onFailure {
                 _errorMessage.value =
-                    it.message ?: context.getString(R.string.device_detail_couldn_t_update_bookmark)
+                    it.displayMessage(context)
+                        ?: context.getString(R.string.device_detail_couldn_t_update_bookmark)
             }
             _isTogglingBookmark.value = false
         }
@@ -657,7 +659,7 @@ constructor(
                 .onFailure {
                     Timber.w(it, "Couldn't delete NetBox document %d", document.id)
                     _errorMessage.value =
-                        it.message
+                        it.displayMessage(context)
                             ?: context.getString(R.string.device_detail_couldn_t_delete_document)
                 }
             _isDeleting.value = false
@@ -684,7 +686,7 @@ constructor(
                 }
                 .onFailure {
                     _errorMessage.value =
-                        it.message
+                        it.displayMessage(context)
                             ?: context.getString(R.string.device_detail_couldn_t_download, filename)
                 }
             _isDownloading.value = false
