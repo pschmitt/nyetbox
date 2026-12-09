@@ -21,10 +21,12 @@ object TestText : TextResolver {
     private val plurals = mutableMapOf<String, Map<String, String>>()
 
     init {
-        val file = listOf("src/main/res/values/strings.xml", "app/src/main/res/values/strings.xml")
-            .map(::File)
-            .first { it.exists() }
-        val root = DocumentBuilderFactory.newInstance().newDocumentBuilder().parse(file).documentElement
+        val file =
+            listOf("src/main/res/values/strings.xml", "app/src/main/res/values/strings.xml")
+                .map(::File)
+                .first { it.exists() }
+        val root =
+            DocumentBuilderFactory.newInstance().newDocumentBuilder().parse(file).documentElement
         val children = root.childNodes
         for (i in 0 until children.length) {
             val node = children.item(i) as? Element ?: continue
@@ -44,7 +46,11 @@ object TestText : TextResolver {
 
     override fun string(id: Int, vararg args: Any): String {
         val name = checkNotNull(stringNamesById[id]) { "Unknown string id $id" }
-        return String.format(Locale.ENGLISH, checkNotNull(strings[name]) { "No string $name" }, *args)
+        return String.format(
+            Locale.ENGLISH,
+            checkNotNull(strings[name]) { "No string $name" },
+            *args,
+        )
     }
 
     override fun quantity(id: Int, count: Int, vararg args: Any): String {
@@ -55,7 +61,10 @@ object TestText : TextResolver {
     }
 
     private fun unescape(raw: String): String {
-        val text = raw.trim().let { if (it.startsWith("\"") && it.endsWith("\"")) it.drop(1).dropLast(1) else it }
+        val text =
+            raw.trim().let {
+                if (it.startsWith("\"") && it.endsWith("\"")) it.drop(1).dropLast(1) else it
+            }
         return buildString {
             var i = 0
             while (i < text.length) {

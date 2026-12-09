@@ -8,9 +8,9 @@ import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 
 /**
- * Resolves string and plural resources. The production implementation wraps a [Context]; unit
- * tests plug in a resolver backed by `strings.xml` so pure formatting helpers can still be asserted
- * on their final text.
+ * Resolves string and plural resources. The production implementation wraps a [Context]; unit tests
+ * plug in a resolver backed by `strings.xml` so pure formatting helpers can still be asserted on
+ * their final text.
  */
 interface TextResolver {
     fun string(@StringRes id: Int, vararg args: Any): String

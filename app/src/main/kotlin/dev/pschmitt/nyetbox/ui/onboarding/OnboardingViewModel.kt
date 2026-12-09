@@ -80,7 +80,7 @@ constructor(
                 val envelope = backupManager.restore(uri, password)
                 val profile =
                     envelope.settings.serverProfiles.firstOrNull()
-                        ?: error("This backup does not contain a NetBox connection")
+                        ?: error(context.getString(R.string.onboarding_backup_has_no_connection))
                 // A backup already contains validated connection credentials. Reuse the normal
                 // lightweight connection check so restore goes straight to the dashboard instead
                 // of leaving the user on the login screen with a second manual Submit step.

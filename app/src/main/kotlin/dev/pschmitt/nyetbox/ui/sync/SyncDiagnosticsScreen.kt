@@ -235,6 +235,7 @@ private fun PolicyCard() {
 @Composable
 private fun ScheduledSyncsCard(scheduled: List<ScheduledSync>, nowMillis: Long) {
     val context = LocalContext.current
+    val resources = LocalResources.current
     NyetboxCard(modifier = Modifier.fillMaxWidth()) {
         Column(Modifier.padding(vertical = 8.dp)) {
             SectionHeader(
@@ -253,7 +254,7 @@ private fun ScheduledSyncsCard(scheduled: List<ScheduledSync>, nowMillis: Long) 
                                 add(sync.state.displayLabel())
                                 sync.nextRunAt?.let {
                                     add(
-                                        context.getString(
+                                        resources.getString(
                                             R.string.sync_scheduled_next,
                                             formatSyncRelativeTime(it, nowMillis).resolve(context),
                                         )
@@ -261,7 +262,7 @@ private fun ScheduledSyncsCard(scheduled: List<ScheduledSync>, nowMillis: Long) 
                                 }
                                 if (sync.attempts > 0)
                                     add(
-                                        context.getString(
+                                        resources.getString(
                                             R.string.sync_scheduled_attempts,
                                             sync.attempts,
                                         )
@@ -296,6 +297,7 @@ private fun ScheduledSyncsCard(scheduled: List<ScheduledSync>, nowMillis: Long) 
 @Composable
 private fun SyncRunRow(run: SyncRunRecord, nowMillis: Long) {
     val context = LocalContext.current
+    val resources = LocalResources.current
     var expanded by rememberSaveable(run.id) { mutableStateOf(false) }
     val expandable = run.warnings.isNotEmpty() || (run.message?.length ?: 0) > 80
     NyetboxCard(
@@ -327,7 +329,7 @@ private fun SyncRunRow(run: SyncRunRecord, nowMillis: Long) {
                             add(formatSyncTimestamp(run.startedAt))
                             add(formatSyncRelativeTime(run.startedAt, nowMillis).resolve(context))
                             if (run.attempt > 1)
-                                add(context.getString(R.string.sync_run_attempt, run.attempt))
+                                add(resources.getString(R.string.sync_run_attempt, run.attempt))
                         }
                         .joinToString(" · "),
                     style = MaterialTheme.typography.bodySmall,

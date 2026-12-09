@@ -362,7 +362,10 @@ constructor(
                 // falling
                 // back to the v2 token-owner lookup when the endpoint is not available.
                 val tokenKey =
-                    tokenKey(credentials.token) ?: error("Token owner lookup is unavailable")
+                    tokenKey(credentials.token)
+                        ?: error(
+                            context.getString(R.string.settings_token_owner_lookup_unavailable)
+                        )
                 val tokenPage =
                     api.listObjects(
                         url = "api/users/tokens/",
@@ -370,17 +373,23 @@ constructor(
                     )
                 val user =
                     tokenPage.results.firstOrNull()?.get("user") as? JsonObject
-                        ?: error("The NetBox API did not return the token owner")
+                        ?: error(
+                            context.getString(R.string.settings_api_did_not_return_token_owner)
+                        )
                 parseCurrentUser(user)
             }
 
     private suspend fun lookupServerVersion(): Result<String> = runCatching {
-        parseNetBoxServerVersion(api.getObject("api/status/"))
+        parseNetBoxServerVersion(
+            api.getObject("api/status/"),
+            context.getString(R.string.settings_status_no_server_version),
+        )
     }
 
     private fun parseCurrentUser(user: JsonObject): NetBoxUserIdentity {
         val username =
-            user.stringValue("username") ?: error("The authenticated user has no username")
+            user.stringValue("username")
+                ?: error(context.getString(R.string.settings_user_has_no_username))
         return NetBoxUserIdentity(
             username = username,
             fullName =
@@ -615,9 +624,9 @@ constructor(
     }
 }
 
-internal fun parseNetBoxServerVersion(status: JsonObject): String =
+internal fun parseNetBoxServerVersion(status: JsonObject, missingMessage: String): String =
     status["netbox-version"]?.jsonPrimitive?.contentOrNull?.takeIf { it.isNotBlank() }
-        ?: error("The NetBox status endpoint did not return a server version")
+        ?: error(missingMessage)
 
 /** Whether two NetBox base URLs name different hosts (scheme and path are ignored). */
 internal fun serverHostChanged(oldBaseUrl: String, newBaseUrl: String): Boolean {

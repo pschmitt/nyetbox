@@ -67,7 +67,10 @@ constructor(
                 backupScheduler.schedule()
                 _operation.value =
                     BackupOperationState.Success(
-                        "Restored settings from Nyetbox ${envelope.appVersionName}"
+                        context.getString(
+                            R.string.settings_restored_settings_from_nyetbox,
+                            envelope.appVersionName,
+                        )
                     )
             } catch (_: SettingsBackupPasswordRequiredException) {
                 _operation.value = BackupOperationState.PasswordRequired(uri)

@@ -2,7 +2,7 @@ package dev.pschmitt.nyetbox.ui.navigation
 
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
-import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
 import androidx.navigation.NavHostController
 import androidx.navigation.compose.NavHost
@@ -166,14 +166,14 @@ fun NetBoxNavHost(
         }
         composable<Route.AddComponent> { backStackEntry ->
             val route: Route.AddComponent = backStackEntry.toRoute()
-            val context = LocalContext.current
+            val resources = LocalResources.current
             AddComponentScreen(
                 onBack = { navController.navigateBackSafely() },
                 onComponentClick = { component ->
                     navController.navigate(
                         Route.GenericCreate(
                             endpointPath = component.endpointPath,
-                            label = context.getString(component.labelRes),
+                            label = resources.getString(component.labelRes),
                             parentDeviceId = route.deviceId,
                         )
                     )

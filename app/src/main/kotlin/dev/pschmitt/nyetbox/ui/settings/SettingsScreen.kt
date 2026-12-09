@@ -616,7 +616,7 @@ fun SettingsCategoryScreen(
                                     .getSystemService<ClipboardManager>()
                                     ?.setPrimaryClip(
                                         ClipData.newPlainText(
-                                            context.getString(
+                                            resources.getString(
                                                 R.string.settings_api_token_clip_label
                                             ),
                                             credentials.token,

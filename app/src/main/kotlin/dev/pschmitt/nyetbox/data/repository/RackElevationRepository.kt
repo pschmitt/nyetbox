@@ -1,5 +1,7 @@
 package dev.pschmitt.nyetbox.data.repository
 
+import androidx.annotation.StringRes
+import dev.pschmitt.nyetbox.R
 import dev.pschmitt.nyetbox.data.api.GenericNetBoxApi
 import dev.pschmitt.nyetbox.data.db.RackElevationDao
 import dev.pschmitt.nyetbox.data.db.RackElevationEntity
@@ -12,9 +14,9 @@ import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.doubleOrNull
 import kotlinx.serialization.json.intOrNull
 
-enum class RackFace(val apiValue: String, val label: String) {
-    FRONT("front", "Front"),
-    REAR("rear", "Rear"),
+enum class RackFace(val apiValue: String, @StringRes val labelRes: Int) {
+    FRONT("front", R.string.rack_face_front),
+    REAR("rear", R.string.rack_face_rear),
 }
 
 @Singleton

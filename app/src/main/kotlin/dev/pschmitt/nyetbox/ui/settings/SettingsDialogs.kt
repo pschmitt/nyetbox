@@ -373,7 +373,12 @@ internal fun ServerProfilesDialog(
                     },
                     enabled = url.isNotBlank() && token.isNotBlank(),
                 ) {
-                    Text(stringResource(R.string.settings_add))
+                    Text(
+                        stringResource(
+                            if (editingProfile != null) R.string.common_save
+                            else R.string.settings_add
+                        )
+                    )
                 }
             } else {
                 TextButton(onClick = onDismiss) { Text(stringResource(R.string.dashboard_done)) }

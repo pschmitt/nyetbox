@@ -20,6 +20,6 @@ class AboutSettingsTest {
             Json.parseToJsonElement("""{"netbox-version":"4.6.8","django-version":"6.0.8"}""")
                 .jsonObject
 
-        assertEquals("4.6.8", parseNetBoxServerVersion(status))
+        assertEquals("4.6.8", parseNetBoxServerVersion(status, "missing"))
     }
 }

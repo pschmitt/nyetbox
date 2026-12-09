@@ -54,6 +54,9 @@ data class DiffReference(val endpointPath: String, val id: Int)
 
 data class ChangeImage(val label: String, val url: String)
 
+/** The localized words [buildDiffRows] needs, resolved by the caller so the builder stays pure. */
+internal data class DiffLabels(val enabled: String, val disabled: String, val customFields: String)
+
 data class ObjectChangeDiffUi(
     val objectRepr: String,
     val actionLabel: String,
@@ -119,7 +122,17 @@ constructor(
         val pre = this["prechange_data"] as? JsonObject
         val post = this["postchange_data"] as? JsonObject
         val actionObj = this["action"] as? JsonObject
-        val rawRows = buildDiffRows(pre, post, customFieldDefinitions)
+        val rawRows =
+            buildDiffRows(
+                pre,
+                post,
+                DiffLabels(
+                    enabled = context.getString(R.string.field_row_enabled),
+                    disabled = context.getString(R.string.field_row_disabled),
+                    customFields = context.getString(R.string.generic_custom_fields),
+                ),
+                customFieldDefinitions,
+            )
         val cachedDisplays = mutableMapOf<String, Map<Int, String>>()
         val rows =
             resolveLinkedDiffRows(this, rawRows) { endpointPath, id ->
@@ -166,10 +179,10 @@ constructor(
         val deviceType = deviceTypeRepository.observe(deviceTypeId).first() ?: return emptyList()
         return buildList {
             deviceType.frontImageUrl?.takeIf(String::isNotBlank)?.let { url ->
-                add(ChangeImage("Front", url))
+                add(ChangeImage(context.getString(R.string.rack_face_front), url))
             }
             deviceType.rearImageUrl?.takeIf(String::isNotBlank)?.let { url ->
-                add(ChangeImage("Rear", url))
+                add(ChangeImage(context.getString(R.string.rack_face_rear), url))
             }
         }
     }
@@ -197,6 +210,7 @@ private fun objectTypeEndpoint(objectType: String?): String? =
 internal fun buildDiffRows(
     pre: JsonObject?,
     post: JsonObject?,
+    labels: DiffLabels,
     customFieldDefinitions: List<CustomFieldDefinition> = emptyList(),
 ): List<DiffRow> {
     val ordinaryKeys =
@@ -205,8 +219,8 @@ internal fun buildDiffRows(
             .filterNot { it == "custom_fields" }
             .sorted()
     val ordinaryRows = ordinaryKeys.mapNotNull { key ->
-        val before = pre?.get(key)?.diffString()
-        val after = post?.get(key)?.diffString()
+        val before = pre?.get(key)?.diffString(labels)
+        val after = post?.get(key)?.diffString(labels)
         if (before == after) null else DiffRow(Humanize.label(key), before, after, fieldKey = key)
     }
 
@@ -242,8 +256,8 @@ internal fun buildDiffRows(
             )
             .mapNotNull { key ->
                 val definition = definitions[key]
-                val before = beforeCustomFields?.get(key)?.diffString(definition)
-                val after = afterCustomFields?.get(key)?.diffString(definition)
+                val before = beforeCustomFields?.get(key)?.diffString(labels, definition)
+                val after = afterCustomFields?.get(key)?.diffString(labels, definition)
                 if (before == after) {
                     null
                 } else {
@@ -254,7 +268,7 @@ internal fun buildDiffRows(
                         after = after,
                         section =
                             definition?.group?.trim()?.takeIf { it.isNotBlank() }
-                                ?: "Custom fields",
+                                ?: labels.customFields,
                         markdown = definition?.isMarkdown() == true,
                         fieldKey = "custom_fields.$key",
                     )
@@ -443,12 +457,16 @@ private val OBJECT_REFERENCE_ENDPOINTS =
  * there's no schema here to render them more richly, unlike
  * [dev.pschmitt.nyetbox.ui.generic.GenericFieldRenderer].
  */
-private fun JsonElement.diffString(definition: CustomFieldDefinition? = null): String? =
+private fun JsonElement.diffString(
+    labels: DiffLabels,
+    definition: CustomFieldDefinition? = null,
+): String? =
     when (this) {
         is JsonNull -> null
         is JsonPrimitive ->
             when {
-                booleanOrNull != null -> if (booleanOrNull == true) "Enabled" else "Disabled"
+                booleanOrNull != null ->
+                    if (booleanOrNull == true) labels.enabled else labels.disabled
                 else -> contentOrNull ?: content
             }
         is JsonObject ->

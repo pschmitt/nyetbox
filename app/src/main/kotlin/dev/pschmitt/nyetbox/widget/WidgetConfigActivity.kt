@@ -301,7 +301,7 @@ private fun WidgetConfigScreen(
                             onClick = { onContentChange(option) },
                         )
                     },
-                    headlineContent = { Text(option.label) },
+                    headlineContent = { Text(stringResource(option.labelRes)) },
                 )
             }
             item {

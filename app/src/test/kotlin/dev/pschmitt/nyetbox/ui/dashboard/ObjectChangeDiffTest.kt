@@ -8,6 +8,8 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
+private val TEST_LABELS = DiffLabels("Enabled", "Disabled", "Custom fields")
+
 class ObjectChangeDiffTest {
 
     private fun parse(rawJson: String): JsonObject =
@@ -19,7 +21,7 @@ class ObjectChangeDiffTest {
         val post = parse("""{"name":"new-name","serial":"ABC123","status":"active"}""")
         assertEquals(
             listOf(DiffRow("Name", "old-name", "new-name", fieldKey = "name")),
-            buildDiffRows(pre, post),
+            buildDiffRows(pre, post, TEST_LABELS),
         )
     }
 
@@ -28,7 +30,7 @@ class ObjectChangeDiffTest {
         val post = parse("""{"name":"new-device"}""")
         assertEquals(
             listOf(DiffRow("Name", null, "new-device", fieldKey = "name")),
-            buildDiffRows(null, post),
+            buildDiffRows(null, post, TEST_LABELS),
         )
     }
 
@@ -37,7 +39,7 @@ class ObjectChangeDiffTest {
         val pre = parse("""{"name":"gone-device"}""")
         assertEquals(
             listOf(DiffRow("Name", "gone-device", null, fieldKey = "name")),
-            buildDiffRows(pre, null),
+            buildDiffRows(pre, null, TEST_LABELS),
         )
     }
 
@@ -47,7 +49,7 @@ class ObjectChangeDiffTest {
         val post = parse("""{"description":"now has a description"}""")
         assertEquals(
             listOf(DiffRow("Description", null, "now has a description", fieldKey = "description")),
-            buildDiffRows(pre, post),
+            buildDiffRows(pre, post, TEST_LABELS),
         )
     }
 
@@ -55,7 +57,7 @@ class ObjectChangeDiffTest {
     fun `nested objects fall back to raw JSON since there is no schema to render them richly`() {
         val pre = parse("""{"site":{"id":1,"name":"Old Site"}}""")
         val post = parse("""{"site":{"id":2,"name":"New Site"}}""")
-        val rows = buildDiffRows(pre, post)
+        val rows = buildDiffRows(pre, post, TEST_LABELS)
         assertEquals(1, rows.size)
         assertEquals("Site", rows[0].label)
         assertTrue(rows[0].before!!.contains("Old Site"))
@@ -66,7 +68,7 @@ class ObjectChangeDiffTest {
     fun `unchanged fields produce no rows at all`() {
         val pre = parse("""{"name":"same","serial":"same"}""")
         val post = parse("""{"name":"same","serial":"same"}""")
-        assertEquals(emptyList<DiffRow>(), buildDiffRows(pre, post))
+        assertEquals(emptyList<DiffRow>(), buildDiffRows(pre, post, TEST_LABELS))
     }
 
     @Test
@@ -97,7 +99,7 @@ class ObjectChangeDiffTest {
                     fieldKey = "custom_fields.enabled",
                 ),
             ),
-            buildDiffRows(pre, post, definitions),
+            buildDiffRows(pre, post, TEST_LABELS, definitions),
         )
     }
 
@@ -113,7 +115,7 @@ class ObjectChangeDiffTest {
             )
         val pre = change["prechange_data"] as JsonObject
         val post = change["postchange_data"] as JsonObject
-        val rows = buildDiffRows(pre, post)
+        val rows = buildDiffRows(pre, post, TEST_LABELS)
 
         val resolved =
             resolveLinkedDiffRows(change, rows) { endpoint, id ->
@@ -139,7 +141,7 @@ class ObjectChangeDiffTest {
             )
         val pre = change["prechange_data"] as JsonObject
         val post = change["postchange_data"] as JsonObject
-        val rows = buildDiffRows(pre, post)
+        val rows = buildDiffRows(pre, post, TEST_LABELS)
         val resolved =
             resolveLinkedDiffRows(change, rows) { endpoint, id ->
                 assertEquals("api/dcim/device-roles/", endpoint)
@@ -162,7 +164,7 @@ class ObjectChangeDiffTest {
             )
         val pre = change["prechange_data"] as JsonObject
         val post = change["postchange_data"] as JsonObject
-        val rows = buildDiffRows(pre, post)
+        val rows = buildDiffRows(pre, post, TEST_LABELS)
         val resolved = resolveLinkedDiffRows(change, rows) { _, _ -> null }
 
         assertEquals("30", resolved.first { it.fieldKey == "role" }.before)
@@ -185,6 +187,7 @@ class ObjectChangeDiffTest {
             buildDiffRows(
                 change["prechange_data"] as JsonObject,
                 change["postchange_data"] as JsonObject,
+                TEST_LABELS,
             )
 
         val resolved =
@@ -214,6 +217,7 @@ class ObjectChangeDiffTest {
             buildDiffRows(
                 change["prechange_data"] as JsonObject,
                 change["postchange_data"] as JsonObject,
+                TEST_LABELS,
             )
 
         val resolved = resolveLinkedDiffRows(change, rows) { _, _ -> null }.single()

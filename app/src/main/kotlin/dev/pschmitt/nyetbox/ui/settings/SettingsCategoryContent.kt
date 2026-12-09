@@ -354,8 +354,9 @@ private fun BackupSettingsContent(
                 headlineContent = { Text(stringResource(R.string.settings_backup_directory)) },
                 supportingContent = {
                     Text(
-                        state.scheduledBackupFolderUri?.let { "Directory selected" }
-                            ?: stringResource(R.string.settings_not_configured)
+                        state.scheduledBackupFolderUri?.let {
+                            stringResource(R.string.settings_directory_selected)
+                        } ?: stringResource(R.string.settings_not_configured)
                     )
                 },
                 trailingContent = {

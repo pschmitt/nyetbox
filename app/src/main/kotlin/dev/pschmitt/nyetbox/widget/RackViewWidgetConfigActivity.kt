@@ -250,7 +250,9 @@ private fun RackViewConfigScreen(
                 ListItem(
                     modifier = Modifier.clickable { pickerOpen = true },
                     leadingContent = { Icon(Icons.Default.Storage, contentDescription = null) },
-                    headlineContent = { Text(rackLabel.ifBlank { "Choose a rack" }) },
+                    headlineContent = {
+                        Text(rackLabel.ifBlank { stringResource(R.string.widget_choose_a_rack) })
+                    },
                 )
             }
             item {
@@ -262,7 +264,7 @@ private fun RackViewConfigScreen(
                     leadingContent = {
                         RadioButton(selected = face == option, onClick = { onFaceChange(option) })
                     },
-                    headlineContent = { Text(option.label) },
+                    headlineContent = { Text(stringResource(option.labelRes)) },
                 )
             }
             item {
@@ -383,7 +385,7 @@ private fun RackViewPreviewCard(
                     )
                     Spacer(modifier = Modifier.width(12.dp))
                     Text(
-                        rackLabel.ifBlank { "Rack view" },
+                        rackLabel.ifBlank { stringResource(R.string.widget_rack_view) },
                         style = MaterialTheme.typography.titleSmall,
                     )
                 }

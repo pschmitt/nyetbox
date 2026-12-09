@@ -2,6 +2,7 @@ package dev.pschmitt.nyetbox.data.repository
 
 import android.content.Context
 import dagger.hilt.android.qualifiers.ApplicationContext
+import dev.pschmitt.nyetbox.R
 import dev.pschmitt.nyetbox.di.DownloadClient
 import java.io.File
 import java.security.MessageDigest
@@ -233,9 +234,11 @@ constructor(
                 val temp = File(target.parentFile, "${target.name}.part")
                 temp.writeText(content)
                 if (target.exists() && !target.delete()) {
-                    error("Couldn't replace persistent cache file")
+                    error(context.getString(R.string.file_download_could_not_replace_cache_file))
                 }
-                check(temp.renameTo(target)) { "Couldn't finalize persistent cache file" }
+                check(temp.renameTo(target)) {
+                    context.getString(R.string.file_download_could_not_finalize_cache_file)
+                }
                 registerPersistent(target)
                 target
             }
@@ -245,7 +248,9 @@ constructor(
         withContext(Dispatchers.IO) {
             runCatching {
                 okHttpClient.newCall(Request.Builder().url(url).build()).execute().use { response ->
-                    if (!response.isSuccessful) error("Download failed: HTTP ${response.code}")
+                    if (!response.isSuccessful) {
+                        error(context.getString(R.string.file_download_failed_http, response.code))
+                    }
                     val downloadsDir = transientDirectory().apply { mkdirs() }
                     val safeFilename = filename.substringAfterLast('/').substringAfterLast('\\')
                     val outFile = File(downloadsDir, safeFilename.ifBlank { "attachment" })

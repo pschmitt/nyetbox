@@ -2,7 +2,9 @@ package dev.pschmitt.nyetbox.data.repository
 
 import android.content.Context
 import android.net.Uri
+import androidx.annotation.StringRes
 import dagger.hilt.android.qualifiers.ApplicationContext
+import dev.pschmitt.nyetbox.R
 import dev.pschmitt.nyetbox.data.api.GenericNetBoxApi
 import dev.pschmitt.nyetbox.data.api.MediaNetBoxApi
 import dev.pschmitt.nyetbox.data.schema.NetBoxRef
@@ -194,7 +196,9 @@ constructor(
         withContext(Dispatchers.IO) {
             if (settingsRepository.offlineMode.value) {
                 return@withContext Result.failure(
-                    IllegalStateException("Uploads are unavailable in offline mode")
+                    IllegalStateException(
+                        context.getString(R.string.media_uploads_unavailable_offline)
+                    )
                 )
             }
             runCatching {
@@ -224,7 +228,9 @@ constructor(
 
                 override fun writeTo(sink: okio.BufferedSink) {
                     resolver.openInputStream(uri).use { input ->
-                        requireNotNull(input) { "Couldn't open selected file" }
+                        requireNotNull(input) {
+                            context.getString(R.string.media_could_not_open_selected_file)
+                        }
                         input.copyTo(sink.outputStream())
                     }
                 }
@@ -285,7 +291,7 @@ constructor(
     }
 }
 
-enum class DeviceTypePhotoFace(val fieldName: String, val label: String) {
-    Front("front_image", "Front photo"),
-    Rear("rear_image", "Rear photo"),
+enum class DeviceTypePhotoFace(val fieldName: String, @StringRes val labelRes: Int) {
+    Front("front_image", R.string.media_front_photo),
+    Rear("rear_image", R.string.media_rear_photo),
 }
