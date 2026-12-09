@@ -101,7 +101,7 @@ fun GenericListScreen(
                 stringResource(R.string.generic_search, viewModel.route.label.lowercase()),
             onRefresh = viewModel::refresh,
             isRefreshing = isRefreshing,
-            loadingText = "Loading…",
+            loadingText = stringResource(R.string.dashboard_loading),
             emptyText = stringResource(R.string.generic_nothing_cached_yet_pull_to),
             createContentDescription =
                 stringResource(R.string.generic_create, viewModel.route.label),

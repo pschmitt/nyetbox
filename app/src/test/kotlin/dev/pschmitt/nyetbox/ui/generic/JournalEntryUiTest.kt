@@ -22,7 +22,7 @@ class JournalEntryUiTest {
                         "comments": "**check cable**"
                     }"""
                 )
-                .toJournalEntryUi()!!
+                .toJournalEntryUi("Info")!!
 
         assertEquals(7, entry.id)
         assertEquals("warning", entry.kind)
@@ -33,7 +33,7 @@ class JournalEntryUiTest {
 
     @Test
     fun `uses safe defaults for incomplete cached entries`() {
-        val entry = parse("""{"id": 8, "comments": "note"}""").toJournalEntryUi()!!
+        val entry = parse("""{"id": 8, "comments": "note"}""").toJournalEntryUi("Info")!!
 
         assertEquals("", entry.created)
         assertEquals("info", entry.kind)

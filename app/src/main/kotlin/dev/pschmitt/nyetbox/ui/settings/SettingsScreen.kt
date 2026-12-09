@@ -163,8 +163,8 @@ private fun SettingsCategoryRow(category: SettingsCategory, onClick: (SettingsCa
     SettingsListItem(
         modifier = Modifier.clickable { onClick(category) },
         leadingContent = { Icon(category.icon, contentDescription = null) },
-        headlineContent = { Text(category.title) },
-        supportingContent = { Text(category.subtitle) },
+        headlineContent = { Text(stringResource(category.titleRes)) },
+        supportingContent = { Text(stringResource(category.subtitleRes)) },
         trailingContent = {
             Icon(Icons.AutoMirrored.Filled.ArrowForward, contentDescription = null)
         },
@@ -525,7 +525,7 @@ fun SettingsCategoryScreen(
         snackbarHost = { SnackbarHost(snackbarHostState) },
         topBar = {
             TopAppBar(
-                title = { Text(category.title) },
+                title = { Text(stringResource(category.titleRes)) },
                 navigationIcon = {
                     IconButton(onClick = onBack) {
                         Icon(
@@ -615,7 +615,12 @@ fun SettingsCategoryScreen(
                                 context
                                     .getSystemService<ClipboardManager>()
                                     ?.setPrimaryClip(
-                                        ClipData.newPlainText("API token", credentials.token)
+                                        ClipData.newPlainText(
+                                            resources.getString(
+                                                R.string.settings_api_token_clip_label
+                                            ),
+                                            credentials.token,
+                                        )
                                     )
                                 tokenCopied = true
                             }

@@ -1,5 +1,7 @@
 package dev.pschmitt.nyetbox.data.repository
 
+import androidx.annotation.StringRes
+import dev.pschmitt.nyetbox.R
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.intOrNull
@@ -16,18 +18,28 @@ data class ChangeNotificationEvent(
 /** Notification filters exposed in Settings. The raw object type is NetBox's app.model key. */
 enum class ChangeNotificationFilter(
     val storageKey: String,
-    val label: String,
+    @StringRes val labelRes: Int,
     val actionValue: String? = null,
     val objectType: String? = null,
 ) {
-    All("all", "All changes"),
-    Created("create", "New items", actionValue = "create"),
-    Updated("update", "Updated items", actionValue = "update"),
-    Deleted("delete", "Deleted items", actionValue = "delete"),
-    DeviceCreated("create:dcim.device", "New devices", "create", "dcim.device"),
-    DeviceDeleted("delete:dcim.device", "Deleted devices", "delete", "dcim.device"),
-    CableCreated("create:dcim.cable", "New cables", "create", "dcim.cable"),
-    CableDeleted("delete:dcim.cable", "Deleted cables", "delete", "dcim.cable");
+    All("all", R.string.change_filter_all),
+    Created("create", R.string.change_filter_created, actionValue = "create"),
+    Updated("update", R.string.change_filter_updated, actionValue = "update"),
+    Deleted("delete", R.string.change_filter_deleted, actionValue = "delete"),
+    DeviceCreated(
+        "create:dcim.device",
+        R.string.change_filter_device_created,
+        "create",
+        "dcim.device",
+    ),
+    DeviceDeleted(
+        "delete:dcim.device",
+        R.string.change_filter_device_deleted,
+        "delete",
+        "dcim.device",
+    ),
+    CableCreated("create:dcim.cable", R.string.change_filter_cable_created, "create", "dcim.cable"),
+    CableDeleted("delete:dcim.cable", R.string.change_filter_cable_deleted, "delete", "dcim.cable");
 
     fun matches(event: ChangeNotificationEvent): Boolean =
         (actionValue == null || actionValue == event.actionValue) &&

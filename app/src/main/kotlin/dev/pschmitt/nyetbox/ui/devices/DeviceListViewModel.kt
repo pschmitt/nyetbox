@@ -1,8 +1,10 @@
 package dev.pschmitt.nyetbox.ui.devices
 
+import android.content.Context
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
+import dagger.hilt.android.qualifiers.ApplicationContext
 import dev.pschmitt.nyetbox.data.db.DeviceEntity
 import dev.pschmitt.nyetbox.data.repository.DeviceRepository
 import dev.pschmitt.nyetbox.data.repository.GenericObjectRepository
@@ -30,6 +32,7 @@ import kotlinx.coroutines.flow.stateIn
 class DeviceListViewModel
 @Inject
 constructor(
+    @ApplicationContext private val context: Context,
     private val deviceRepository: DeviceRepository,
     private val genericObjectRepository: GenericObjectRepository,
     private val settingsRepository: SettingsRepository,
@@ -77,7 +80,7 @@ constructor(
 
     fun refresh() {
         if (settingsRepository.offlineMode.value) {
-            _errorMessage.value = OFFLINE_REFRESH_MESSAGE
+            _errorMessage.value = OFFLINE_REFRESH_MESSAGE.resolve(context)
             return
         }
         syncScheduler.syncNow()

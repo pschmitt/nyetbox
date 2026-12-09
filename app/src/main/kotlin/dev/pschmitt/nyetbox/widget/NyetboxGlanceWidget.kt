@@ -3,6 +3,7 @@ package dev.pschmitt.nyetbox.widget
 import android.content.Context
 import android.content.Intent
 import androidx.annotation.DrawableRes
+import androidx.annotation.StringRes
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -19,6 +20,7 @@ import androidx.glance.GlanceModifier
 import androidx.glance.GlanceTheme
 import androidx.glance.Image
 import androidx.glance.ImageProvider
+import androidx.glance.LocalContext
 import androidx.glance.LocalSize
 import androidx.glance.action.clickable
 import androidx.glance.appwidget.GlanceAppWidget
@@ -91,10 +93,10 @@ private val MAX_ACTION_BUTTON_SIZE = 84.dp
 private const val ACTION_BUTTON_ICON_RATIO = 0.45f
 
 /** What the widget's main area shows - independently configurable from its action buttons. */
-enum class WidgetContent(val storageKey: String, val label: String) {
-    Stats("stats", "Sync status & device count"),
-    Bookmarks("bookmarks", "Bookmarked devices"),
-    RecentChanges("recent_changes", "Recent changes");
+enum class WidgetContent(val storageKey: String, @StringRes val labelRes: Int) {
+    Stats("stats", R.string.widget_content_stats),
+    Bookmarks("bookmarks", R.string.widget_content_bookmarks),
+    RecentChanges("recent_changes", R.string.widget_content_recent_changes);
 
     companion object {
         fun fromStorageOrNull(value: String?): WidgetContent? = entries.firstOrNull {
@@ -194,6 +196,7 @@ constructor(
                 val syncStatusText =
                     syncIssue?.message
                         ?: formatRelativeSyncTime(lastSuccessfulSyncAt, System.currentTimeMillis())
+                            .resolve(context)
 
                 val dashboardIntent =
                     Intent(context, MainActivity::class.java).apply {
@@ -225,9 +228,12 @@ constructor(
                                     textColor = GlanceTheme.colors.onSurface,
                                     title =
                                         when (config.content) {
-                                            WidgetContent.Stats -> "Nyetbox"
-                                            WidgetContent.Bookmarks -> "Bookmarks"
-                                            WidgetContent.RecentChanges -> "Recent changes"
+                                            WidgetContent.Stats ->
+                                                context.getString(R.string.app_name)
+                                            WidgetContent.Bookmarks ->
+                                                context.getString(R.string.widget_bookmarks)
+                                            WidgetContent.RecentChanges ->
+                                                context.getString(R.string.widget_recent_changes)
                                         },
                                 )
                             }
@@ -346,7 +352,10 @@ private fun StatsContent(
     val statusBlock: @Composable () -> Unit = {
         Column {
             Text(
-                text = if (offlineMode) "Offline" else "Synced",
+                text =
+                    LocalContext.current.getString(
+                        if (offlineMode) R.string.widget_offline else R.string.widget_synced
+                    ),
                 style =
                     TextStyle(
                         color = GlanceTheme.colors.onSurface,
@@ -379,7 +388,7 @@ private fun StatsContent(
                         ),
                 )
                 Text(
-                    text = "devices",
+                    text = LocalContext.current.getString(R.string.widget_devices),
                     style =
                         TextStyle(color = GlanceTheme.colors.onPrimaryContainer, fontSize = 12.sp),
                 )
@@ -412,7 +421,7 @@ private fun BookmarksContent(
     headerReserve: Dp,
 ) {
     if (bookmarks.isEmpty()) {
-        EmptyRow("No bookmarks yet")
+        EmptyRow(context.getString(R.string.widget_no_bookmarks_yet))
         return
     }
     val visible = bookmarks.take(visibleRowCount(size, headerReserve, bookmarks.size))
@@ -442,7 +451,7 @@ private fun RecentChangesContent(
     headerReserve: Dp,
 ) {
     if (changes.isEmpty()) {
-        EmptyRow("No recent changes")
+        EmptyRow(context.getString(R.string.widget_no_recent_changes))
         return
     }
     val visible = changes.take(visibleRowCount(size, headerReserve, changes.size))

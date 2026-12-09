@@ -1,6 +1,7 @@
 package dev.pschmitt.nyetbox.ui.devicedetail
 
 import android.content.Context
+import androidx.annotation.StringRes
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
@@ -87,7 +88,7 @@ const val CONNECTED_DEVICES_TAB_ENDPOINT_PATH = "__connected_devices__"
 private const val IP_ADDRESSES_ENDPOINT_PATH = NetBoxRef.IP_ADDRESSES_ENDPOINT_PATH
 private val ipAddressJson = Json { ignoreUnknownKeys = true }
 
-data class DeviceRelatedTab(val label: String, val endpointPath: String)
+data class DeviceRelatedTab(@StringRes val labelRes: Int, val endpointPath: String)
 
 data class InterfaceIpAddress(val id: Int, val address: String)
 
@@ -142,15 +143,18 @@ internal fun parseManufacturerId(rawJson: String): Int? {
 
 val DEVICE_RELATED_TABS =
     listOf(
-        DeviceRelatedTab("Journal", JOURNAL_TAB_ENDPOINT_PATH),
-        DeviceRelatedTab("Connected devices", CONNECTED_DEVICES_TAB_ENDPOINT_PATH),
-        DeviceRelatedTab("Interfaces", INTERFACES_TAB_ENDPOINT_PATH),
-        DeviceRelatedTab("Front ports", "api/dcim/front-ports/"),
-        DeviceRelatedTab("Rear ports", "api/dcim/rear-ports/"),
-        DeviceRelatedTab("Power ports", "api/dcim/power-ports/"),
-        DeviceRelatedTab("Console ports", "api/dcim/console-ports/"),
-        DeviceRelatedTab("Power outlets", "api/dcim/power-outlets/"),
-        DeviceRelatedTab("Module bays", "api/dcim/module-bays/"),
+        DeviceRelatedTab(R.string.device_related_tab_journal, JOURNAL_TAB_ENDPOINT_PATH),
+        DeviceRelatedTab(
+            R.string.device_related_tab_connected_devices,
+            CONNECTED_DEVICES_TAB_ENDPOINT_PATH,
+        ),
+        DeviceRelatedTab(R.string.device_related_tab_interfaces, INTERFACES_TAB_ENDPOINT_PATH),
+        DeviceRelatedTab(R.string.device_related_tab_front_ports, "api/dcim/front-ports/"),
+        DeviceRelatedTab(R.string.device_related_tab_rear_ports, "api/dcim/rear-ports/"),
+        DeviceRelatedTab(R.string.device_related_tab_power_ports, "api/dcim/power-ports/"),
+        DeviceRelatedTab(R.string.device_related_tab_console_ports, "api/dcim/console-ports/"),
+        DeviceRelatedTab(R.string.device_related_tab_power_outlets, "api/dcim/power-outlets/"),
+        DeviceRelatedTab(R.string.device_related_tab_module_bays, "api/dcim/module-bays/"),
     )
 
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -339,13 +343,22 @@ constructor(
      * hashing URLs, probing the file system and counting PDF pages while composing.
      */
     val documentMedia: StateFlow<DocumentMediaState> =
-        documentMediaFlow(documentsFlow, documentFilesVersion, fileDownloadRepository)
+        documentMediaFlow(
+                context,
+                documentsFlow,
+                documentFilesVersion,
+                fileDownloadRepository,
+            )
             .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), DocumentMediaState())
 
     private val journalEntriesFlow =
         journalEntryRepository
             .observeJournalEntries("api/dcim/devices/", deviceId)
-            .map { entries -> entries.mapNotNull { it.toJournalEntryUi() } }
+            .map { entries ->
+                entries.mapNotNull {
+                    it.toJournalEntryUi(context.getString(R.string.journal_kind_info))
+                }
+            }
             .flowOn(Dispatchers.Default)
 
     val journalEntries: StateFlow<List<JournalEntryUi>> =
@@ -487,12 +500,12 @@ constructor(
         if (settingsRepository.offlineMode.value) {
             // Only tell the user when they asked for a refresh (pull / menu), not for the silent
             // post-upload refresh.
-            if (showConfirmation) _errorMessage.value = OFFLINE_REFRESH_MESSAGE
+            if (showConfirmation) _errorMessage.value = OFFLINE_REFRESH_MESSAGE.resolve(context)
             return
         }
         viewModelScope.launch {
             if (shouldShowRefreshQueuedToast(showConfirmation, offlineMode = false)) {
-                _refreshToastMessage.value = REFRESH_QUEUED_TOAST
+                _refreshToastMessage.value = REFRESH_QUEUED_TOAST.resolve(context)
             }
             _isRefreshing.value = true
             val syncResult = targetedSyncEngine.sync(NetBoxRef.DEVICES_ENDPOINT_PATH, deviceId)
@@ -506,9 +519,10 @@ constructor(
             if (showConfirmation) {
                 _refreshToastMessage.value =
                     targetedSyncToast(
-                        primarySucceeded = syncResult.rootSucceeded,
-                        failureCount = syncResult.otherFailureCount,
-                    )
+                            primarySucceeded = syncResult.rootSucceeded,
+                            failureCount = syncResult.otherFailureCount,
+                        )
+                        .resolve(context)
             }
             refreshJournal()
             _isRefreshing.value = false

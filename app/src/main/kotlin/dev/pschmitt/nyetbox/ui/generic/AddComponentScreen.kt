@@ -1,5 +1,6 @@
 package dev.pschmitt.nyetbox.ui.generic
 
+import androidx.annotation.StringRes
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.PaddingValues
@@ -30,26 +31,26 @@ import dev.pschmitt.nyetbox.ui.directory.AppIcons
 
 /** NetBox component models that can be attached to a device. */
 data class DeviceComponentKind(
-    val label: String,
+    @StringRes val labelRes: Int,
     val endpointPath: String,
     val icon: ImageVector,
 )
 
 val deviceComponentKinds =
     listOf(
-        component("Interface", "api/dcim/interfaces/"),
-        component("Front port", "api/dcim/front-ports/"),
-        component("Rear port", "api/dcim/rear-ports/"),
-        component("Console port", "api/dcim/console-ports/"),
-        component("Power port", "api/dcim/power-ports/"),
-        component("Power outlet", "api/dcim/power-outlets/"),
-        component("Module bay", "api/dcim/module-bays/"),
-        component("Device bay", "api/dcim/device-bays/"),
-        component("Inventory item", "api/dcim/inventory-items/"),
+        component(R.string.generic_component_interface, "api/dcim/interfaces/"),
+        component(R.string.generic_component_front_port, "api/dcim/front-ports/"),
+        component(R.string.generic_component_rear_port, "api/dcim/rear-ports/"),
+        component(R.string.generic_component_console_port, "api/dcim/console-ports/"),
+        component(R.string.generic_component_power_port, "api/dcim/power-ports/"),
+        component(R.string.generic_component_power_outlet, "api/dcim/power-outlets/"),
+        component(R.string.generic_component_module_bay, "api/dcim/module-bays/"),
+        component(R.string.generic_component_device_bay, "api/dcim/device-bays/"),
+        component(R.string.generic_component_inventory_item, "api/dcim/inventory-items/"),
     )
 
-private fun component(label: String, endpointPath: String) =
-    DeviceComponentKind(label, endpointPath, AppIcons.forEndpointPath(endpointPath))
+private fun component(@StringRes labelRes: Int, endpointPath: String) =
+    DeviceComponentKind(labelRes, endpointPath, AppIcons.forEndpointPath(endpointPath))
 
 @Composable
 @OptIn(ExperimentalMaterial3Api::class)
@@ -87,15 +88,16 @@ fun AddComponentScreen(
                 )
             }
             items(deviceComponentKinds, key = DeviceComponentKind::endpointPath) { component ->
+                val componentLabel = stringResource(component.labelRes)
                 NyetboxCard(modifier = Modifier.padding(vertical = 4.dp)) {
                     NyetboxListItem(
                         leadingContent = { Icon(component.icon, contentDescription = null) },
-                        headlineContent = { Text(component.label) },
+                        headlineContent = { Text(componentLabel) },
                         supportingContent = {
                             Text(
                                 stringResource(
                                     R.string.generic_create_a_on_this_device,
-                                    component.label.lowercase(),
+                                    componentLabel.lowercase(),
                                 )
                             )
                         },

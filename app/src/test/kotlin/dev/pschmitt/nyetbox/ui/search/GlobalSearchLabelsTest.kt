@@ -8,7 +8,7 @@ class GlobalSearchLabelsTest {
     fun usesDirectoryLabelWhenAvailable() {
         assertEquals(
             "Device Type",
-            searchObjectTypeLabel("Device Types", "api/dcim/device-types/"),
+            searchObjectTypeLabel("Device Types", "api/dcim/device-types/", "Object"),
         )
     }
 
@@ -16,7 +16,7 @@ class GlobalSearchLabelsTest {
     fun humanizesEndpointModelWhenDirectoryHasNotLoaded() {
         assertEquals(
             "IP Address",
-            searchObjectTypeLabel(null, "api/ipam/ip-addresses/"),
+            searchObjectTypeLabel(null, "api/ipam/ip-addresses/", "Object"),
         )
     }
 
@@ -24,7 +24,7 @@ class GlobalSearchLabelsTest {
     fun preservesAcronymsWhenSingularizingLabels() {
         assertEquals(
             "MAC Address",
-            searchObjectTypeLabel("MAC Addresses", "api/ipam/ip-addresses/"),
+            searchObjectTypeLabel("MAC Addresses", "api/ipam/ip-addresses/", "Object"),
         )
     }
 }

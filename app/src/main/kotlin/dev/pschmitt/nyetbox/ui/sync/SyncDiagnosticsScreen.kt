@@ -62,6 +62,8 @@ import dev.pschmitt.nyetbox.sync.SyncRunPolicy
 import dev.pschmitt.nyetbox.sync.SyncRunRecord
 import dev.pschmitt.nyetbox.ui.common.NyetboxCard
 import dev.pschmitt.nyetbox.ui.common.SyncStatusCard
+import dev.pschmitt.nyetbox.ui.common.asString
+import dev.pschmitt.nyetbox.ui.common.textResolver
 import kotlinx.coroutines.delay
 
 /**
@@ -95,8 +97,10 @@ fun SyncDiagnosticsScreen(
             snackbarMessage = null
         }
     }
+    val resolver = remember(context) { context.textResolver() }
     val report = {
         overview.report(
+            text = resolver,
             appVersion = "${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})",
             lastSuccessfulSyncAt = lastSuccessfulSyncAt,
             nowMillis = System.currentTimeMillis(),
@@ -219,7 +223,7 @@ private fun PolicyCard() {
             )
             SyncRunPolicy.summary.forEach { line ->
                 Text(
-                    "• $line",
+                    stringResource(R.string.sync_policy_bullet, stringResource(line)),
                     style = MaterialTheme.typography.bodyMedium,
                     modifier = Modifier.padding(horizontal = 16.dp, vertical = 2.dp),
                 )
@@ -230,6 +234,8 @@ private fun PolicyCard() {
 
 @Composable
 private fun ScheduledSyncsCard(scheduled: List<ScheduledSync>, nowMillis: Long) {
+    val context = LocalContext.current
+    val resources = LocalResources.current
     NyetboxCard(modifier = Modifier.fillMaxWidth()) {
         Column(Modifier.padding(vertical = 8.dp)) {
             SectionHeader(
@@ -242,28 +248,42 @@ private fun ScheduledSyncsCard(scheduled: List<ScheduledSync>, nowMillis: Long) 
             scheduled.forEachIndexed { index, sync ->
                 if (index > 0) HorizontalDivider(Modifier.padding(horizontal = 16.dp))
                 Column(Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) {
-                    Text(sync.label, style = MaterialTheme.typography.titleSmall)
+                    Text(sync.label.asString(), style = MaterialTheme.typography.titleSmall)
                     Text(
                         buildList {
                                 add(sync.state.displayLabel())
                                 sync.nextRunAt?.let {
-                                    add("next ${formatSyncRelativeTime(it, nowMillis)}")
+                                    add(
+                                        resources.getString(
+                                            R.string.sync_scheduled_next,
+                                            formatSyncRelativeTime(it, nowMillis).resolve(context),
+                                        )
+                                    )
                                 }
-                                if (sync.attempts > 0) add("${sync.attempts} attempt(s)")
+                                if (sync.attempts > 0)
+                                    add(
+                                        resources.getString(
+                                            R.string.sync_scheduled_attempts,
+                                            sync.attempts,
+                                        )
+                                    )
                             }
                             .joinToString(" · "),
                         style = MaterialTheme.typography.bodyMedium,
                     )
                     if (sync.requirements.isNotEmpty()) {
                         Text(
-                            stringResource(R.string.sync_needs, sync.requirements.joinToString()),
+                            stringResource(
+                                R.string.sync_needs,
+                                sync.requirements.joinToString { it.resolve(context) },
+                            ),
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                     }
                     sync.lastStopReason?.let {
                         Text(
-                            stringResource(R.string.sync_last_stop, it),
+                            stringResource(R.string.sync_last_stop, it.asString()),
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
@@ -276,6 +296,8 @@ private fun ScheduledSyncsCard(scheduled: List<ScheduledSync>, nowMillis: Long) 
 
 @Composable
 private fun SyncRunRow(run: SyncRunRecord, nowMillis: Long) {
+    val context = LocalContext.current
+    val resources = LocalResources.current
     var expanded by rememberSaveable(run.id) { mutableStateOf(false) }
     val expandable = run.warnings.isNotEmpty() || (run.message?.length ?: 0) > 80
     NyetboxCard(
@@ -295,22 +317,27 @@ private fun SyncRunRow(run: SyncRunRecord, nowMillis: Long) {
             Spacer(Modifier.width(12.dp))
             Column(Modifier.weight(1f)) {
                 Text(
-                    "${run.trigger.label}: ${run.outcome.label()}",
+                    stringResource(
+                        R.string.sync_run_title,
+                        stringResource(run.trigger.labelRes),
+                        run.outcome.label().asString(),
+                    ),
                     style = MaterialTheme.typography.titleSmall,
                 )
                 Text(
                     buildList {
                             add(formatSyncTimestamp(run.startedAt))
-                            add(formatSyncRelativeTime(run.startedAt, nowMillis))
-                            if (run.attempt > 1) add("attempt ${run.attempt}")
+                            add(formatSyncRelativeTime(run.startedAt, nowMillis).resolve(context))
+                            if (run.attempt > 1)
+                                add(resources.getString(R.string.sync_run_attempt, run.attempt))
                         }
                         .joinToString(" · "),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
                 run.summaryLine()
-                    .takeIf { it.isNotEmpty() }
-                    ?.let { Text(it, style = MaterialTheme.typography.bodyMedium) }
+                    .takeIf { it.parts.isNotEmpty() }
+                    ?.let { Text(it.asString(), style = MaterialTheme.typography.bodyMedium) }
                 run.serverName?.let {
                     Text(
                         it,
@@ -361,15 +388,19 @@ private fun androidx.work.WorkInfo.State.displayLabel(): String =
 private fun copyToClipboard(context: Context, text: String) {
     context
         .getSystemService(ClipboardManager::class.java)
-        ?.setPrimaryClip(ClipData.newPlainText("Nyetbox sync report", text))
+        ?.setPrimaryClip(
+            ClipData.newPlainText(context.getString(R.string.sync_report_clip_label), text)
+        )
 }
 
 private fun shareReport(context: Context, text: String) {
     val send =
         Intent(Intent.ACTION_SEND).apply {
             type = "text/plain"
-            putExtra(Intent.EXTRA_SUBJECT, "Nyetbox sync diagnostics")
+            putExtra(Intent.EXTRA_SUBJECT, context.getString(R.string.sync_report_title))
             putExtra(Intent.EXTRA_TEXT, text)
         }
-    context.startActivity(Intent.createChooser(send, "Share sync report"))
+    context.startActivity(
+        Intent.createChooser(send, context.getString(R.string.sync_report_share_chooser))
+    )
 }

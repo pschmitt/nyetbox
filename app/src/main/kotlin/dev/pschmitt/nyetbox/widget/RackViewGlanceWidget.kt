@@ -144,14 +144,19 @@ constructor(
                                     startIcon = ImageProvider(R.drawable.ic_object_storage),
                                     iconColor = GlanceTheme.colors.primary,
                                     textColor = GlanceTheme.colors.onSurface,
-                                    title = config.rackLabel.ifBlank { "Rack view" },
+                                    title =
+                                        config.rackLabel.ifBlank {
+                                            context.getString(R.string.widget_rack_view)
+                                        },
                                 )
                             }
                         },
                 ) {
                     when {
-                        rackId == null -> EmptyState("No rack selected")
-                        blocks.isEmpty() -> EmptyState("No elevation data yet")
+                        rackId == null ->
+                            EmptyState(context.getString(R.string.widget_no_rack_selected))
+                        blocks.isEmpty() ->
+                            EmptyState(context.getString(R.string.widget_no_elevation_data_yet))
                         else ->
                             LazyColumn(modifier = GlanceModifier.fillMaxWidth()) {
                                 items(blocks) { block -> RackViewRow(context, block) }
@@ -272,7 +277,12 @@ private fun RackViewRow(context: Context, block: RackViewBlock) {
                                 GestureAction.DetailSpecific,
                                 GestureTarget(
                                     endpointPath = DEVICES_ENDPOINT_PATH,
-                                    label = firstSlot.deviceDisplay ?: "Device #$deviceId",
+                                    label =
+                                        firstSlot.deviceDisplay
+                                            ?: context.getString(
+                                                R.string.widget_device_number,
+                                                deviceId,
+                                            ),
                                     id = deviceId,
                                 ),
                             )
@@ -283,7 +293,9 @@ private fun RackViewRow(context: Context, block: RackViewBlock) {
         Box(modifier = chipModifier, contentAlignment = Alignment.CenterStart) {
             if (deviceId != null) {
                 Text(
-                    text = firstSlot.deviceDisplay ?: "Device #$deviceId",
+                    text =
+                        firstSlot.deviceDisplay
+                            ?: context.getString(R.string.widget_device_number, deviceId),
                     maxLines = 1,
                     style = TextStyle(color = RACK_DEVICE_TEXT_COLOR, fontSize = 12.sp),
                 )

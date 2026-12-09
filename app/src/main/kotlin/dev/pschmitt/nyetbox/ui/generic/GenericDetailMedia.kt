@@ -19,8 +19,9 @@ internal fun deviceTypePhotoItems(
             ImageViewerItem(
                 url = row.url,
                 title = stringResource(R.string.generic_of, row.label, itemTitle),
-                metadata = listOf("View" to row.label),
+                metadata = listOf(stringResource(R.string.media_metadata_view) to row.label),
                 canEdit = true,
+                photoKind = deviceTypePhotoUploadKind(row.label),
             )
         }
 }

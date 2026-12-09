@@ -50,11 +50,11 @@ class SyncNotifier @Inject constructor(@ApplicationContext private val context: 
         val channel =
             NotificationChannel(
                     CHANNEL_ID,
-                    "Background sync",
+                    context.getString(R.string.sync_notification_channel_name),
                     NotificationManager.IMPORTANCE_LOW,
                 )
                 .apply {
-                    description = "Shows background NetBox sync progress and failures"
+                    description = context.getString(R.string.sync_notification_channel_description)
                     setSound(null, null)
                     enableVibration(false)
                     enableLights(false)
@@ -94,7 +94,9 @@ class SyncNotifier @Inject constructor(@ApplicationContext private val context: 
      * is already in progress (promotion after the app was backgrounded mid-run), the notification
      * keeps showing its current step instead of resetting to [message].
      */
-    fun foregroundInfo(message: String = "Syncing NetBox data…"): ForegroundInfo {
+    fun foregroundInfo(
+        message: String = context.getString(R.string.sync_notification_syncing_netbox_data)
+    ): ForegroundInfo {
         val progress =
             lastProgress?.takeIf { syncActive } ?: SyncProgress(message, step = 0, totalSteps = 1)
         syncActive = true
@@ -143,15 +145,15 @@ class SyncNotifier @Inject constructor(@ApplicationContext private val context: 
                 PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
             )
 
+        val failureText = message ?: context.getString(R.string.sync_notification_couldnt_sync)
         val notification =
             NotificationCompat.Builder(context, CHANNEL_ID)
                 .setSmallIcon(R.drawable.ic_stat_sync_problem)
-                .setContentTitle("Background sync failed")
-                .setContentText(message ?: "Couldn't sync with NetBox - showing cached data")
-                .setStyle(
-                    NotificationCompat.BigTextStyle()
-                        .bigText(message ?: "Couldn't sync with NetBox - showing cached data")
+                .setContentTitle(
+                    context.getString(R.string.sync_notification_background_sync_failed)
                 )
+                .setContentText(failureText)
+                .setStyle(NotificationCompat.BigTextStyle().bigText(failureText))
                 .setPriority(NotificationCompat.PRIORITY_DEFAULT)
                 .setAutoCancel(true)
                 .setContentIntent(contentIntent)
@@ -162,7 +164,13 @@ class SyncNotifier @Inject constructor(@ApplicationContext private val context: 
 
     /** Shows an ongoing system-level progress notification while any sync attempt is running. */
     fun notifySyncStarted() {
-        notifySyncProgress(SyncProgress("Refreshing cached data…", step = 0, totalSteps = 1))
+        notifySyncProgress(
+            SyncProgress(
+                context.getString(R.string.sync_notification_refreshing_cached_data),
+                step = 0,
+                totalSteps = 1,
+            )
+        )
     }
 
     fun notifySyncProgress(progress: SyncProgress) {
@@ -175,7 +183,11 @@ class SyncNotifier @Inject constructor(@ApplicationContext private val context: 
     /** Keeps the ongoing notification visible while WorkManager waits before retrying. */
     fun notifySyncRetry(attempt: Int) {
         notifySyncProgress(
-            SyncProgress("Retrying sync (attempt $attempt)…", step = 0, totalSteps = 1)
+            SyncProgress(
+                context.getString(R.string.sync_notification_retrying, attempt),
+                step = 0,
+                totalSteps = 1,
+            )
         )
     }
 
@@ -209,7 +221,7 @@ class SyncNotifier @Inject constructor(@ApplicationContext private val context: 
 
     private fun postReconciliation(summary: ReconciliationSummary) {
         if (!notificationsAllowed()) return
-        val details = summary.details()
+        val details = summary.details(context)
         val openAppIntent =
             Intent(context, MainActivity::class.java).apply {
                 flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
@@ -225,8 +237,8 @@ class SyncNotifier @Inject constructor(@ApplicationContext private val context: 
         val notification =
             NotificationCompat.Builder(context, CHANNEL_ID)
                 .setSmallIcon(R.drawable.ic_stat_sync_problem)
-                .setContentTitle("NetBox changes uploaded")
-                .setContentText(summary.shortText())
+                .setContentTitle(context.getString(R.string.sync_notification_changes_uploaded))
+                .setContentText(summary.shortText(context))
                 .setStyle(NotificationCompat.BigTextStyle().bigText(details))
                 .setAutoCancel(true)
                 .setOnlyAlertOnce(true)
@@ -243,15 +255,27 @@ class SyncNotifier @Inject constructor(@ApplicationContext private val context: 
         if (events.isEmpty() || appInForeground || !notificationsAllowed()) return
         val details =
             events.take(MAX_CHANGE_DETAILS).joinToString("\n") {
-                "${it.actionLabel}: ${it.objectRepr}"
+                context.getString(
+                    R.string.sync_notification_change_detail,
+                    it.actionLabel,
+                    it.objectRepr,
+                )
             } +
                 if (events.size > MAX_CHANGE_DETAILS) {
-                    "\n…and ${events.size - MAX_CHANGE_DETAILS} more"
+                    "\n" +
+                        context.getString(
+                            R.string.sync_notification_and_more,
+                            events.size - MAX_CHANGE_DETAILS,
+                        )
                 } else {
                     ""
                 }
         val countLabel =
-            if (events.size == 1) "1 matching change" else "${events.size} matching changes"
+            context.resources.getQuantityString(
+                R.plurals.sync_notification_matching_changes,
+                events.size,
+                events.size,
+            )
         val openAppIntent =
             Intent(context, MainActivity::class.java).apply {
                 flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
@@ -266,7 +290,7 @@ class SyncNotifier @Inject constructor(@ApplicationContext private val context: 
         val notification =
             NotificationCompat.Builder(context, CHANNEL_ID)
                 .setSmallIcon(R.drawable.ic_stat_sync_problem)
-                .setContentTitle("NetBox changes detected")
+                .setContentTitle(context.getString(R.string.sync_notification_changes_detected))
                 .setContentText(countLabel)
                 .setStyle(NotificationCompat.BigTextStyle().bigText(details))
                 .setAutoCancel(true)
@@ -287,12 +311,12 @@ class SyncNotifier @Inject constructor(@ApplicationContext private val context: 
     private fun progressNotification(progress: SyncProgress) =
         NotificationCompat.Builder(context, CHANNEL_ID)
             .setSmallIcon(R.drawable.ic_stat_sync_problem)
-            .setContentTitle("Syncing data")
-            .setContentText(progress.notificationText())
+            .setContentTitle(context.getString(R.string.sync_notification_syncing_data))
+            .setContentText(progress.notificationText().resolve(context))
             .setStyle(
                 NotificationCompat.BigTextStyle()
-                    .bigText(progress.notificationText())
-                    .setSummaryText(progress.notificationSubText())
+                    .bigText(progress.notificationText().resolve(context))
+                    .setSummaryText(progress.notificationSubText().resolve(context))
             )
             .apply {
                 setProgress(
@@ -300,7 +324,7 @@ class SyncNotifier @Inject constructor(@ApplicationContext private val context: 
                     progress.step.coerceIn(0, progress.totalSteps.coerceAtLeast(1)),
                     false,
                 )
-                setSubText(progress.notificationSubText())
+                setSubText(progress.notificationSubText().resolve(context))
             }
             .setOngoing(true)
             .setOnlyAlertOnce(true)
@@ -318,18 +342,27 @@ class SyncNotifier @Inject constructor(@ApplicationContext private val context: 
     }
 }
 
-private fun ReconciliationSummary.shortText(): String =
+private fun ReconciliationSummary.shortText(context: Context): String =
     buildList {
-            if (created.isNotEmpty()) add("${created.size} item(s) created")
-            if (edited.isNotEmpty()) add("${edited.size} item(s) updated")
-            if (deleted.isNotEmpty()) add("${deleted.size} item(s) deleted")
+            if (created.isNotEmpty())
+                add(context.getString(R.string.sync_notification_items_created, created.size))
+            if (edited.isNotEmpty())
+                add(context.getString(R.string.sync_notification_items_updated, edited.size))
+            if (deleted.isNotEmpty())
+                add(context.getString(R.string.sync_notification_items_deleted, deleted.size))
         }
         .joinToString(", ")
 
-private fun ReconciliationSummary.details(): String =
+private fun ReconciliationSummary.details(context: Context): String =
     buildList {
-            created.forEach { add("Created: ${it.display} (#${it.id})") }
-            edited.forEach { add("Updated: ${it.display} (#${it.id})") }
-            deleted.forEach { add("Deleted: ${it.display} (#${it.id})") }
+            created.forEach {
+                add(context.getString(R.string.sync_notification_detail_created, it.display, it.id))
+            }
+            edited.forEach {
+                add(context.getString(R.string.sync_notification_detail_updated, it.display, it.id))
+            }
+            deleted.forEach {
+                add(context.getString(R.string.sync_notification_detail_deleted, it.display, it.id))
+            }
         }
         .joinToString("\n")

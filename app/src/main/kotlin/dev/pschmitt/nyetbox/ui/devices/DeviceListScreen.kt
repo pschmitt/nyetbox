@@ -110,7 +110,7 @@ fun DeviceListScreen(
             searchPlaceholder = stringResource(R.string.device_list_search_devices),
             onRefresh = viewModel::refresh,
             isRefreshing = isRefreshing,
-            loadingText = "Loading devices…",
+            loadingText = stringResource(R.string.device_list_loading_devices),
             emptyText = stringResource(R.string.device_list_no_devices_cached_yet_pull),
             createContentDescription = stringResource(R.string.device_list_create_device),
             onCreateClick = onCreateClick,

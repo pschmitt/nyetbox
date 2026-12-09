@@ -569,7 +569,7 @@ private fun CameraPreview(
             cameraSwitching = true
             onCameraReady(null)
             boundCamera.value = null
-            val available = availableCameraOptions(provider)
+            val available = availableCameraOptions(context, provider)
             onAvailableCameras(available)
             val activeCamera =
                 available.firstOrNull { it.id == selectedCameraId && it.lens == desiredLens }
@@ -822,7 +822,10 @@ private fun defaultRearCamera(
     return cameras.minByOrNull { abs(it.zoomRatio - targetZoom) }
 }
 
-private fun availableCameraOptions(provider: ProcessCameraProvider): List<ScannerCameraOption> {
+private fun availableCameraOptions(
+    context: Context,
+    provider: ProcessCameraProvider,
+): List<ScannerCameraOption> {
     val options =
         provider.availableCameraInfos
             .flatMap { info ->
@@ -870,7 +873,7 @@ private fun availableCameraOptions(provider: ProcessCameraProvider): List<Scanne
                         ScannerCameraOption(
                             id = "physical:$cameraId",
                             lens = ScannerLens.Back,
-                            label = "Rear lens",
+                            label = context.getString(R.string.scanner_rear_lens),
                             selector =
                                 // Pixel devices expose the ultrawide and wide sensors as physical
                                 // cameras behind one logical camera. CameraX applies this ID to the
@@ -887,7 +890,10 @@ private fun availableCameraOptions(provider: ProcessCameraProvider): List<Scanne
                             id = "logical:${camera2Info.cameraId}",
                             lens = lens,
                             label =
-                                if (lens == ScannerLens.Front) "Front camera" else "Back camera",
+                                context.getString(
+                                    if (lens == ScannerLens.Front) R.string.scanner_front_camera
+                                    else R.string.scanner_back_camera
+                                ),
                             selector = info.selector(),
                         )
                     )
@@ -895,7 +901,7 @@ private fun availableCameraOptions(provider: ProcessCameraProvider): List<Scanne
             }
             .distinctBy { it.id }
 
-    return labelRearCameraOptions(options)
+    return labelRearCameraOptions(context, options)
 }
 
 private fun CameraInfo.selector(physicalCameraId: String? = null): CameraSelector {
@@ -911,7 +917,10 @@ private fun CameraInfo.selector(physicalCameraId: String? = null): CameraSelecto
         .build()
 }
 
-private fun labelRearCameraOptions(options: List<ScannerCameraOption>): List<ScannerCameraOption> {
+private fun labelRearCameraOptions(
+    context: Context,
+    options: List<ScannerCameraOption>,
+): List<ScannerCameraOption> {
     val rear = options.filter { it.lens == ScannerLens.Back }
     if (rear.size <= 1) return options
 
@@ -934,7 +943,7 @@ private fun labelRearCameraOptions(options: List<ScannerCameraOption>): List<Sca
                     if (option.equivFocalLength != null && referenceFocal != null) {
                         formatZoomLabel(zoomRatio)
                     } else {
-                        "Rear ${index + 1}"
+                        context.getString(R.string.scanner_rear_n, index + 1)
                     }
                 option.id to (label to zoomRatio)
             }

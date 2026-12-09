@@ -35,6 +35,20 @@ import dev.pschmitt.nyetbox.ui.directory.AppIcons
 internal const val KEY_DETAILS_CARD_TITLE = "Details"
 internal const val KEY_LINKED_ITEMS_CARD_TITLE = "Linked items"
 
+/**
+ * The localized heading for a section/group row label. The `KEY_*` constants and
+ * [UNGROUPED_CUSTOM_FIELD_GROUP_LABEL] are stable identities compared in logic and tests; anything
+ * else is data (a custom-field group name) and shown as is.
+ */
+@Composable
+internal fun fieldSectionLabel(label: String): String =
+    when (label) {
+        KEY_DETAILS_CARD_TITLE -> stringResource(R.string.common_details)
+        KEY_CUSTOM_FIELDS_SECTION -> stringResource(R.string.generic_custom_fields)
+        UNGROUPED_CUSTOM_FIELD_GROUP_LABEL -> stringResource(R.string.generic_other)
+        else -> label
+    }
+
 internal fun visibleFieldRows(
     rows: List<FieldRow>,
     endpointPath: String,
@@ -87,12 +101,12 @@ private fun LazyListScope.detailCard(
     }
 }
 
-internal fun endpointModelLabel(endpointPath: String): String =
+internal fun endpointModelLabel(endpointPath: String, fallback: String): String =
     endpointPath
         .trimEnd('/')
         .substringAfterLast('/')
         .takeIf { it.isNotBlank() }
-        ?.let(Humanize::label) ?: "Details"
+        ?.let(Humanize::label) ?: fallback
 
 internal fun LazyListScope.fieldRow(
     row: FieldRow,
@@ -122,7 +136,7 @@ internal fun LazyListScope.fieldRow(
                     )
                     Spacer(Modifier.width(8.dp))
                     Text(
-                        row.label,
+                        fieldSectionLabel(row.label),
                         style = MaterialTheme.typography.titleMedium,
                         color = MaterialTheme.colorScheme.primary,
                     )
@@ -142,7 +156,7 @@ internal fun LazyListScope.fieldRow(
                     )
                     Spacer(Modifier.width(8.dp))
                     Text(
-                        row.label,
+                        fieldSectionLabel(row.label),
                         style = MaterialTheme.typography.titleSmall,
                         color = MaterialTheme.colorScheme.primary,
                     )

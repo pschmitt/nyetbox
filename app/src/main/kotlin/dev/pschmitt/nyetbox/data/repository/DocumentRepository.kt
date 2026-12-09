@@ -1,5 +1,8 @@
 package dev.pschmitt.nyetbox.data.repository
 
+import android.content.Context
+import dagger.hilt.android.qualifiers.ApplicationContext
+import dev.pschmitt.nyetbox.R
 import dev.pschmitt.nyetbox.data.db.NetBoxObjectEntity
 import dev.pschmitt.nyetbox.data.schema.documentTypePresentation
 import javax.inject.Inject
@@ -40,6 +43,7 @@ constructor(
     private val directoryRepository: DirectoryRepository,
     private val genericObjectRepository: GenericObjectRepository,
     private val pendingEditRepository: PendingEditRepository,
+    @ApplicationContext private val context: Context,
 ) {
     private val json = Json { ignoreUnknownKeys = true }
 
@@ -75,7 +79,9 @@ constructor(
     suspend fun delete(documentId: Int, offline: Boolean): Result<DeleteSubmission> {
         val endpointPath =
             directoryRepository.cachedModels().firstOrNull(::isDocumentsPluginModel)?.endpointPath
-                ?: return Result.failure(IllegalStateException("Documents plugin is unavailable"))
+                ?: return Result.failure(
+                    IllegalStateException(context.getString(R.string.documents_plugin_unavailable))
+                )
         return pendingEditRepository.deleteObject(endpointPath, documentId, offline)
     }
 
@@ -113,7 +119,7 @@ constructor(
         val documentType = documentTypeCandidates.firstNotNullOfOrNull { candidate ->
             candidate
                 .takeIf { it.any(Char::isLetter) }
-                ?.let { type -> documentTypePresentation(type)?.label ?: type }
+                ?.let { type -> documentTypePresentation(type)?.label?.resolve(context) ?: type }
         }
         val documentTypeValue = documentTypeCandidates.firstOrNull()
         return CachedDocumentWithTarget(

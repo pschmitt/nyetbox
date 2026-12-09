@@ -647,7 +647,12 @@ private fun SearchResultRow(
                     horizontalArrangement = Arrangement.spacedBy(6.dp),
                 ) {
                     ObjectTypeBadge(
-                        label = searchObjectTypeLabel(modelLabel, hit.endpointPath),
+                        label =
+                            searchObjectTypeLabel(
+                                modelLabel,
+                                hit.endpointPath,
+                                stringResource(R.string.common_object),
+                            ),
                         icon = icon,
                         color = typeColor,
                     )

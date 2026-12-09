@@ -84,10 +84,13 @@ private fun RackFaceOverview(
     onDeviceClick: (Int) -> Unit,
 ) {
     Column {
-        Text(face.label, style = MaterialTheme.typography.titleMedium)
+        Text(stringResource(face.labelRes), style = MaterialTheme.typography.titleMedium)
         if (slots.isEmpty()) {
             Text(
-                stringResource(R.string.generic_no_elevation_cached, face.label.lowercase()),
+                stringResource(
+                    R.string.generic_no_elevation_cached,
+                    stringResource(face.labelRes).lowercase(),
+                ),
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.padding(vertical = 8.dp),
             )

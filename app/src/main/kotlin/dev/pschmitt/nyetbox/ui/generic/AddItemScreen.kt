@@ -65,7 +65,7 @@ fun AddItemScreen(
                         appKey = "dcim",
                         appLabel = "DCIM",
                         modelKey = "devices",
-                        modelLabel = "Devices",
+                        modelLabel = stringResource(R.string.device_list_devices),
                         endpointPath = NetBoxRef.DEVICES_ENDPOINT_PATH,
                     )
                 )
@@ -74,7 +74,7 @@ fun AddItemScreen(
                         appKey = "dcim",
                         appLabel = "DCIM",
                         modelKey = "device-types",
-                        modelLabel = "Device types",
+                        modelLabel = stringResource(R.string.add_item_device_types),
                         endpointPath = NetBoxRef.DEVICE_TYPES_ENDPOINT_PATH,
                     )
                 )

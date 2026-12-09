@@ -1,5 +1,8 @@
 package dev.pschmitt.nyetbox.sync
 
+import androidx.annotation.StringRes
+import dev.pschmitt.nyetbox.R
+
 /**
  * When a sync runs and when it waits (NBC-454/NBC-455) - the single place that decides it, so the
  * worker, the status card and the diagnostics screen all tell the same story.
@@ -16,11 +19,15 @@ package dev.pschmitt.nyetbox.sync
  *   runs, it continues as a foreground service with a progress notification.
  */
 object SyncRunPolicy {
-    const val BATTERY_SAVER_REASON = "Battery Saver is on"
-    const val BATTERY_LOW_REASON = "Battery is low"
+    @get:StringRes val BATTERY_SAVER_REASON = R.string.sync_policy_battery_saver_is_on
+    @get:StringRes val BATTERY_LOW_REASON = R.string.sync_policy_battery_is_low
 
-    /** Why an automatic sync must wait, or null when it may start now. */
-    fun deferralReason(powerSaveMode: Boolean, batteryLow: Boolean): String? =
+    /**
+     * Why an automatic sync must wait (a string resource id, resolved when it is recorded in the
+     * history), or null when it may start now.
+     */
+    @StringRes
+    fun deferralReason(powerSaveMode: Boolean, batteryLow: Boolean): Int? =
         when {
             powerSaveMode -> BATTERY_SAVER_REASON
             batteryLow -> BATTERY_LOW_REASON
@@ -28,12 +35,13 @@ object SyncRunPolicy {
         }
 
     /** Plain-language summary for the diagnostics screen. */
-    val summary: List<String> =
+    @get:StringRes
+    val summary: List<Int> =
         listOf(
-            "Every sync waits for a network that matches your network settings.",
-            "Automatic syncs wait while Battery Saver is on or the battery is low, then retry.",
-            "\"Sync now\" and pull-to-refresh always start right away.",
-            "A sync that has started is never stopped because of the battery.",
-            "If you leave the app during a sync, it continues with a progress notification.",
+            R.string.sync_policy_summary_network,
+            R.string.sync_policy_summary_automatic,
+            R.string.sync_policy_summary_manual,
+            R.string.sync_policy_summary_started,
+            R.string.sync_policy_summary_background,
         )
 }

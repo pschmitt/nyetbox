@@ -1,6 +1,7 @@
 package dev.pschmitt.nyetbox.ui.dashboard
 
 import dev.pschmitt.nyetbox.ui.common.formatRelativeSyncTime
+import dev.pschmitt.nyetbox.ui.common.text
 import java.util.concurrent.TimeUnit
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -35,7 +36,7 @@ class DashboardSyncPresentationTest {
 
     @Test
     fun `relative sync time reports never synced`() {
-        assertEquals("Never synced yet", formatRelativeSyncTime(null, nowMillis = 1_000L))
+        assertEquals("Never synced yet", formatRelativeSyncTime(null, nowMillis = 1_000L).text())
     }
 
     @Test
@@ -43,7 +44,7 @@ class DashboardSyncPresentationTest {
         val now = 1_000_000L
         assertEquals(
             "Last synced just now",
-            formatRelativeSyncTime(now - TimeUnit.SECONDS.toMillis(30), now),
+            formatRelativeSyncTime(now - TimeUnit.SECONDS.toMillis(30), now).text(),
         )
     }
 
@@ -52,7 +53,7 @@ class DashboardSyncPresentationTest {
         val now = 1_000_000L
         assertEquals(
             "Last synced 5m ago",
-            formatRelativeSyncTime(now - TimeUnit.MINUTES.toMillis(5), now),
+            formatRelativeSyncTime(now - TimeUnit.MINUTES.toMillis(5), now).text(),
         )
     }
 
@@ -61,7 +62,7 @@ class DashboardSyncPresentationTest {
         val now = 1_000_000L
         assertEquals(
             "Last synced 3h ago",
-            formatRelativeSyncTime(now - TimeUnit.HOURS.toMillis(3), now),
+            formatRelativeSyncTime(now - TimeUnit.HOURS.toMillis(3), now).text(),
         )
     }
 
@@ -70,7 +71,7 @@ class DashboardSyncPresentationTest {
         val now = 1_000_000L
         assertEquals(
             "Last synced 2d ago",
-            formatRelativeSyncTime(now - TimeUnit.DAYS.toMillis(2), now),
+            formatRelativeSyncTime(now - TimeUnit.DAYS.toMillis(2), now).text(),
         )
     }
 }

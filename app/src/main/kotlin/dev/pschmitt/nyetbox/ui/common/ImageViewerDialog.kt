@@ -86,6 +86,8 @@ data class ImageViewerItem(
     val sourceLabel: String? = null,
     val metadataLinks: List<ImageViewerMetadataLink> = emptyList(),
     val canEdit: Boolean = false,
+    /** Which device-type photo this is (identity for the edit action), when it is one. */
+    val photoKind: MediaUploadKind? = null,
     /**
      * When set, this item is a local PDF document rather than a remote image - only its first page
      * is rendered (see [renderPdfPage]), with [ImageViewerDialog.onOpenExternally] offered for

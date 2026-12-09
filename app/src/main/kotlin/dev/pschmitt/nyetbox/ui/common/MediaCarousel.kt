@@ -1,5 +1,6 @@
 package dev.pschmitt.nyetbox.ui.common
 
+import android.content.Context
 import android.graphics.Bitmap
 import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -440,7 +441,7 @@ private fun DocumentTypeBadge(rawType: String) {
                 contentDescription = null,
                 modifier = Modifier.size(12.dp),
             )
-            Text(presentation.label, style = MaterialTheme.typography.labelSmall)
+            Text(presentation.label.asString(), style = MaterialTheme.typography.labelSmall)
         }
     }
 }
@@ -464,17 +465,34 @@ private fun CachedDocumentBadge() {
     }
 }
 
-fun ImageAttachmentEntity.toImageViewerItem(sourceLabel: String? = null): ImageViewerItem {
-    val title = displayName()
+fun ImageAttachmentEntity.toImageViewerItem(
+    context: Context,
+    sourceLabel: String? = null,
+): ImageViewerItem {
+    val title = displayName(context)
     val metadata = buildList {
-        if (!description.isNullOrBlank()) add("Description" to description)
-        if (imageWidth != null && imageHeight != null) {
-            add("Dimensions" to "$imageWidth × $imageHeight")
+        if (!description.isNullOrBlank()) {
+            add(context.getString(R.string.media_metadata_description) to description)
         }
-        created?.takeIf { it.isNotBlank() }?.let { add("Created" to formatNetBoxDateTime(it)) }
+        if (imageWidth != null && imageHeight != null) {
+            add(
+                context.getString(R.string.media_metadata_dimensions) to
+                    "$imageWidth × $imageHeight"
+            )
+        }
+        created
+            ?.takeIf { it.isNotBlank() }
+            ?.let {
+                add(context.getString(R.string.media_metadata_created) to formatNetBoxDateTime(it))
+            }
         lastUpdated
             ?.takeIf { it.isNotBlank() && it != created }
-            ?.let { add("Last updated" to formatNetBoxDateTime(it)) }
+            ?.let {
+                add(
+                    context.getString(R.string.media_metadata_last_updated) to
+                        formatNetBoxDateTime(it)
+                )
+            }
     }
     val url = imageUrl.orEmpty()
     return ImageViewerItem(
@@ -485,31 +503,42 @@ fun ImageAttachmentEntity.toImageViewerItem(sourceLabel: String? = null): ImageV
     )
 }
 
-fun ImageAttachmentEntity.displayName(): String =
+fun ImageAttachmentEntity.displayName(context: Context): String =
     name?.takeIf { it.isNotBlank() }
         ?: display?.takeIf { it.isNotBlank() }
-        ?: "Image attachment #$id"
+        ?: context.getString(R.string.media_image_attachment_number, id)
+
+@Composable fun ImageAttachmentEntity.displayName(): String = displayName(LocalContext.current)
 
 /**
  * Builds a viewer entry for [this] document when it's a cached, readable PDF - `null` for anything
  * else (not yet cached locally, or not a PDF), in which case the caller falls back to
  * opening/downloading it externally instead of showing it in [ImageViewerDialog].
  */
-fun CachedDocument.toDocumentViewerItem(localFile: File?): ImageViewerItem? {
+fun CachedDocument.toDocumentViewerItem(context: Context, localFile: File?): ImageViewerItem? {
     if (localFile == null || !looksLikePdf(localFile, filename, documentUrl)) return null
     val pageCount = pdfPageCount(localFile, filename, documentUrl)
     val metadata = buildList {
         documentType?.let { type ->
-            documentTypePresentation(type)?.let { add("Type" to it.label) }
+            documentTypePresentation(type)?.let {
+                add(context.getString(R.string.media_metadata_type) to it.label.resolve(context))
+            }
         }
-        if (pageCount != null && pageCount > 1) add("Pages" to "1 of $pageCount")
-        if (!comments.isNullOrBlank()) add("Comments" to comments)
+        if (pageCount != null && pageCount > 1) {
+            add(
+                context.getString(R.string.media_metadata_pages) to
+                    context.getString(R.string.media_metadata_pages_value, pageCount)
+            )
+        }
+        if (!comments.isNullOrBlank()) {
+            add(context.getString(R.string.media_metadata_comments) to comments)
+        }
     }
     return ImageViewerItem(
         url = "",
         title = name,
         metadata = metadata,
-        sourceLabel = "Document",
+        sourceLabel = context.getString(R.string.media_source_document),
         pdfFile = localFile,
     )
 }

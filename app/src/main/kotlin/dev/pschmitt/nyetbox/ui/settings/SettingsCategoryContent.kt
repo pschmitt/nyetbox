@@ -30,11 +30,14 @@ import dev.pschmitt.nyetbox.R
 import dev.pschmitt.nyetbox.data.db.NetBoxModelEntity
 import dev.pschmitt.nyetbox.data.db.NetBoxObjectEntity
 import dev.pschmitt.nyetbox.data.repository.*
+import dev.pschmitt.nyetbox.sync.SyncItemKind
 import dev.pschmitt.nyetbox.sync.SyncOverview
 import dev.pschmitt.nyetbox.sync.SyncProgress
 import dev.pschmitt.nyetbox.ui.common.RotatingSyncIcon
 import dev.pschmitt.nyetbox.ui.common.SyncIssueCard
 import dev.pschmitt.nyetbox.ui.common.SyncStatusCard
+import dev.pschmitt.nyetbox.ui.common.UiText
+import dev.pschmitt.nyetbox.ui.common.asString
 import dev.pschmitt.nyetbox.ui.common.iconForGestureAction
 import kotlinx.coroutines.flow.Flow
 
@@ -48,11 +51,11 @@ internal fun formatBytes(bytes: Long): String =
 
 /**
  * The "Cached data" row's supporting text: live attachment-download progress (NBC-331) while the
- * sync's attachment phase (see `OfflineSyncRepository.syncAttachments`'s `itemLabel =
- * "images/documents"`) is running, prepended to the usual cache totals - falling back to just the
- * cache totals once that phase finishes (or the sync fails), since `SettingsViewModel` refreshes
- * those totals as soon as `isSyncing` goes false. Takes plain values rather than the whole
- * [SettingsCategoryState] so it stays trivially unit-testable.
+ * sync's attachment phase (see `OfflineSyncRepository.syncAttachments`'s
+ * [SyncItemKind.ImagesDocuments]) is running, prepended to the usual cache totals - falling back to
+ * just the cache totals once that phase finishes (or the sync fails), since `SettingsViewModel`
+ * refreshes those totals as soon as `isSyncing` goes false. Takes plain values rather than the
+ * whole [SettingsCategoryState] so it stays trivially unit-testable.
  */
 internal fun cachedDataSupportingText(
     isSyncing: Boolean,
@@ -62,21 +65,34 @@ internal fun cachedDataSupportingText(
     cachedImageCount: Int,
     persistentCacheFiles: Int,
     persistentCacheBytes: Long,
-): String {
+): UiText {
     val liveAttachmentProgress =
-        if (isSyncing && syncProgress?.itemLabel == "images/documents") {
+        if (isSyncing && syncProgress?.itemKind == SyncItemKind.ImagesDocuments) {
             val completed = syncProgress.itemCompleted ?: 0
             val total = syncProgress.itemTotal ?: 0
             val bytes = formatBytes(syncProgress.bytesDownloaded ?: 0L)
-            "Downloading images and documents… $completed of $total · $bytes downloaded\n"
+            UiText.Resource(
+                R.string.settings_cached_downloading_progress,
+                listOf(completed, total, bytes),
+            )
         } else {
-            ""
+            null
         }
-    return liveAttachmentProgress +
-        "$cachedDeviceCount devices · $cachedObjectCount other objects · " +
-        "$cachedImageCount image records\n" +
-        "$persistentCacheFiles downloaded files · ${formatBytes(persistentCacheBytes)}\n" +
-        "Downloaded images and documents are kept in app storage for offline use and are not temporary Android cache files."
+    return UiText.Joined(
+        listOfNotNull(
+            liveAttachmentProgress,
+            UiText.Resource(
+                R.string.settings_cached_totals,
+                listOf(cachedDeviceCount, cachedObjectCount, cachedImageCount),
+            ),
+            UiText.Resource(
+                R.string.settings_cached_files,
+                listOf(persistentCacheFiles, formatBytes(persistentCacheBytes)),
+            ),
+            UiText.Resource(R.string.settings_cached_storage_note),
+        ),
+        "\n",
+    )
 }
 
 private const val MAX_NAV_BAR_ITEMS = 5
@@ -338,8 +354,9 @@ private fun BackupSettingsContent(
                 headlineContent = { Text(stringResource(R.string.settings_backup_directory)) },
                 supportingContent = {
                     Text(
-                        state.scheduledBackupFolderUri?.let { "Directory selected" }
-                            ?: stringResource(R.string.settings_not_configured)
+                        state.scheduledBackupFolderUri?.let {
+                            stringResource(R.string.settings_directory_selected)
+                        } ?: stringResource(R.string.settings_not_configured)
                     )
                 },
                 trailingContent = {
@@ -742,14 +759,15 @@ private fun SyncSettingsContent(
                 supportingContent = {
                     Text(
                         cachedDataSupportingText(
-                            isSyncing = state.isSyncing,
-                            syncProgress = state.syncProgress,
-                            cachedDeviceCount = state.cachedDeviceCount,
-                            cachedObjectCount = state.cachedObjectCount,
-                            cachedImageCount = state.cachedImageCount,
-                            persistentCacheFiles = state.persistentCacheFiles,
-                            persistentCacheBytes = state.persistentCacheBytes,
-                        )
+                                isSyncing = state.isSyncing,
+                                syncProgress = state.syncProgress,
+                                cachedDeviceCount = state.cachedDeviceCount,
+                                cachedObjectCount = state.cachedObjectCount,
+                                cachedImageCount = state.cachedImageCount,
+                                persistentCacheFiles = state.persistentCacheFiles,
+                                persistentCacheBytes = state.persistentCacheBytes,
+                            )
+                            .asString()
                     )
                 },
             )
@@ -1433,7 +1451,7 @@ private fun AboutSettingsContent(serverVersion: String?, onShowLibraries: () -> 
             SettingsListItem(
                 leadingContent = { Icon(Icons.Default.Apps, contentDescription = null) },
                 headlineContent = { Text(stringResource(R.string.settings_build_type)) },
-                supportingContent = { Text(aboutBuildTypeLabel(BuildConfig.DEBUG)) },
+                supportingContent = { Text(aboutBuildTypeLabel(BuildConfig.DEBUG).asString()) },
             )
         }
         SettingsGroupCard(
@@ -1476,8 +1494,8 @@ private fun AboutSettingsContent(serverVersion: String?, onShowLibraries: () -> 
     }
 }
 
-internal fun aboutBuildTypeLabel(isDebug: Boolean): String =
-    if (isDebug) "Debug build" else "Release build"
+internal fun aboutBuildTypeLabel(isDebug: Boolean): UiText =
+    UiText.Resource(if (isDebug) R.string.settings_debug_build else R.string.settings_release_build)
 
 @Composable
 private fun ExternalLinkRow(

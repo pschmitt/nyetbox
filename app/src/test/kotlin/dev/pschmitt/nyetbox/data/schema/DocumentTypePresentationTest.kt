@@ -1,27 +1,28 @@
 package dev.pschmitt.nyetbox.data.schema
 
+import dev.pschmitt.nyetbox.ui.common.text
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Test
 
 class DocumentTypePresentationTest {
+    private fun present(type: String?) =
+        documentTypePresentation(type)?.let { it.key to it.label.text() }
+
     @Test
     fun knownPurchaseOrderVariantsUseTheReadableLabel() {
-        val expected = DocumentTypePresentation("purchaseorder", "Purchase order")
+        val expected = "purchaseorder" to "Purchase order"
 
-        assertEquals(expected, documentTypePresentation("purchaseorder"))
-        assertEquals(expected, documentTypePresentation("Purchaseorder"))
-        assertEquals(expected, documentTypePresentation("purchase-order"))
-        assertEquals(expected, documentTypePresentation("Purchase Order"))
+        assertEquals(expected, present("purchaseorder"))
+        assertEquals(expected, present("Purchaseorder"))
+        assertEquals(expected, present("purchase-order"))
+        assertEquals(expected, present("Purchase Order"))
     }
 
     @Test
     fun camelCaseAndUnknownTypesRemainReadable() {
-        assertEquals(
-            DocumentTypePresentation("warrantycard", "Warranty card"),
-            documentTypePresentation("warrantyCard"),
-        )
-        assertEquals(DocumentTypePresentation("other", "Other"), documentTypePresentation("other"))
+        assertEquals("warrantycard" to "Warranty card", present("warrantyCard"))
+        assertEquals("other" to "Other", present("other"))
     }
 
     @Test

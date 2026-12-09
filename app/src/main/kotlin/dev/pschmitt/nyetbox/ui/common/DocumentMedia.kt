@@ -1,5 +1,6 @@
 package dev.pschmitt.nyetbox.ui.common
 
+import android.content.Context
 import dev.pschmitt.nyetbox.data.repository.CachedDocument
 import dev.pschmitt.nyetbox.data.repository.FileDownloadRepository
 import java.io.File
@@ -26,15 +27,17 @@ data class DocumentMediaState(
  * re-resolves (e.g. after an on-demand download finished) without the documents changing.
  */
 fun documentMediaFlow(
+    context: Context,
     documents: Flow<List<CachedDocument>>,
     refreshTrigger: Flow<Int>,
     fileDownloadRepository: FileDownloadRepository,
 ): Flow<DocumentMediaState> =
     combine(documents, refreshTrigger) { docs, _ -> docs }
-        .map { docs -> resolveDocumentMedia(docs, fileDownloadRepository::persistentFile) }
+        .map { docs -> resolveDocumentMedia(context, docs, fileDownloadRepository::persistentFile) }
         .flowOn(Dispatchers.IO)
 
 internal fun resolveDocumentMedia(
+    context: Context,
     documents: List<CachedDocument>,
     persistentFile: (url: String, filename: String) -> File?,
 ): DocumentMediaState {
@@ -43,7 +46,7 @@ internal fun resolveDocumentMedia(
     documents.forEach { document ->
         val file = document.documentUrl?.let { persistentFile(it, document.filename) }
         if (file != null) localFiles[document.id] = file
-        document.toDocumentViewerItem(file)?.let { viewerItems[document] = it }
+        document.toDocumentViewerItem(context, file)?.let { viewerItems[document] = it }
     }
     return DocumentMediaState(localFiles, viewerItems)
 }

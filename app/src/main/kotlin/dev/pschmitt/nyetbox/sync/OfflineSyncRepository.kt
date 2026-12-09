@@ -1,5 +1,9 @@
 package dev.pschmitt.nyetbox.sync
 
+import android.content.Context
+import androidx.annotation.StringRes
+import dagger.hilt.android.qualifiers.ApplicationContext
+import dev.pschmitt.nyetbox.R
 import dev.pschmitt.nyetbox.data.db.CacheDatabaseManager
 import dev.pschmitt.nyetbox.data.db.SyncStateDao
 import dev.pschmitt.nyetbox.data.db.SyncStateEntity
@@ -28,6 +32,7 @@ import dev.pschmitt.nyetbox.data.repository.isFilterRejection
 import dev.pschmitt.nyetbox.data.repository.permanentHttpCode
 import dev.pschmitt.nyetbox.data.repository.rackElevationSvgCacheKey
 import dev.pschmitt.nyetbox.data.schema.NetBoxRef
+import dev.pschmitt.nyetbox.ui.common.UiText
 import java.io.IOException
 import java.time.Instant
 import java.time.temporal.ChronoUnit
@@ -75,11 +80,17 @@ class SyncPassException(
     cause: Throwable,
 ) : Exception(message, cause)
 
+/** What the item counter of a [SyncProgress] counts (identity for logic, label for display). */
+enum class SyncItemKind(@StringRes val labelRes: Int) {
+    Models(R.string.sync_item_kind_models),
+    ImagesDocuments(R.string.sync_item_kind_images_documents),
+}
+
 data class SyncProgress(
     val message: String,
     val step: Int,
     val totalSteps: Int,
-    val itemLabel: String? = null,
+    val itemKind: SyncItemKind? = null,
     val itemCompleted: Int? = null,
     val itemTotal: Int? = null,
     /**
@@ -99,28 +110,37 @@ data class SyncProgress(
     val isFullSync: Boolean = false,
 )
 
-internal fun SyncProgress.itemProgressText(): String? =
-    if (itemLabel != null && itemCompleted != null && itemTotal != null && itemTotal >= 0) {
-        "$itemCompleted of $itemTotal $itemLabel"
+internal fun SyncProgress.itemProgressText(): UiText? =
+    if (itemKind != null && itemCompleted != null && itemTotal != null && itemTotal >= 0) {
+        UiText.Resource(
+            R.string.sync_item_progress,
+            listOf(itemCompleted, itemTotal, UiText.Resource(itemKind.labelRes)),
+        )
     } else {
         null
     }
 
-internal fun SyncProgress.notificationSubText(): String =
-    buildList {
-            add(if (isFullSync) "Full sync" else "Quick sync")
-            add("${step.coerceIn(0, totalSteps.coerceAtLeast(1))}/${totalSteps.coerceAtLeast(1)}")
+internal fun SyncProgress.notificationSubText(): UiText =
+    UiText.Joined(
+        buildList {
+            add(
+                UiText.Resource(
+                    if (isFullSync) R.string.sync_progress_full_sync
+                    else R.string.sync_progress_quick_sync
+                )
+            )
+            add(
+                UiText.Raw(
+                    "${step.coerceIn(0, totalSteps.coerceAtLeast(1))}/${totalSteps.coerceAtLeast(1)}"
+                )
+            )
             itemProgressText()?.let(::add)
-        }
-        .joinToString(" · ")
+        },
+        " · ",
+    )
 
-internal fun SyncProgress.notificationText(): String = buildString {
-    append(message)
-    itemProgressText()?.let {
-        append('\n')
-        append(it)
-    }
-}
+internal fun SyncProgress.notificationText(): UiText =
+    UiText.Joined(listOfNotNull(UiText.Raw(message), itemProgressText()), "\n")
 
 /**
  * How long a cache is allowed to rely on incremental (`last_updated`-filtered) syncs before the
@@ -258,6 +278,7 @@ constructor(
     private val syncIssueReporter: SyncIssueReporter,
     private val cacheDatabaseManager: CacheDatabaseManager,
     private val syncStateDao: SyncStateDao,
+    @ApplicationContext private val context: Context,
 ) {
     private val json = Json { ignoreUnknownKeys = true }
 
@@ -328,35 +349,44 @@ constructor(
             if (error is CancellationException) throw error
             failureCount.incrementAndGet()
             syncIssueReporter.report(
-                "$scope: ${error.message ?: error::class.simpleName ?: "failed"}"
+                "$scope: ${error.message ?: error::class.simpleName ?: context.getString(R.string.sync_failed_fallback)}"
             )
             if (error.isRetryableSyncFailure()) retryableFailure.compareAndSet(null, error)
         }
 
         val result = runCatching {
             // Resolve queued edits before the normal cache refresh can replace their local view.
-            reportProgress("Uploading queued edits…")
+            reportProgress(context.getString(R.string.sync_step_uploading_queued_edits))
             val pendingResult = pendingEditRepository.syncPending()
-            pendingResult.retryableFailure?.let { recordFailure("Queued mutation sync", it) }
-            reportProgress("Syncing dashboard data…")
-            dashboardRepository.refresh().onFailure { recordFailure("Dashboard sync", it) }
-            reportProgress("Syncing custom-field definitions…")
-            customFieldRepository.refresh().onFailure { recordFailure("Custom-field sync", it) }
+            pendingResult.retryableFailure?.let {
+                recordFailure(context.getString(R.string.sync_scope_queued_mutation), it)
+            }
+            reportProgress(context.getString(R.string.sync_step_dashboard))
+            dashboardRepository.refresh().onFailure {
+                recordFailure(context.getString(R.string.sync_scope_dashboard), it)
+            }
+            reportProgress(context.getString(R.string.sync_step_custom_fields))
+            customFieldRepository.refresh().onFailure {
+                recordFailure(context.getString(R.string.sync_scope_custom_field), it)
+            }
 
-            reportProgress("Syncing devices…")
+            reportProgress(context.getString(R.string.sync_step_devices))
             val (deviceResult, deviceFetchWasFull) = syncDevicesIncrementally(isFullSyncPass)
             val deviceStats = deviceResult.getOrNull()
             val devices =
                 deviceStats?.upserted
                     ?: run {
-                        recordFailure("Device sync", deviceResult.exceptionOrNull()!!)
+                        recordFailure(
+                            context.getString(R.string.sync_scope_device),
+                            deviceResult.exceptionOrNull()!!,
+                        )
                         0
                     }
             if (deviceStats != null && shouldPruneAfterFetch(deviceFetchWasFull, deviceStats)) {
                 deviceRepository.pruneStale(passStartedAt)
             }
 
-            reportProgress("Syncing device types…")
+            reportProgress(context.getString(R.string.sync_step_device_types))
             deviceRepository
                 .cachedDevices()
                 .asSequence()
@@ -372,7 +402,10 @@ constructor(
                         if (isFullSyncPass) deviceTypeRepository.refresh(deviceTypeId).map {}
                         else deviceTypeRepository.ensureCached(deviceTypeId)
                     result.onFailure { error ->
-                        recordFailure("Device type $deviceTypeId sync", error)
+                        recordFailure(
+                            context.getString(R.string.sync_scope_device_type, deviceTypeId),
+                            error,
+                        )
                     }
                 }
 
@@ -381,10 +414,12 @@ constructor(
             // ~100+ probe requests to re-learn something that almost never changes, so incremental
             // passes reuse the existing cache and only full passes (or an empty cache) re-discover.
             if (shouldRediscoverDirectory(isFullSyncPass, directoryRepository.cachedModelCount())) {
-                reportProgress("Discovering NetBox models…")
-                directoryRepository.refresh().onFailure { recordFailure("Directory sync", it) }
+                reportProgress(context.getString(R.string.sync_step_discovering_models))
+                directoryRepository.refresh().onFailure {
+                    recordFailure(context.getString(R.string.sync_scope_directory), it)
+                }
             } else {
-                reportProgress("Using cached model directory…")
+                reportProgress(context.getString(R.string.sync_step_cached_directory))
             }
 
             val models = directoryRepository.cachedModels()
@@ -405,7 +440,8 @@ constructor(
                 }
             }
 
-            val modelsProgress = reportProgress("Syncing ${syncableModels.size} NetBox models…")
+            val modelsProgress =
+                reportProgress(context.getString(R.string.sync_step_models, syncableModels.size))
             val modelsCompleted = AtomicInteger(0)
             val genericObjectsTotal = AtomicInteger(0)
             // Changed-this-pass count for cables specifically, so the topology step below
@@ -426,7 +462,7 @@ constructor(
                             "last attempt (retried after the next full-sync interval or a manual sync)"
                     onProgress(
                         modelsProgress.copy(
-                            itemLabel = "models",
+                            itemKind = SyncItemKind.Models,
                             itemCompleted = modelsCompleted.incrementAndGet(),
                             itemTotal = syncableModels.size,
                         )
@@ -459,13 +495,16 @@ constructor(
                                 "${model.endpointPath} unavailable (HTTP $code), skipped until the " +
                                     "next full-sync interval"
                         } else {
-                            recordFailure("${model.endpointPath} sync", error)
+                            recordFailure(
+                                context.getString(R.string.sync_scope_endpoint, model.endpointPath),
+                                error,
+                            )
                         }
                     },
                 )
                 onProgress(
                     modelsProgress.copy(
-                        itemLabel = "models",
+                        itemKind = SyncItemKind.Models,
                         itemCompleted = modelsCompleted.incrementAndGet(),
                         itemTotal = syncableModels.size,
                     )
@@ -480,15 +519,15 @@ constructor(
                 attemptedModels.get() >= 3 && permanentlyFailedModels.get() == attemptedModels.get()
             ) {
                 recordFailure(
-                    "Model sync",
+                    context.getString(R.string.sync_scope_model),
                     IllegalStateException(
-                        "Every model endpoint was refused (HTTP 401/403/404) - check the API token"
+                        context.getString(R.string.sync_every_model_endpoint_refused)
                     ),
                 )
             }
             val genericObjects = genericObjectsTotal.get()
 
-            reportProgress("Syncing rack elevations…")
+            reportProgress(context.getString(R.string.sync_step_rack_elevations))
             val racks = genericObjectRepository.cachedObjects(NetBoxRef.RACKS_ENDPOINT_PATH)
             // NBC-432: an elevation only changes when the rack itself changes or a device in it is
             // (re)placed/removed - both bump last_updated, which the incremental fetches above
@@ -509,10 +548,16 @@ constructor(
                     rackDataChanged.getValue(rack.id) || !rackElevationRepository.hasCached(rack.id)
                 if (!needsRefresh) return@syncConcurrently
                 rackElevationRepository.refresh(rack.id, RackFace.FRONT).onFailure {
-                    recordFailure("Rack ${rack.id} front elevation", it)
+                    recordFailure(
+                        context.getString(R.string.sync_scope_rack_front_elevation, rack.id),
+                        it,
+                    )
                 }
                 rackElevationRepository.refresh(rack.id, RackFace.REAR).onFailure {
-                    recordFailure("Rack ${rack.id} rear elevation", it)
+                    recordFailure(
+                        context.getString(R.string.sync_scope_rack_rear_elevation, rack.id),
+                        it,
+                    )
                 }
             }
 
@@ -520,7 +565,7 @@ constructor(
             // kind of "extra, non-essential bytes" the user is choosing to pre-download for offline
             // use, not core object data.
             if (settingsRepository.syncAttachmentsToDisk.value) {
-                reportProgress("Syncing rack and cable diagrams…")
+                reportProgress(context.getString(R.string.sync_step_diagrams))
                 racks.syncConcurrently(concurrency) { rack ->
                     for (face in listOf(RackFace.FRONT, RackFace.REAR)) {
                         val cacheKey = rackElevationSvgCacheKey(rack.id, face)
@@ -536,7 +581,16 @@ constructor(
                                 "api/dcim/racks/${rack.id}/elevation/?face=${face.apiValue}&render=svg",
                                 cacheKey,
                             )
-                            .onFailure { recordFailure("Rack ${rack.id} ${face.apiValue} SVG", it) }
+                            .onFailure {
+                                recordFailure(
+                                    context.getString(
+                                        R.string.sync_scope_rack_svg,
+                                        rack.id,
+                                        face.apiValue,
+                                    ),
+                                    it,
+                                )
+                            }
                     }
                 }
                 val cables = genericObjectRepository.cachedObjects(NetBoxRef.CABLES_ENDPOINT_PATH)
@@ -561,7 +615,15 @@ constructor(
                         if (!needsRefresh) return@syncConcurrently
                         svgDiagramRepository
                             .refresh("$endpointPath$id/trace/?render=svg", cacheKey)
-                            .onFailure { recordFailure("Cable ${cable.id} trace SVG", it) }
+                            .onFailure {
+                                recordFailure(
+                                    context.getString(
+                                        R.string.sync_scope_cable_trace_svg,
+                                        cable.id,
+                                    ),
+                                    it,
+                                )
+                            }
                     }
                 }
             }
@@ -574,23 +636,27 @@ constructor(
                 val topologyInputsChanged =
                     shouldRefreshTopology(isFullSyncPass, devices, cablesChangedCount.get())
                 if (topologyInputsChanged) {
-                    reportProgress("Syncing topology map…")
-                    topologyRepository.refresh().onFailure { recordFailure("Topology sync", it) }
+                    reportProgress(context.getString(R.string.sync_step_topology))
+                    topologyRepository.refresh().onFailure {
+                        recordFailure(context.getString(R.string.sync_scope_topology), it)
+                    }
                 } else {
-                    reportProgress("Topology unchanged, skipping…")
+                    reportProgress(context.getString(R.string.sync_step_topology_unchanged))
                 }
             }
 
             val durableAttachments =
                 if (settingsRepository.syncAttachmentsToDisk.value) {
                     val attachmentProgress =
-                        reportProgress("Downloading cached images and documents…")
+                        reportProgress(
+                            context.getString(R.string.sync_step_downloading_attachments)
+                        )
                     runCatching {
                             syncAttachments(concurrency, isFullSyncPass) { completed, total, bytes
                                 ->
                                 onProgress(
                                     attachmentProgress.copy(
-                                        itemLabel = "images/documents",
+                                        itemKind = SyncItemKind.ImagesDocuments,
                                         itemCompleted = completed,
                                         itemTotal = total,
                                         bytesDownloaded = bytes,
@@ -599,7 +665,7 @@ constructor(
                             }
                         }
                         .getOrElse {
-                            recordFailure("Attachment sync", it)
+                            recordFailure(context.getString(R.string.sync_scope_attachment), it)
                             0
                         }
                 } else 0
@@ -629,13 +695,16 @@ constructor(
             // a failure. Drop the warnings collected by this aborted pass and keep the previous
             // sync status untouched.
             throw result.exceptionOrNull() as? CancellationException
-                ?: CancellationException("Sync pass cancelled")
+                ?: CancellationException(context.getString(R.string.sync_pass_cancelled))
         }
         when {
             result.isFailure ->
                 settingsRepository.recordSyncIssue(
                     buildString {
-                        append(result.exceptionOrNull()?.message ?: "Sync failed")
+                        append(
+                            result.exceptionOrNull()?.message
+                                ?: context.getString(R.string.sync_failed_message)
+                        )
                         if (warnings.isNotEmpty()) {
                             append("\n")
                             append(warnings.joinToString("\n"))
@@ -742,7 +811,10 @@ constructor(
     ): Int {
         imageAttachmentRepository.refreshAll("dcim.device").onFailure { error ->
             syncIssueReporter.report(
-                "Image attachments for devices failed: ${error.message ?: "failed"}"
+                context.getString(
+                    R.string.sync_image_attachments_failed,
+                    error.message ?: context.getString(R.string.sync_failed_fallback),
+                )
             )
         }
 
@@ -811,7 +883,12 @@ constructor(
                 .onFailure { error ->
                     Timber.w(error, "Couldn't persist offline attachment %s", attachment.url)
                     syncIssueReporter.report(
-                        "Attachment ${attachment.filename} failed: ${error.message ?: "download failed"}"
+                        context.getString(
+                            R.string.sync_attachment_failed,
+                            attachment.filename,
+                            error.message
+                                ?: context.getString(R.string.sync_download_failed_fallback),
+                        )
                     )
                 }
         }

@@ -1,6 +1,7 @@
 package dev.pschmitt.nyetbox.widget
 
 import android.appwidget.AppWidgetManager
+import android.content.Context
 import android.content.Intent
 import android.os.Bundle
 import androidx.activity.ComponentActivity
@@ -61,6 +62,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.AndroidEntryPoint
 import dagger.hilt.android.lifecycle.HiltViewModel
+import dagger.hilt.android.qualifiers.ApplicationContext
 import dev.pschmitt.nyetbox.R
 import dev.pschmitt.nyetbox.data.db.BookmarkEntity
 import dev.pschmitt.nyetbox.data.db.NetBoxModelEntity
@@ -97,6 +99,7 @@ constructor(
     dashboardRepository: DashboardRepository,
     deviceRepository: DeviceRepository,
     settingsRepository: SettingsRepository,
+    @ApplicationContext context: Context,
 ) : ViewModel() {
 
     val models: StateFlow<List<NetBoxModelEntity>> =
@@ -131,7 +134,8 @@ constructor(
         combine(settingsRepository.syncIssue, settingsRepository.lastSuccessfulSyncAt) {
                 issue,
                 lastSync ->
-                issue?.message ?: formatRelativeSyncTime(lastSync, System.currentTimeMillis())
+                issue?.message
+                    ?: formatRelativeSyncTime(lastSync, System.currentTimeMillis()).resolve(context)
             }
             .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), "")
 
@@ -297,7 +301,7 @@ private fun WidgetConfigScreen(
                             onClick = { onContentChange(option) },
                         )
                     },
-                    headlineContent = { Text(option.label) },
+                    headlineContent = { Text(stringResource(option.labelRes)) },
                 )
             }
             item {

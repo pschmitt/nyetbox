@@ -1,5 +1,8 @@
 package dev.pschmitt.nyetbox.ui.generic
 
+import android.content.Context
+import dev.pschmitt.nyetbox.R
+
 /** What a single field on a generic detail screen renders as - see GenericFieldRenderer. */
 sealed interface FieldRow {
     val label: String
@@ -73,11 +76,14 @@ data class CountTarget(
     val parentId: Int,
 )
 
-internal fun FieldRow.actionValue(): String? =
+internal fun FieldRow.actionValue(context: Context): String? =
     when (this) {
         is FieldRow.PlainText -> value
         is FieldRow.Metadata -> value
-        is FieldRow.BooleanValue -> if (value) "Enabled" else "Disabled"
+        is FieldRow.BooleanValue ->
+            context.getString(
+                if (value) R.string.field_row_enabled else R.string.field_row_disabled
+            )
         is FieldRow.Count -> value
         is FieldRow.Markdown -> content
         is FieldRow.Reference -> target.display

@@ -4,6 +4,7 @@ import dev.pschmitt.nyetbox.sync.SyncOverview
 import dev.pschmitt.nyetbox.sync.SyncRunOutcome
 import dev.pschmitt.nyetbox.sync.SyncRunRecord
 import dev.pschmitt.nyetbox.sync.SyncTrigger
+import dev.pschmitt.nyetbox.ui.common.text
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -14,19 +15,19 @@ class SyncFormattingTest {
 
     @Test
     fun `durations`() {
-        assertEquals("0s", formatSyncDuration(0))
-        assertEquals("42s", formatSyncDuration(42_000))
-        assertEquals("3m 12s", formatSyncDuration(192_000))
-        assertEquals("5m", formatSyncDuration(300_000))
-        assertEquals("1h 5m", formatSyncDuration(3_900_000))
+        assertEquals("0s", formatSyncDuration(0).text())
+        assertEquals("42s", formatSyncDuration(42_000).text())
+        assertEquals("3m 12s", formatSyncDuration(192_000).text())
+        assertEquals("5m", formatSyncDuration(300_000).text())
+        assertEquals("1h 5m", formatSyncDuration(3_900_000).text())
     }
 
     @Test
     fun `relative times in both directions`() {
-        assertEquals("just now", formatSyncRelativeTime(now - 10_000, now))
-        assertEquals("5m ago", formatSyncRelativeTime(now - 5 * minute, now))
-        assertEquals("in 3h", formatSyncRelativeTime(now + 180 * minute, now))
-        assertEquals("2d ago", formatSyncRelativeTime(now - 2 * 24 * 60 * minute, now))
+        assertEquals("just now", formatSyncRelativeTime(now - 10_000, now).text())
+        assertEquals("5m ago", formatSyncRelativeTime(now - 5 * minute, now).text())
+        assertEquals("in 3h", formatSyncRelativeTime(now + 180 * minute, now).text())
+        assertEquals("2d ago", formatSyncRelativeTime(now - 2 * 24 * 60 * minute, now).text())
     }
 
     @Test
@@ -43,7 +44,10 @@ class SyncFormattingTest {
                 warnings = listOf("x", "y"),
             )
 
-        assertEquals("Full sync · 42s · 1,234 items refreshed · 2 warnings", run.summaryLine())
+        assertEquals(
+            "Full sync · 42s · 1,234 items refreshed · 2 warnings",
+            run.summaryLine().text(),
+        )
     }
 
     @Test
@@ -66,8 +70,11 @@ class SyncFormattingTest {
                 nextAutomaticSyncAt = now + 120 * minute,
             )
 
-        assertEquals("Waiting to sync", overview.headline())
-        val lines = overview.detailLines(lastSuccessfulSyncAt = now - 600 * minute, now, false)
+        assertEquals("Waiting to sync", overview.headline().text())
+        val lines =
+            overview.detailLines(lastSuccessfulSyncAt = now - 600 * minute, now, false).map {
+                it.text()
+            }
         assertEquals("Battery Saver is on (since 10m ago)", lines[0])
         assertTrue(lines[1].startsWith("Background sync 1h ago · Quick check"))
         assertEquals("HTTP 502", lines[2])
@@ -79,7 +86,9 @@ class SyncFormattingTest {
     fun `offline mode replaces every other detail`() {
         assertEquals(
             listOf("Offline mode is on, sync is paused"),
-            SyncOverview(waitingReason = "x").detailLines(null, now, offlineMode = true),
+            SyncOverview(waitingReason = "x").detailLines(null, now, offlineMode = true).map {
+                it.text()
+            },
         )
     }
 
@@ -98,15 +107,19 @@ class SyncFormattingTest {
 
         assertEquals(
             "5m ago · 2 warnings",
-            SyncOverview(lastRun = succeeded).compactLine(null, now, false),
+            SyncOverview(lastRun = succeeded).compactLine(null, now, false)?.text(),
         )
-        assertEquals("HTTP 502", SyncOverview(lastRun = failed).compactLine(null, now, false))
+        assertEquals(
+            "HTTP 502",
+            SyncOverview(lastRun = failed).compactLine(null, now, false)?.text(),
+        )
         assertEquals(
             "Battery Saver is on",
             SyncOverview(lastRun = failed, waitingReason = "Battery Saver is on")
-                .compactLine(null, now, false),
+                .compactLine(null, now, false)
+                ?.text(),
         )
-        assertEquals("Never synced yet", SyncOverview().compactLine(null, now, false))
-        assertEquals(null, SyncOverview(isSyncing = true).compactLine(null, now, false))
+        assertEquals("Never synced yet", SyncOverview().compactLine(null, now, false)?.text())
+        assertEquals(null, SyncOverview(isSyncing = true).compactLine(null, now, false)?.text())
     }
 }

@@ -18,7 +18,7 @@ class SyncStatusDetailsDialogTest {
 
         assertEquals(
             "Last sync: quick check · 58s · 3 items refreshed",
-            formatLastSyncSummary(summary),
+            formatLastSyncSummary(summary).text(),
         )
     }
 
@@ -33,7 +33,7 @@ class SyncStatusDetailsDialogTest {
 
         assertEquals(
             "Last sync: full sync · 4m · 512 items refreshed",
-            formatLastSyncSummary(summary),
+            formatLastSyncSummary(summary).text(),
         )
     }
 
@@ -44,7 +44,7 @@ class SyncStatusDetailsDialogTest {
 
         assertEquals(
             "Last sync: quick check · 1s · 1 item refreshed",
-            formatLastSyncSummary(summary),
+            formatLastSyncSummary(summary).text(),
         )
     }
 }

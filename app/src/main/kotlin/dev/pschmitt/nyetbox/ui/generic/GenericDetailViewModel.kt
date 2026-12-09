@@ -221,7 +221,11 @@ constructor(
     private val journalEntriesFlow =
         journalEntryRepository
             .observeJournalEntries(route.endpointPath, route.id)
-            .map { entries -> entries.mapNotNull { it.toJournalEntryUi() } }
+            .map { entries ->
+                entries.mapNotNull {
+                    it.toJournalEntryUi(context.getString(R.string.journal_kind_info))
+                }
+            }
             .flowOn(Dispatchers.Default)
 
     val journalEntries: StateFlow<List<JournalEntryUi>> =
@@ -263,7 +267,12 @@ constructor(
      * hashing URLs, probing the file system and counting PDF pages while composing.
      */
     val documentMedia: StateFlow<DocumentMediaState> =
-        documentMediaFlow(documentsFlow, documentFilesVersion, fileDownloadRepository)
+        documentMediaFlow(
+                context,
+                documentsFlow,
+                documentFilesVersion,
+                fileDownloadRepository,
+            )
             .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), DocumentMediaState())
 
     private val imageAttachmentObjectType: String? =
@@ -564,21 +573,22 @@ constructor(
         if (settingsRepository.offlineMode.value) {
             // Only tell the user when they asked for a refresh (pull / menu), not for the silent
             // post-upload refresh.
-            if (showConfirmation) _errorMessage.value = OFFLINE_REFRESH_MESSAGE
+            if (showConfirmation) _errorMessage.value = OFFLINE_REFRESH_MESSAGE.resolve(context)
             return
         }
         viewModelScope.launch {
             if (shouldShowRefreshQueuedToast(showConfirmation, offlineMode = false)) {
-                _refreshToastMessage.value = REFRESH_QUEUED_TOAST
+                _refreshToastMessage.value = REFRESH_QUEUED_TOAST.resolve(context)
             }
             _isRefreshing.value = true
             val syncResult = targetedSyncEngine.sync(route.endpointPath, route.id)
             if (showConfirmation) {
                 _refreshToastMessage.value =
                     targetedSyncToast(
-                        primarySucceeded = syncResult.rootSucceeded,
-                        failureCount = syncResult.otherFailureCount,
-                    )
+                            primarySucceeded = syncResult.rootSucceeded,
+                            failureCount = syncResult.otherFailureCount,
+                        )
+                        .resolve(context)
             }
             if (!syncResult.rootSucceeded) {
                 _errorMessage.value =
@@ -1000,42 +1010,42 @@ constructor(
         mapOf(
             "type" to
                 listOf(
-                        "text" to "Text",
-                        "longtext" to "Text (long)",
-                        "integer" to "Integer",
-                        "decimal" to "Decimal",
-                        "boolean" to "Boolean (true/false)",
-                        "date" to "Date",
-                        "datetime" to "Date & time",
-                        "url" to "URL",
-                        "json" to "JSON",
-                        "select" to "Selection",
-                        "multiselect" to "Multiple selection",
-                        "object" to "Object",
-                        "multiobject" to "Multiple objects",
+                        "text" to R.string.generic_cf_type_text,
+                        "longtext" to R.string.generic_cf_type_longtext,
+                        "integer" to R.string.generic_cf_type_integer,
+                        "decimal" to R.string.generic_cf_type_decimal,
+                        "boolean" to R.string.generic_cf_type_boolean,
+                        "date" to R.string.generic_cf_type_date,
+                        "datetime" to R.string.generic_cf_type_datetime,
+                        "url" to R.string.generic_cf_type_url,
+                        "json" to R.string.generic_cf_type_json,
+                        "select" to R.string.generic_cf_type_select,
+                        "multiselect" to R.string.generic_cf_type_multiselect,
+                        "object" to R.string.generic_cf_type_object,
+                        "multiobject" to R.string.generic_cf_type_multiobject,
                     )
-                    .map { (value, label) -> EditOption(value, label) },
+                    .map { (value, label) -> EditOption(value, context.getString(label)) },
             "filter_logic" to
                 listOf(
-                        "disabled" to "Disabled",
-                        "loose" to "Loose",
-                        "exact" to "Exact",
+                        "disabled" to R.string.generic_cf_filter_disabled,
+                        "loose" to R.string.generic_cf_filter_loose,
+                        "exact" to R.string.generic_cf_filter_exact,
                     )
-                    .map { (value, label) -> EditOption(value, label) },
+                    .map { (value, label) -> EditOption(value, context.getString(label)) },
             "ui_visible" to
                 listOf(
-                        "always" to "Always",
-                        "if-set" to "If set",
-                        "hidden" to "Hidden",
+                        "always" to R.string.generic_cf_visible_always,
+                        "if-set" to R.string.generic_cf_visible_if_set,
+                        "hidden" to R.string.generic_cf_visible_hidden,
                     )
-                    .map { (value, label) -> EditOption(value, label) },
+                    .map { (value, label) -> EditOption(value, context.getString(label)) },
             "ui_editable" to
                 listOf(
-                        "yes" to "Yes",
-                        "no" to "No",
-                        "hidden" to "Hidden",
+                        "yes" to R.string.generic_cf_editable_yes,
+                        "no" to R.string.generic_cf_editable_no,
+                        "hidden" to R.string.generic_cf_editable_hidden,
                     )
-                    .map { (value, label) -> EditOption(value, label) },
+                    .map { (value, label) -> EditOption(value, context.getString(label)) },
         )
 
     private companion object {
