@@ -50,6 +50,11 @@ Follow-up to NBC-491: the first frame still waited for the Keystore (`MasterKey`
 
 Upgrade risks: the migration runs once on the first launch of this version and needs the Keystore to work at that moment (same requirement as every launch before). Downgrading afterwards loses the settings the old version expects in the encrypted file. Interim main-thread reads of `credentials`/`serverProfiles` show a blank token for the first few hundred milliseconds of a cold start; no UI path displays, copies, shares or writes it back from there.
 
+- [x] Measured on the Zenfone 10 (release build, `am start -W`, 5 cold starts): v1.5.17
+      282-318 ms TotalTime, this change 251-281 ms. Upgrade over v1.5.17 with two real server
+      profiles: the first launch migrated (182 ms, dashboard shown, no onboarding) and the next
+      sync with the migrated token refreshed 3161 items. No crashes.
+
 Status: **done**, 2026-12-09 - compiled and unit tested on the remote build host; not exercised on a physical device (device measurements pending).
 
 ## NBC-495: close the last string-resource exclusions
