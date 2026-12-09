@@ -72,21 +72,22 @@ fun SyncStatusDetailsDialog(
                 )
             }
         },
-        title = { Text(syncStatusHeadline(isSyncing, syncProgress)) },
+        title = { Text(syncStatusHeadline(isSyncing, syncProgress).asString()) },
         text = {
             Column {
                 Text(
                     syncStatusSubText(
-                        isSyncing,
-                        syncProgress,
-                        lastSuccessfulSyncAt,
-                        System.currentTimeMillis(),
-                    ),
+                            isSyncing,
+                            syncProgress,
+                            lastSuccessfulSyncAt,
+                            System.currentTimeMillis(),
+                        )
+                        .asString(),
                     style = MaterialTheme.typography.bodyMedium,
                 )
                 if (!isSyncing && lastSyncSummary != null) {
                     Text(
-                        formatLastSyncSummary(lastSyncSummary),
+                        formatLastSyncSummary(lastSyncSummary).asString(),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
@@ -159,15 +160,30 @@ fun SyncStatusDetailsDialog(
  * refreshed" (NBC-435) - the after-the-fact answer to whether a sync was actually as cheap as it
  * should have been, since the live progress text alone can't distinguish the two pass types.
  */
-internal fun formatLastSyncSummary(summary: LastSyncSummary): String {
+internal fun formatLastSyncSummary(summary: LastSyncSummary): UiText {
     val seconds = TimeUnit.MILLISECONDS.toSeconds(summary.durationMillis).coerceAtLeast(0)
     val durationText =
-        if (seconds < 60) "${seconds}s" else "${TimeUnit.SECONDS.toMinutes(seconds)}m"
-    val passLabel = if (summary.isFullSync) "full sync" else "quick check"
+        if (seconds < 60) UiText.Resource(R.string.sync_duration_seconds, listOf(seconds))
+        else
+            UiText.Resource(
+                R.string.sync_duration_minutes,
+                listOf(TimeUnit.SECONDS.toMinutes(seconds)),
+            )
+    val passLabel =
+        UiText.Resource(
+            if (summary.isFullSync) R.string.sync_last_sync_pass_full
+            else R.string.sync_last_sync_pass_quick
+        )
     val itemsLabel =
-        if (summary.itemsRefreshed == 1) "1 item refreshed"
-        else "${summary.itemsRefreshed} items refreshed"
-    return "Last sync: $passLabel · $durationText · $itemsLabel"
+        UiText.Plural(
+            R.plurals.sync_summary_items_refreshed,
+            summary.itemsRefreshed,
+            listOf(summary.itemsRefreshed.toString()),
+        )
+    return UiText.Resource(
+        R.string.sync_last_sync_summary,
+        listOf(passLabel, durationText, itemsLabel),
+    )
 }
 
 @Composable

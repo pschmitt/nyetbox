@@ -41,6 +41,7 @@ import java.time.format.FormatStyle
  * the primary one the card truncates to).
  */
 fun buildSyncIssueReport(
+    text: TextResolver,
     issue: SyncIssue,
     server: ServerProfile?,
     offlineMode: Boolean,
@@ -51,14 +52,27 @@ fun buildSyncIssueReport(
             .format(Instant.ofEpochMilli(issue.occurredAt))
     val reasons = syncIssueReasons(issue.details)
     return buildString {
-        appendLine("Nyetbox sync issue report")
-        appendLine("App version: ${BuildConfig.VERSION_NAME} (${BuildConfig.GIT_REVISION})")
-        appendLine("Built: ${BuildConfig.BUILD_DATE}")
-        appendLine("Server: ${server?.displayName ?: "unknown"} (${server?.baseUrl ?: "unknown"})")
-        appendLine("Occurred: $occurredAt")
-        appendLine("Offline mode: $offlineMode")
+        val unknown = text.string(R.string.sync_issue_report_unknown)
+        appendLine(text.string(R.string.sync_issue_report_title))
+        appendLine(
+            text.string(
+                R.string.sync_issue_report_app_version,
+                BuildConfig.VERSION_NAME,
+                BuildConfig.GIT_REVISION,
+            )
+        )
+        appendLine(text.string(R.string.sync_issue_report_built, BuildConfig.BUILD_DATE))
+        appendLine(
+            text.string(
+                R.string.sync_issue_report_server,
+                server?.displayName ?: unknown,
+                server?.baseUrl ?: unknown,
+            )
+        )
+        appendLine(text.string(R.string.sync_issue_report_occurred, occurredAt))
+        appendLine(text.string(R.string.sync_issue_report_offline_mode, offlineMode))
         appendLine()
-        appendLine("Reasons (${reasons.size}):")
+        appendLine(text.string(R.string.sync_issue_report_reasons, reasons.size))
         reasons.forEachIndexed { index, reason -> appendLine("${index + 1}. $reason") }
     }
 }

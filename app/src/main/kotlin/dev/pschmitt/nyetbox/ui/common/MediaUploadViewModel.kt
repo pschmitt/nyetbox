@@ -2,6 +2,7 @@ package dev.pschmitt.nyetbox.ui.common
 
 import android.content.Context
 import android.net.Uri
+import androidx.annotation.StringRes
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -36,11 +37,11 @@ import kotlinx.serialization.json.put
 
 data class MediaDocumentTypeOption(val value: String, val label: String)
 
-enum class MediaUploadKind(val label: String) {
-    ImageAttachment("Image attachment"),
-    DeviceTypeFront("Device-type front photo"),
-    DeviceTypeRear("Device-type rear photo"),
-    Document("NetBox document"),
+enum class MediaUploadKind(@StringRes val labelRes: Int) {
+    ImageAttachment(R.string.media_kind_image_attachment),
+    DeviceTypeFront(R.string.media_kind_device_type_front),
+    DeviceTypeRear(R.string.media_kind_device_type_rear),
+    Document(R.string.media_kind_document),
 }
 
 data class MediaUploadUiState(
@@ -86,13 +87,13 @@ constructor(
                             objects.map { MediaDocumentTypeOption(it.id.toString(), it.display) }
                         }
                     documentModel != null ->
-                        genericObjectRepository
-                            .observeObjects(documentModel.endpointPath, "")
-                            .map(::documentTypeOptionsFromDocuments)
+                        genericObjectRepository.observeObjects(documentModel.endpointPath, "").map {
+                            documentTypeOptionsFromDocuments(context, it)
+                        }
                     else -> flowOf(emptyList())
                 }
             }
-            .map { options -> (options + DEFAULT_DOCUMENT_TYPES).distinctBy { it.value } }
+            .map { options -> (options + defaultDocumentTypes(context)).distinctBy { it.value } }
             .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
 
     fun upload(
@@ -131,7 +132,11 @@ constructor(
                     MediaUploadKind.DeviceTypeRear -> {
                         if (endpointPath != "api/dcim/device-types/") {
                             Result.failure(
-                                IllegalArgumentException("Device-type photos require a device type")
+                                IllegalArgumentException(
+                                    context.getString(
+                                        R.string.media_device_type_photos_require_type
+                                    )
+                                )
                             )
                         } else {
                             repository.uploadDeviceTypePhoto(
@@ -149,11 +154,17 @@ constructor(
                             documentEndpointPath == null ->
                                 Result.failure(
                                     IllegalStateException(
-                                        "NetBox Documents is not available in the cache"
+                                        context.getString(
+                                            R.string.common_netbox_documents_is_not_available
+                                        )
                                     )
                                 )
                             documentTypeValue == null ->
-                                Result.failure(IllegalArgumentException("Choose a document type"))
+                                Result.failure(
+                                    IllegalArgumentException(
+                                        context.getString(R.string.media_choose_a_document_type)
+                                    )
+                                )
                             else ->
                                 repository.uploadDocument(
                                     documentEndpointPath,
@@ -233,15 +244,19 @@ constructor(
 
 private val mediaJson = Json { ignoreUnknownKeys = true }
 
-private val DEFAULT_DOCUMENT_TYPES =
+private fun defaultDocumentTypes(context: Context) =
     listOf(
-        MediaDocumentTypeOption("manual", "Manual"),
-        MediaDocumentTypeOption("purchaseorder", "Purchase order"),
-        MediaDocumentTypeOption("other", "Other"),
+        MediaDocumentTypeOption("manual", context.getString(R.string.document_type_manual)),
+        MediaDocumentTypeOption(
+            "purchaseorder",
+            context.getString(R.string.document_type_purchase_order),
+        ),
+        MediaDocumentTypeOption("other", context.getString(R.string.document_type_other)),
     )
 
 private fun documentTypeOptionsFromDocuments(
-    objects: List<dev.pschmitt.nyetbox.data.db.NetBoxObjectEntity>
+    context: Context,
+    objects: List<dev.pschmitt.nyetbox.data.db.NetBoxObjectEntity>,
 ): List<MediaDocumentTypeOption> =
     objects
         .mapNotNull { entity ->
@@ -269,12 +284,14 @@ private fun documentTypeOptionsFromDocuments(
                 } + value
             val label =
                 labelCandidates.firstNotNullOfOrNull { candidate ->
-                    candidate.takeIf { it.any(Char::isLetter) }?.let(::documentTypeLabel)
-                } ?: documentTypeLabel(value)
+                    candidate
+                        .takeIf { it.any(Char::isLetter) }
+                        ?.let { documentTypeLabel(context, it) }
+                } ?: documentTypeLabel(context, value)
             MediaDocumentTypeOption(value, label)
         }
         .distinctBy { it.value }
 
-private fun documentTypeLabel(value: String): String =
-    documentTypePresentation(value)?.label
+private fun documentTypeLabel(context: Context, value: String): String =
+    documentTypePresentation(value)?.label?.resolve(context)
         ?: value.replace('_', ' ').replaceFirstChar { it.uppercase() }

@@ -1,6 +1,8 @@
 package dev.pschmitt.nyetbox.ui.settings
 
+import dev.pschmitt.nyetbox.sync.SyncItemKind
 import dev.pschmitt.nyetbox.sync.SyncProgress
+import dev.pschmitt.nyetbox.ui.common.text
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -16,14 +18,15 @@ class CachedDataSupportingTextTest {
         persistentCacheBytes: Long = 1024L,
     ) =
         cachedDataSupportingText(
-            isSyncing,
-            syncProgress,
-            cachedDeviceCount,
-            cachedObjectCount,
-            cachedImageCount,
-            persistentCacheFiles,
-            persistentCacheBytes,
-        )
+                isSyncing,
+                syncProgress,
+                cachedDeviceCount,
+                cachedObjectCount,
+                cachedImageCount,
+                persistentCacheFiles,
+                persistentCacheBytes,
+            )
+            .text()
 
     @Test
     fun showsOnlyCacheTotalsWhenNotSyncing() {
@@ -46,7 +49,7 @@ class CachedDataSupportingTextTest {
                 "Downloading cached images and documents…",
                 step = 8,
                 totalSteps = 10,
-                itemLabel = "images/documents",
+                itemKind = SyncItemKind.ImagesDocuments,
                 itemCompleted = 4,
                 itemTotal = 12,
                 bytesDownloaded = 2_097_152L,
@@ -65,7 +68,7 @@ class CachedDataSupportingTextTest {
                 "Reconciling changes…",
                 step = 10,
                 totalSteps = 10,
-                itemLabel = "images/documents",
+                itemKind = SyncItemKind.ImagesDocuments,
                 itemCompleted = 12,
                 itemTotal = 12,
             )

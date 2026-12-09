@@ -25,12 +25,13 @@ data class JournalMutationUiState(
     val message: String? = null,
 )
 
-fun JsonObject.toJournalEntryUi(): JournalEntryUi? {
+/** [fallbackKindLabel] is shown when the server did not send a label for the entry's kind. */
+fun JsonObject.toJournalEntryUi(fallbackKindLabel: String): JournalEntryUi? {
     val id = this["id"]?.jsonPrimitive?.intOrNull ?: return null
     val created = this["created"]?.jsonPrimitive?.contentOrNull ?: ""
     val kindObj = this["kind"] as? JsonObject
     val kind = kindObj?.get("value")?.jsonPrimitive?.contentOrNull ?: "info"
-    val kindLabel = kindObj?.get("label")?.jsonPrimitive?.contentOrNull ?: "Info"
+    val kindLabel = kindObj?.get("label")?.jsonPrimitive?.contentOrNull ?: fallbackKindLabel
     val comments = this["comments"]?.jsonPrimitive?.contentOrNull ?: ""
     return JournalEntryUi(id, created, kind, kindLabel, comments, toString())
 }

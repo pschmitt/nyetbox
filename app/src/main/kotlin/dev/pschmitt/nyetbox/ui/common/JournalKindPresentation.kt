@@ -1,5 +1,6 @@
 package dev.pschmitt.nyetbox.ui.common
 
+import androidx.annotation.StringRes
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.CheckCircle
@@ -9,10 +10,11 @@ import androidx.compose.material.icons.filled.Warning
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import dev.pschmitt.nyetbox.R
 
 internal data class JournalKindOption(
     val value: String,
-    val label: String,
+    @StringRes val labelRes: Int,
     val icon: ImageVector,
 )
 
@@ -24,10 +26,10 @@ internal data class JournalKindPresentation(
 
 internal val journalKindOptions =
     listOf(
-        JournalKindOption("info", "Info", Icons.Default.Info),
-        JournalKindOption("success", "Success", Icons.Default.CheckCircle),
-        JournalKindOption("warning", "Warning", Icons.Default.Warning),
-        JournalKindOption("danger", "Danger", Icons.Default.Error),
+        JournalKindOption("info", R.string.journal_kind_info, Icons.Default.Info),
+        JournalKindOption("success", R.string.journal_kind_success, Icons.Default.CheckCircle),
+        JournalKindOption("warning", R.string.journal_kind_warning, Icons.Default.Warning),
+        JournalKindOption("danger", R.string.journal_kind_danger, Icons.Default.Error),
     )
 
 internal fun journalKindOption(kind: String): JournalKindOption =

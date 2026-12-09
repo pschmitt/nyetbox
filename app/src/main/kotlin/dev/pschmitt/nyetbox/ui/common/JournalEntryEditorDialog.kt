@@ -73,7 +73,7 @@ fun JournalEntryEditorDialog(
                 ) {
                     Icon(kindPresentation.option.icon, contentDescription = null)
                     Text(
-                        kindPresentation.option.label,
+                        stringResource(kindPresentation.option.labelRes),
                         modifier = Modifier.padding(start = 8.dp),
                     )
                 }
@@ -86,7 +86,7 @@ fun JournalEntryEditorDialog(
                         DropdownMenuItem(
                             text = {
                                 Text(
-                                    option.label,
+                                    stringResource(option.labelRes),
                                     color = optionPresentation.foreground,
                                 )
                             },

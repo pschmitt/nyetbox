@@ -31,9 +31,11 @@ import dev.pschmitt.nyetbox.ui.directory.AppIcons
 internal fun selectedChangeNotificationSummary(filters: Set<String>): String {
     val selected =
         if (ChangeNotificationFilter.All.storageKey in filters) {
-            listOf(ChangeNotificationFilter.All.label)
+            listOf(stringResource(ChangeNotificationFilter.All.labelRes))
         } else {
-            ChangeNotificationFilter.entries.filter { it.storageKey in filters }.map { it.label }
+            ChangeNotificationFilter.entries
+                .filter { it.storageKey in filters }
+                .map { stringResource(it.labelRes) }
         }
     return if (selected.isEmpty()) {
         stringResource(R.string.settings_no_change_types_selected)
@@ -75,7 +77,7 @@ internal fun ChangeNotificationsDialog(
                             onCheckedChange = { onFilterChanged(filter, it) },
                         )
                         Spacer(Modifier.width(8.dp))
-                        Text(filter.label)
+                        Text(stringResource(filter.labelRes))
                     }
                 }
             }

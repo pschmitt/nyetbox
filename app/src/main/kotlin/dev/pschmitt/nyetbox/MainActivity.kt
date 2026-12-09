@@ -306,7 +306,9 @@ class MainActivity : FragmentActivity() {
 
     private fun copyCrashReport(report: String) {
         getSystemService<ClipboardManager>()
-            ?.setPrimaryClip(ClipData.newPlainText("Crash report", report))
+            ?.setPrimaryClip(
+                ClipData.newPlainText(getString(R.string.main_crash_report_clip_label), report)
+            )
         Toast.makeText(this, getString(R.string.main_crash_report_copied), Toast.LENGTH_SHORT)
             .show()
     }

@@ -11,6 +11,7 @@ import androidx.work.CoroutineWorker
 import androidx.work.WorkerParameters
 import dagger.assisted.Assisted
 import dagger.assisted.AssistedInject
+import dev.pschmitt.nyetbox.R
 import dev.pschmitt.nyetbox.data.repository.SettingsRepository
 import dev.pschmitt.nyetbox.widget.WidgetUpdater
 import kotlinx.coroutines.CancellationException
@@ -61,7 +62,7 @@ constructor(
             batteryDeferralReason()?.let { reason ->
                 syncHistoryRepository.recordDeferred(
                     trigger,
-                    reason,
+                    applicationContext.getString(reason),
                     serverName,
                     System.currentTimeMillis(),
                 )
@@ -107,7 +108,7 @@ constructor(
                     System.currentTimeMillis(),
                     message =
                         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-                            syncStopReasonLabel(stopReason)
+                            syncStopReasonLabel(stopReason).resolve(applicationContext)
                         } else {
                             null
                         },
@@ -147,7 +148,12 @@ constructor(
                         now = System.currentTimeMillis(),
                         isFullSync = summary.isFullSync.takeUnless { summary.skipped },
                         itemsRefreshed = summary.devices + summary.genericObjects,
-                        message = if (summary.skipped) "Cache is fresh, nothing to fetch" else null,
+                        message =
+                            if (summary.skipped) {
+                                applicationContext.getString(R.string.sync_cache_is_fresh)
+                            } else {
+                                null
+                            },
                         warnings = summary.warnings,
                     )
                     widgetUpdater.updateAll()
@@ -166,7 +172,10 @@ constructor(
                         outcome = if (willRetry) SyncRunOutcome.Retrying else SyncRunOutcome.Failed,
                         now = System.currentTimeMillis(),
                         isFullSync = (error as? SyncPassException)?.isFullSync,
-                        message = error.message ?: error::class.simpleName ?: "Sync failed",
+                        message =
+                            error.message
+                                ?: error::class.simpleName
+                                ?: applicationContext.getString(R.string.sync_failed_message),
                         warnings = (error as? SyncPassException)?.warnings.orEmpty(),
                     )
                     widgetUpdater.updateAll()
@@ -198,7 +207,7 @@ constructor(
      * Why an automatic run should wait (Battery Saver on, or the system reports the battery as
      * low), or null when it may start. See [SyncRunPolicy].
      */
-    private fun batteryDeferralReason(): String? {
+    private fun batteryDeferralReason(): Int? {
         val powerManager =
             applicationContext.getSystemService(Context.POWER_SERVICE) as? PowerManager
         val batteryLow =

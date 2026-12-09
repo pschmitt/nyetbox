@@ -3,6 +3,8 @@ package dev.pschmitt.nyetbox.sync
 import androidx.work.Constraints
 import androidx.work.NetworkType
 import androidx.work.WorkInfo
+import dev.pschmitt.nyetbox.R
+import dev.pschmitt.nyetbox.ui.common.UiText
 
 /**
  * Everything the UI needs to tell the user what sync is doing (NBC-455): the run in progress, how
@@ -26,12 +28,12 @@ data class SyncOverview(
 
 /** One unique WorkManager sync request and its current state, for the diagnostics screen. */
 data class ScheduledSync(
-    val label: String,
+    val label: UiText,
     val state: WorkInfo.State,
     val nextRunAt: Long?,
     val attempts: Int,
-    val requirements: List<String>,
-    val lastStopReason: String?,
+    val requirements: List<UiText>,
+    val lastStopReason: UiText?,
 )
 
 /** Pure assembly of [SyncOverview], kept separate from Flow plumbing so it is unit-testable. */
@@ -56,9 +58,15 @@ internal fun buildSyncOverview(
             ?.nextScheduleTimeMillis
             ?.takeIf { it != Long.MAX_VALUE }
     val scheduled = buildList {
-        periodic.lastOrNull()?.let { add(it.toScheduledSync(SyncTrigger.Periodic.label)) }
-        startup.lastOrNull()?.let { add(it.toScheduledSync(SyncTrigger.Startup.label)) }
-        manual.lastOrNull()?.let { add(it.toScheduledSync("Sync now / refresh")) }
+        periodic.lastOrNull()?.let {
+            add(it.toScheduledSync(UiText.Resource(SyncTrigger.Periodic.labelRes)))
+        }
+        startup.lastOrNull()?.let {
+            add(it.toScheduledSync(UiText.Resource(SyncTrigger.Startup.labelRes)))
+        }
+        manual.lastOrNull()?.let {
+            add(it.toScheduledSync(UiText.Resource(R.string.sync_scheduled_sync_now_refresh)))
+        }
     }
     return SyncOverview(
         isSyncing = isSyncing,
@@ -73,7 +81,7 @@ internal fun buildSyncOverview(
     )
 }
 
-private fun WorkInfo.toScheduledSync(label: String): ScheduledSync =
+private fun WorkInfo.toScheduledSync(label: UiText): ScheduledSync =
     ScheduledSync(
         label = label,
         state = state,
@@ -89,39 +97,41 @@ private fun WorkInfo.toScheduledSync(label: String): ScheduledSync =
                 ?.let(::syncStopReasonLabel),
     )
 
-internal fun Constraints.requirementLabels(): List<String> = buildList {
+internal fun Constraints.requirementLabels(): List<UiText> = buildList {
     when (requiredNetworkType) {
-        NetworkType.CONNECTED -> add("Any network")
-        NetworkType.UNMETERED -> add("Unmetered network (Wi-Fi)")
-        NetworkType.NOT_ROAMING -> add("Network, not roaming")
-        NetworkType.METERED -> add("Metered network")
+        NetworkType.CONNECTED -> add(UiText.Resource(R.string.sync_requirement_any_network))
+        NetworkType.UNMETERED -> add(UiText.Resource(R.string.sync_requirement_unmetered_network))
+        NetworkType.NOT_ROAMING -> add(UiText.Resource(R.string.sync_requirement_not_roaming))
+        NetworkType.METERED -> add(UiText.Resource(R.string.sync_requirement_metered_network))
         NetworkType.NOT_REQUIRED -> Unit
         // TEMPORARILY_UNMETERED is API 30+; this app never requests it.
-        else -> add("Network")
+        else -> add(UiText.Resource(R.string.sync_requirement_network))
     }
-    if (requiresCharging()) add("Charging")
-    if (requiresBatteryNotLow()) add("Battery not low")
-    if (requiresDeviceIdle()) add("Device idle")
-    if (requiresStorageNotLow()) add("Storage not low")
+    if (requiresCharging()) add(UiText.Resource(R.string.sync_requirement_charging))
+    if (requiresBatteryNotLow()) add(UiText.Resource(R.string.sync_requirement_battery_not_low))
+    if (requiresDeviceIdle()) add(UiText.Resource(R.string.sync_requirement_device_idle))
+    if (requiresStorageNotLow()) add(UiText.Resource(R.string.sync_requirement_storage_not_low))
 }
 
 /** Plain-language label for a WorkManager stop reason. */
-internal fun syncStopReasonLabel(stopReason: Int): String =
-    when (stopReason) {
-        WorkInfo.STOP_REASON_CANCELLED_BY_APP -> "Replaced or cancelled by the app"
-        WorkInfo.STOP_REASON_PREEMPT -> "Preempted by the system"
-        WorkInfo.STOP_REASON_TIMEOUT -> "Ran out of time allowed by the system"
-        WorkInfo.STOP_REASON_DEVICE_STATE -> "Stopped by the system (device state)"
-        WorkInfo.STOP_REASON_CONSTRAINT_BATTERY_NOT_LOW -> "Battery became low"
-        WorkInfo.STOP_REASON_CONSTRAINT_CHARGING -> "Device stopped charging"
-        WorkInfo.STOP_REASON_CONSTRAINT_CONNECTIVITY -> "Network became unavailable"
-        WorkInfo.STOP_REASON_CONSTRAINT_DEVICE_IDLE -> "Device left idle mode"
-        WorkInfo.STOP_REASON_CONSTRAINT_STORAGE_NOT_LOW -> "Storage became low"
-        WorkInfo.STOP_REASON_QUOTA -> "Background run quota exhausted"
-        WorkInfo.STOP_REASON_BACKGROUND_RESTRICTION -> "Background activity restricted"
-        WorkInfo.STOP_REASON_APP_STANDBY -> "App standby restrictions"
-        WorkInfo.STOP_REASON_USER -> "Stopped by the user"
-        WorkInfo.STOP_REASON_SYSTEM_PROCESSING -> "Stopped by the system"
-        WorkInfo.STOP_REASON_ESTIMATED_APP_LAUNCH_TIME_CHANGED -> "Rescheduled by the system"
-        else -> "Stopped before it finished"
-    }
+internal fun syncStopReasonLabel(stopReason: Int): UiText =
+    UiText.Resource(
+        when (stopReason) {
+            WorkInfo.STOP_REASON_CANCELLED_BY_APP -> R.string.sync_stop_cancelled_by_app
+            WorkInfo.STOP_REASON_PREEMPT -> R.string.sync_stop_preempted
+            WorkInfo.STOP_REASON_TIMEOUT -> R.string.sync_stop_timeout
+            WorkInfo.STOP_REASON_DEVICE_STATE -> R.string.sync_stop_device_state
+            WorkInfo.STOP_REASON_CONSTRAINT_BATTERY_NOT_LOW -> R.string.sync_stop_battery_low
+            WorkInfo.STOP_REASON_CONSTRAINT_CHARGING -> R.string.sync_stop_stopped_charging
+            WorkInfo.STOP_REASON_CONSTRAINT_CONNECTIVITY -> R.string.sync_stop_network_unavailable
+            WorkInfo.STOP_REASON_CONSTRAINT_DEVICE_IDLE -> R.string.sync_stop_left_idle
+            WorkInfo.STOP_REASON_CONSTRAINT_STORAGE_NOT_LOW -> R.string.sync_stop_storage_low
+            WorkInfo.STOP_REASON_QUOTA -> R.string.sync_stop_quota
+            WorkInfo.STOP_REASON_BACKGROUND_RESTRICTION -> R.string.sync_stop_background_restricted
+            WorkInfo.STOP_REASON_APP_STANDBY -> R.string.sync_stop_app_standby
+            WorkInfo.STOP_REASON_USER -> R.string.sync_stop_user
+            WorkInfo.STOP_REASON_SYSTEM_PROCESSING -> R.string.sync_stop_system
+            WorkInfo.STOP_REASON_ESTIMATED_APP_LAUNCH_TIME_CHANGED -> R.string.sync_stop_rescheduled
+            else -> R.string.sync_stop_unfinished
+        }
+    )

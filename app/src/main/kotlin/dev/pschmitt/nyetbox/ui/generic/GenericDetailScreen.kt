@@ -168,6 +168,7 @@ fun GenericDetailScreen(
     val editDraftValues by viewModel.editDraftValues.collectAsStateWithLifecycle()
     val linkedCreateResult by viewModel.linkedCreateResult.collectAsStateWithLifecycle()
     val context = LocalContext.current
+    val assetTagLabel = stringResource(R.string.device_detail_asset_tag)
     val resources = LocalResources.current
     val snackbarHostState = remember { SnackbarHostState() }
 
@@ -226,7 +227,9 @@ fun GenericDetailScreen(
     val detailOverviewFields = visibleOverviewFields.filterNot {
         viewModel.isDeviceType && it is FieldRow.Image
     }
-    val imageAttachmentViewerItems = imageAttachments.map { it.toImageViewerItem() }
+    val imageAttachmentViewerItems = imageAttachments.map {
+        it.toImageViewerItem(LocalContext.current)
+    }
     // Resolved off the main thread by the ViewModel (NBC-480) - no file-system probing or PDF page
     // counting while composing.
     val documentMedia by viewModel.documentMedia.collectAsStateWithLifecycle()
@@ -258,7 +261,11 @@ fun GenericDetailScreen(
             showMediaUpload = true
         }
     }
-    val modelLabel = endpointModelLabel(viewModel.route.endpointPath)
+    val modelLabel =
+        endpointModelLabel(
+            viewModel.route.endpointPath,
+            stringResource(R.string.common_details),
+        )
     val detailAccent =
         MaterialTheme.colorScheme.detailAccentFor(viewModel.route.endpointPath, objectTypeAccent)
     val focusedEditField = focusedEditFieldKey?.let { key ->
@@ -423,7 +430,12 @@ fun GenericDetailScreen(
                         )
                         Column(modifier = Modifier.padding(start = 8.dp)) {
                             Text(
-                                title ?: objectTypeLabel(modelLabel, viewModel.route.endpointPath),
+                                title
+                                    ?: objectTypeLabel(
+                                        modelLabel,
+                                        viewModel.route.endpointPath,
+                                        stringResource(R.string.common_object),
+                                    ),
                                 maxLines = 1,
                             )
                             if (viewModel.route.breadcrumb != null) {
@@ -800,6 +812,8 @@ fun GenericDetailScreen(
                                 showRackElevationSvg = false
                             }
                         }
+                        var traceTabIndex = -1
+                        var journalTabIndex = -1
                         val tabs = buildList {
                             add(
                                 ItemDetailTab(
@@ -816,18 +830,20 @@ fun GenericDetailScreen(
                                 )
                             }
                             if (viewModel.isCable) {
+                                traceTabIndex = size
                                 add(
                                     ItemDetailTab(
-                                        "Trace",
+                                        stringResource(R.string.generic_tab_trace),
                                         Icons.Default.Route,
                                         traceSegments.size,
                                     )
                                 )
                             }
                             if (hasJournal) {
+                                journalTabIndex = size
                                 add(
                                     ItemDetailTab(
-                                        "Journal",
+                                        stringResource(R.string.device_related_tab_journal),
                                         Icons.Default.History,
                                         journalEntries.size,
                                     )
@@ -835,7 +851,7 @@ fun GenericDetailScreen(
                             }
                             add(
                                 ItemDetailTab(
-                                    "Changelog",
+                                    stringResource(R.string.device_detail_changelog),
                                     Icons.Default.Difference,
                                     changelog.size,
                                 )
@@ -848,8 +864,6 @@ fun GenericDetailScreen(
                                 openChangelogRequested = false
                             }
                         }
-                        val journalTabIndex = tabs.indexOfFirst { it.label == "Journal" }
-                        val traceTabIndex = tabs.indexOfFirst { it.label == "Trace" }
                         ItemDetailTabLayout(
                             tabs = tabs,
                             selectedTab = visibleSelectedTab,
@@ -868,7 +882,7 @@ fun GenericDetailScreen(
                                     detailAccent = detailAccent,
                                     onStatusLongPress = { fieldActionLabel = statusField?.label },
                                     assetTag = assetTag,
-                                    onAssetTagLongPress = { onCopyValue("Asset tag", it) },
+                                    onAssetTagLongPress = { onCopyValue(assetTagLabel, it) },
                                 )
                             }
                             if (visibleSelectedTab == 0) {
@@ -1167,8 +1181,7 @@ fun GenericDetailScreen(
             initialIndex = index,
             onDismiss = { imageViewer = null },
             onEdit = { item ->
-                val label = item.metadata.firstOrNull { it.first == "View" }?.second
-                val kind = label?.let(::deviceTypePhotoUploadKind)
+                val kind = item.photoKind
                 if (kind != null) {
                     imageViewer = null
                     mediaUploadInitialKind = kind
@@ -1196,14 +1209,14 @@ fun GenericDetailScreen(
     fieldActionLabel?.let { label ->
         FieldActionDialog(
             fieldLabel = label,
-            fieldValue = fields.firstOrNull { it.label == label }?.actionValue(),
+            fieldValue = fields.firstOrNull { it.label == label }?.actionValue(context),
             canEdit =
                 deviceTypePhotoUploadKind(label) != null ||
                     editableFields.any { it.label == label },
             onCopy = {
                 fields
                     .firstOrNull { it.label == label }
-                    ?.actionValue()
+                    ?.actionValue(context)
                     ?.let { onCopyValue(label, it) }
                 fieldActionLabel = null
             },
@@ -1233,13 +1246,13 @@ fun GenericDetailScreen(
     }
     imageAttachmentAction?.let { attachment ->
         FieldActionDialog(
-            fieldLabel = attachment.displayName(),
+            fieldLabel = attachment.displayName(context),
             fieldValue = attachment.imageUrl,
             canEdit = true,
-            editLabel = "Edit image",
+            editLabel = stringResource(R.string.common_edit_image),
             showHide = false,
             onCopy = {
-                attachment.imageUrl?.let { onCopyValue(attachment.displayName(), it) }
+                attachment.imageUrl?.let { onCopyValue(attachment.displayName(context), it) }
                 imageAttachmentAction = null
             },
             onEdit = {

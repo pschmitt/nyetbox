@@ -194,6 +194,7 @@ constructor(
                 val syncStatusText =
                     syncIssue?.message
                         ?: formatRelativeSyncTime(lastSuccessfulSyncAt, System.currentTimeMillis())
+                            .resolve(context)
 
                 val dashboardIntent =
                     Intent(context, MainActivity::class.java).apply {

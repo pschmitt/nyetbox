@@ -38,7 +38,14 @@ private const val CUSTOM_FIELDS_ENDPOINT_PATH = "api/extras/custom-fields/"
 // Synthetic bucket for custom fields with no admin-defined group - shared with
 // GenericDetailFields.kt so it can tell a real NetBox custom-field group apart from this fallback
 // when deciding what to cluster into a shared card.
+/**
+ * Stable identity (not display text) of the synthetic group for custom fields without a group;
+ * [fieldSectionLabel] turns it into the localized heading when it is rendered.
+ */
 internal const val UNGROUPED_CUSTOM_FIELD_GROUP_LABEL = "Other"
+
+/** Stable identity of the "Custom fields" section marker row (see [fieldSectionLabel]). */
+internal const val KEY_CUSTOM_FIELDS_SECTION = "Custom fields"
 
 private val MATTER_PAIRING_CODE_PATTERN = Regex("^\\d{4}-\\d{3}-\\d{4}$")
 
@@ -170,7 +177,7 @@ fun buildFieldRows(
             }
         }
         if (customFieldRows.isNotEmpty()) {
-            add(FieldRow.Section("Custom fields"))
+            add(FieldRow.Section(KEY_CUSTOM_FIELDS_SECTION))
             addAll(customFieldRows)
         }
     }

@@ -1,10 +1,12 @@
 package dev.pschmitt.nyetbox.ui.generic
 
+import android.content.Context
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import androidx.navigation.toRoute
 import dagger.hilt.android.lifecycle.HiltViewModel
+import dagger.hilt.android.qualifiers.ApplicationContext
 import dev.pschmitt.nyetbox.data.db.NetBoxObjectEntity
 import dev.pschmitt.nyetbox.data.repository.GenericObjectRepository
 import dev.pschmitt.nyetbox.data.repository.SettingsRepository
@@ -48,6 +50,7 @@ internal fun assetTagStateOf(entity: NetBoxObjectEntity): AssetTagState =
 class GenericListViewModel
 @Inject
 constructor(
+    @ApplicationContext private val context: Context,
     savedStateHandle: SavedStateHandle,
     private val repository: GenericObjectRepository,
     private val settingsRepository: SettingsRepository,
@@ -113,7 +116,7 @@ constructor(
 
     fun refresh() {
         if (settingsRepository.offlineMode.value) {
-            _errorMessage.value = OFFLINE_REFRESH_MESSAGE
+            _errorMessage.value = OFFLINE_REFRESH_MESSAGE.resolve(context)
             return
         }
         syncScheduler.syncNow()

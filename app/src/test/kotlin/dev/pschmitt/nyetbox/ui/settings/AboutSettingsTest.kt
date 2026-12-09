@@ -1,5 +1,6 @@
 package dev.pschmitt.nyetbox.ui.settings
 
+import dev.pschmitt.nyetbox.ui.common.text
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.jsonObject
 import org.junit.Assert.assertEquals
@@ -9,8 +10,8 @@ class AboutSettingsTest {
 
     @Test
     fun `build type label distinguishes debug and release`() {
-        assertEquals("Debug build", aboutBuildTypeLabel(isDebug = true))
-        assertEquals("Release build", aboutBuildTypeLabel(isDebug = false))
+        assertEquals("Debug build", aboutBuildTypeLabel(isDebug = true).text())
+        assertEquals("Release build", aboutBuildTypeLabel(isDebug = false).text())
     }
 
     @Test

@@ -25,6 +25,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import dev.pschmitt.nyetbox.R
 import dev.pschmitt.nyetbox.sync.SyncOverview
 import dev.pschmitt.nyetbox.sync.SyncProgress
 import dev.pschmitt.nyetbox.sync.notificationSubText
@@ -84,11 +85,11 @@ fun SyncStatusCard(
             }
             Spacer(Modifier.width(12.dp))
             Column(Modifier.weight(1f)) {
-                Text(overview.headline(), style = MaterialTheme.typography.titleMedium)
+                Text(overview.headline().asString(), style = MaterialTheme.typography.titleMedium)
                 val progress = overview.progress
                 if (overview.isSyncing && progress != null) {
                     Text(
-                        progress.notificationSubText(),
+                        progress.notificationSubText().asString(),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
@@ -115,7 +116,7 @@ fun SyncStatusCard(
                     Spacer(Modifier.height(6.dp))
                 lines.forEach {
                     Text(
-                        it,
+                        it.asString(),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         maxLines = if (detailed) Int.MAX_VALUE else 1,
@@ -141,11 +142,11 @@ internal fun rememberSyncClock(): Long {
 }
 
 /** The card's headline: the current sync step's message while syncing, else "Synced". */
-internal fun syncStatusHeadline(isSyncing: Boolean, syncProgress: SyncProgress?): String =
+internal fun syncStatusHeadline(isSyncing: Boolean, syncProgress: SyncProgress?): UiText =
     when {
-        !isSyncing -> "Synced"
-        syncProgress != null -> syncProgress.message
-        else -> "Syncing…"
+        !isSyncing -> UiText.Resource(R.string.sync_headline_synced)
+        syncProgress != null -> UiText.Raw(syncProgress.message)
+        else -> UiText.Resource(R.string.sync_headline_syncing)
     }
 
 /**
@@ -157,28 +158,33 @@ internal fun syncStatusSubText(
     syncProgress: SyncProgress?,
     lastSuccessfulSyncAt: Long?,
     nowMillis: Long,
-): String =
+): UiText =
     if (isSyncing && syncProgress != null) {
         syncProgress.notificationSubText()
     } else {
         formatRelativeSyncTime(lastSuccessfulSyncAt, nowMillis)
     }
 
-internal fun formatRelativeSyncTime(lastSuccessfulSyncAt: Long?, nowMillis: Long): String {
-    if (lastSuccessfulSyncAt == null) return "Never synced yet"
+internal fun formatRelativeSyncTime(lastSuccessfulSyncAt: Long?, nowMillis: Long): UiText {
+    if (lastSuccessfulSyncAt == null) return UiText.Resource(R.string.sync_compact_never_synced_yet)
     val deltaMillis = (nowMillis - lastSuccessfulSyncAt).coerceAtLeast(0)
     val minutes = TimeUnit.MILLISECONDS.toMinutes(deltaMillis)
     val hours = TimeUnit.MILLISECONDS.toHours(deltaMillis)
     val days = TimeUnit.MILLISECONDS.toDays(deltaMillis)
     return when {
-        minutes < 1 -> "Last synced just now"
-        minutes < 60 -> "Last synced ${minutes}m ago"
-        hours < 24 -> "Last synced ${hours}h ago"
-        days < 7 -> "Last synced ${days}d ago"
+        minutes < 1 -> UiText.Resource(R.string.sync_status_last_synced_just_now)
+        minutes < 60 ->
+            UiText.Resource(R.string.sync_status_last_synced_minutes_ago, listOf(minutes))
+        hours < 24 -> UiText.Resource(R.string.sync_status_last_synced_hours_ago, listOf(hours))
+        days < 7 -> UiText.Resource(R.string.sync_status_last_synced_days_ago, listOf(days))
         else ->
-            "Last synced on " +
-                DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM)
-                    .withZone(ZoneId.systemDefault())
-                    .format(Instant.ofEpochMilli(lastSuccessfulSyncAt))
+            UiText.Resource(
+                R.string.sync_status_last_synced_on,
+                listOf(
+                    DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM)
+                        .withZone(ZoneId.systemDefault())
+                        .format(Instant.ofEpochMilli(lastSuccessfulSyncAt))
+                ),
+            )
     }
 }

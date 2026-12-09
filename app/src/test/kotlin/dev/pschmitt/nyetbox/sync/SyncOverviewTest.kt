@@ -1,5 +1,6 @@
 package dev.pschmitt.nyetbox.sync
 
+import dev.pschmitt.nyetbox.ui.common.TestText
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Test
@@ -21,18 +22,20 @@ class SyncOverviewTest {
     @Test
     fun `newest deferral means sync is waiting, last run skips deferrals`() {
         val succeeded = run(SyncRunOutcome.Succeeded, 100)
-        val deferred = run(SyncRunOutcome.Deferred, 200, SyncRunPolicy.BATTERY_SAVER_REASON)
+        val deferred =
+            run(SyncRunOutcome.Deferred, 200, TestText.string(SyncRunPolicy.BATTERY_SAVER_REASON))
 
         val result = overview(isSyncing = false, history = listOf(deferred, succeeded))
 
-        assertEquals(SyncRunPolicy.BATTERY_SAVER_REASON, result.waitingReason)
+        assertEquals(TestText.string(SyncRunPolicy.BATTERY_SAVER_REASON), result.waitingReason)
         assertEquals(200L, result.waitingSince)
         assertEquals(succeeded, result.lastRun)
     }
 
     @Test
     fun `an older deferral followed by a run is no longer waiting`() {
-        val deferred = run(SyncRunOutcome.Deferred, 100, SyncRunPolicy.BATTERY_LOW_REASON)
+        val deferred =
+            run(SyncRunOutcome.Deferred, 100, TestText.string(SyncRunPolicy.BATTERY_LOW_REASON))
         val failed = run(SyncRunOutcome.Failed, 200, "HTTP 500")
 
         val result = overview(isSyncing = false, history = listOf(failed, deferred))

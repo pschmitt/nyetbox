@@ -174,7 +174,7 @@ fun MediaUploadDialog(
                         ) {
                             Icon(kindIcon(kind), contentDescription = null)
                             Spacer(Modifier.width(8.dp))
-                            Text(kind.label)
+                            Text(stringResource(kind.labelRes))
                         }
                         DropdownMenu(
                             expanded = kindMenuExpanded,
@@ -182,7 +182,7 @@ fun MediaUploadDialog(
                         ) {
                             kindOptions.forEach { option ->
                                 DropdownMenuItem(
-                                    text = { Text(option.label) },
+                                    text = { Text(stringResource(option.labelRes)) },
                                     onClick = {
                                         kind = option
                                         kindMenuExpanded = false

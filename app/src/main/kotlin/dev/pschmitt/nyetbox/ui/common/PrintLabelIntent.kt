@@ -1,6 +1,8 @@
 package dev.pschmitt.nyetbox.ui.common
 
+import android.content.Context
 import android.content.Intent
+import dev.pschmitt.nyetbox.R
 
 /**
  * NBC-10: the user's existing [printlabel](https://github.com/pschmitt/printlabel) project is a
@@ -26,16 +28,19 @@ fun printLabelCommand(deviceId: Int, netboxBaseUrl: String?): String = buildStri
 
 /** Share sheet for a ready-to-run `printlabel --netbox <id>` command - see [printLabelCommand]. */
 fun printLabelShareIntent(
+    context: Context,
     deviceId: Int,
     netboxBaseUrl: String?,
     deviceName: String? = null,
 ): Intent {
-    val subject = if (deviceName.isNullOrBlank()) "Print label" else "Print label - $deviceName"
+    val subject =
+        if (deviceName.isNullOrBlank()) context.getString(R.string.print_label_subject)
+        else context.getString(R.string.print_label_subject_named, deviceName)
     val send =
         Intent(Intent.ACTION_SEND).apply {
             type = "text/plain"
             putExtra(Intent.EXTRA_SUBJECT, subject)
             putExtra(Intent.EXTRA_TEXT, printLabelCommand(deviceId, netboxBaseUrl))
         }
-    return Intent.createChooser(send, "Print label via printlabel")
+    return Intent.createChooser(send, context.getString(R.string.print_label_chooser_title))
 }

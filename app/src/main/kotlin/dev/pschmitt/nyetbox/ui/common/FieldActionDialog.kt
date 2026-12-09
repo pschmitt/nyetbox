@@ -24,7 +24,7 @@ fun FieldActionDialog(
     onCopy: (() -> Unit)? = null,
     onChangelog: (() -> Unit)? = null,
     onDismiss: () -> Unit,
-    editLabel: String = "Edit field",
+    editLabel: String = stringResource(R.string.field_action_edit_field),
     showHide: Boolean = true,
 ) {
     val actions =

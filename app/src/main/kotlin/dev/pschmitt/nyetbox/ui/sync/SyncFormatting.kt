@@ -10,10 +10,13 @@ import androidx.compose.material.icons.filled.Replay
 import androidx.compose.material.icons.filled.Sync
 import androidx.compose.material.icons.filled.WarningAmber
 import androidx.compose.ui.graphics.vector.ImageVector
+import dev.pschmitt.nyetbox.R
 import dev.pschmitt.nyetbox.sync.SyncOverview
 import dev.pschmitt.nyetbox.sync.SyncRunOutcome
 import dev.pschmitt.nyetbox.sync.SyncRunPolicy
 import dev.pschmitt.nyetbox.sync.SyncRunRecord
+import dev.pschmitt.nyetbox.ui.common.TextResolver
+import dev.pschmitt.nyetbox.ui.common.UiText
 import java.text.NumberFormat
 import java.time.Instant
 import java.time.ZoneId
@@ -22,33 +25,54 @@ import java.time.format.FormatStyle
 import java.util.concurrent.TimeUnit
 
 /** "42s", "3m 12s", "1h 5m". */
-internal fun formatSyncDuration(millis: Long): String {
+internal fun formatSyncDuration(millis: Long): UiText {
     val totalSeconds = TimeUnit.MILLISECONDS.toSeconds(millis.coerceAtLeast(0))
     val hours = totalSeconds / 3600
     val minutes = (totalSeconds % 3600) / 60
     val seconds = totalSeconds % 60
     return when {
-        hours > 0 -> "${hours}h ${minutes}m"
-        minutes > 0 -> if (seconds > 0) "${minutes}m ${seconds}s" else "${minutes}m"
-        else -> "${seconds}s"
+        hours > 0 -> UiText.Resource(R.string.sync_duration_hours_minutes, listOf(hours, minutes))
+        minutes > 0 ->
+            if (seconds > 0) {
+                UiText.Resource(R.string.sync_duration_minutes_seconds, listOf(minutes, seconds))
+            } else {
+                UiText.Resource(R.string.sync_duration_minutes, listOf(minutes))
+            }
+        else -> UiText.Resource(R.string.sync_duration_seconds, listOf(seconds))
     }
 }
 
 /** "just now", "5m ago", "3h ago", "2d ago" - or "in 5m" etc. for a future [timestamp]. */
-internal fun formatSyncRelativeTime(timestamp: Long, nowMillis: Long): String {
+internal fun formatSyncRelativeTime(timestamp: Long, nowMillis: Long): UiText {
     val delta = timestamp - nowMillis
+    val future = delta > 0
     val absolute = kotlin.math.abs(delta)
     val minutes = TimeUnit.MILLISECONDS.toMinutes(absolute)
     val hours = TimeUnit.MILLISECONDS.toHours(absolute)
     val days = TimeUnit.MILLISECONDS.toDays(absolute)
-    val amount =
-        when {
-            minutes < 1 -> return if (delta > 0) "in under a minute" else "just now"
-            minutes < 60 -> "${minutes}m"
-            hours < 24 -> "${hours}h"
-            else -> "${days}d"
-        }
-    return if (delta > 0) "in $amount" else "$amount ago"
+    return when {
+        minutes < 1 ->
+            UiText.Resource(
+                if (future) R.string.sync_relative_in_under_a_minute
+                else R.string.sync_relative_just_now
+            )
+        minutes < 60 ->
+            UiText.Resource(
+                if (future) R.string.sync_relative_in_minutes
+                else R.string.sync_relative_minutes_ago,
+                listOf(minutes),
+            )
+        hours < 24 ->
+            UiText.Resource(
+                if (future) R.string.sync_relative_in_hours else R.string.sync_relative_hours_ago,
+                listOf(hours),
+            )
+        else ->
+            UiText.Resource(
+                if (future) R.string.sync_relative_in_days else R.string.sync_relative_days_ago,
+                listOf(days),
+            )
+    }
 }
 
 /** Absolute local date and time, for history entries. */
@@ -57,17 +81,19 @@ internal fun formatSyncTimestamp(timestamp: Long): String =
         .withZone(ZoneId.systemDefault())
         .format(Instant.ofEpochMilli(timestamp))
 
-internal fun SyncRunOutcome.label(): String =
-    when (this) {
-        SyncRunOutcome.Running -> "Running"
-        SyncRunOutcome.Succeeded -> "Succeeded"
-        SyncRunOutcome.SucceededWithWarnings -> "Succeeded with warnings"
-        SyncRunOutcome.UpToDate -> "Already up to date"
-        SyncRunOutcome.Retrying -> "Failed, will retry"
-        SyncRunOutcome.Failed -> "Failed"
-        SyncRunOutcome.Deferred -> "Waiting"
-        SyncRunOutcome.Stopped -> "Stopped"
-    }
+internal fun SyncRunOutcome.label(): UiText =
+    UiText.Resource(
+        when (this) {
+            SyncRunOutcome.Running -> R.string.sync_outcome_running
+            SyncRunOutcome.Succeeded -> R.string.sync_outcome_succeeded
+            SyncRunOutcome.SucceededWithWarnings -> R.string.sync_outcome_succeeded_with_warnings
+            SyncRunOutcome.UpToDate -> R.string.sync_outcome_already_up_to_date
+            SyncRunOutcome.Retrying -> R.string.sync_outcome_failed_will_retry
+            SyncRunOutcome.Failed -> R.string.sync_outcome_failed
+            SyncRunOutcome.Deferred -> R.string.sync_outcome_waiting
+            SyncRunOutcome.Stopped -> R.string.sync_outcome_stopped
+        }
+    )
 
 internal fun SyncRunOutcome.icon(): ImageVector =
     when (this) {
@@ -87,12 +113,14 @@ internal fun SyncRunOutcome.isProblem(): Boolean =
         this == SyncRunOutcome.SucceededWithWarnings
 
 /** "Full sync · 42s · 1,234 items refreshed · 3 warnings". */
-internal fun SyncRunRecord.summaryLine(): String =
-    buildList {
+internal fun SyncRunRecord.summaryLine(): UiText.Joined =
+    UiText.Joined(
+        buildList {
             when {
-                outcome == SyncRunOutcome.UpToDate -> add("Nothing to fetch")
-                isFullSync == true -> add("Full sync")
-                isFullSync == false -> add("Quick check")
+                outcome == SyncRunOutcome.UpToDate ->
+                    add(UiText.Resource(R.string.sync_summary_nothing_to_fetch))
+                isFullSync == true -> add(UiText.Resource(R.string.sync_summary_full_sync))
+                isFullSync == false -> add(UiText.Resource(R.string.sync_summary_quick_check))
             }
             if (outcome != SyncRunOutcome.Deferred)
                 durationMillis?.let { add(formatSyncDuration(it)) }
@@ -100,31 +128,43 @@ internal fun SyncRunRecord.summaryLine(): String =
                 ?.takeIf { outcome != SyncRunOutcome.UpToDate }
                 ?.let {
                     add(
-                        if (it == 1) "1 item refreshed"
-                        else "${NumberFormat.getIntegerInstance().format(it)} items refreshed"
+                        UiText.Plural(
+                            R.plurals.sync_summary_items_refreshed,
+                            it,
+                            listOf(NumberFormat.getIntegerInstance().format(it)),
+                        )
                     )
                 }
             if (warnings.isNotEmpty()) {
-                add(if (warnings.size == 1) "1 warning" else "${warnings.size} warnings")
+                add(syncWarningCount(warnings.size))
             }
-            if (outcome == SyncRunOutcome.Deferred && repeatCount > 1) add("$repeatCount times")
-        }
-        .joinToString(" · ")
+            if (outcome == SyncRunOutcome.Deferred && repeatCount > 1)
+                add(UiText.Resource(R.string.sync_summary_times, listOf(repeatCount)))
+        },
+        " · ",
+    )
+
+private fun syncWarningCount(count: Int): UiText =
+    UiText.Plural(R.plurals.sync_summary_warnings, count, listOf(count))
 
 /** Headline for the status card: what sync is doing or how it last went. */
-internal fun SyncOverview.headline(): String =
+internal fun SyncOverview.headline(): UiText =
     when {
-        isSyncing -> progress?.message ?: "Syncing…"
-        waitingReason != null -> "Waiting to sync"
-        lastRun == null -> "Not synced yet"
+        isSyncing ->
+            progress?.message?.let(UiText::Raw) ?: UiText.Resource(R.string.sync_headline_syncing)
+        waitingReason != null -> UiText.Resource(R.string.sync_headline_waiting_to_sync)
+        lastRun == null -> UiText.Resource(R.string.sync_headline_not_synced_yet)
         else ->
-            when (lastRun.outcome) {
-                SyncRunOutcome.Failed -> "Last sync failed"
-                SyncRunOutcome.Retrying -> "Last sync failed, retrying"
-                SyncRunOutcome.SucceededWithWarnings -> "Synced with warnings"
-                SyncRunOutcome.Stopped -> "Last sync was interrupted"
-                else -> "Synced"
-            }
+            UiText.Resource(
+                when (lastRun.outcome) {
+                    SyncRunOutcome.Failed -> R.string.sync_headline_last_sync_failed
+                    SyncRunOutcome.Retrying -> R.string.sync_headline_last_sync_failed_retrying
+                    SyncRunOutcome.SucceededWithWarnings ->
+                        R.string.sync_headline_synced_with_warnings
+                    SyncRunOutcome.Stopped -> R.string.sync_headline_last_sync_interrupted
+                    else -> R.string.sync_headline_synced
+                }
+            )
     }
 
 /** Icon matching [headline]. */
@@ -145,39 +185,63 @@ internal fun SyncOverview.detailLines(
     lastSuccessfulSyncAt: Long?,
     nowMillis: Long,
     offlineMode: Boolean,
-): List<String> = buildList {
+): List<UiText> = buildList {
     if (offlineMode) {
-        add("Offline mode is on, sync is paused")
+        add(UiText.Resource(R.string.sync_detail_offline_paused))
         return@buildList
     }
     if (isSyncing) {
         currentRun?.let { run ->
             add(
-                "${run.trigger.label} · running for ${formatSyncDuration(nowMillis - run.startedAt)}"
+                UiText.Resource(
+                    R.string.sync_detail_running_for,
+                    listOf(
+                        UiText.Resource(run.trigger.labelRes),
+                        formatSyncDuration(nowMillis - run.startedAt),
+                    ),
+                )
             )
         }
         return@buildList
     }
     waitingReason?.let { reason ->
-        val since =
-            waitingSince?.let { " (since ${formatSyncRelativeTime(it, nowMillis)})" }.orEmpty()
-        add("$reason$since")
+        val since = waitingSince?.let {
+            UiText.Resource(
+                R.string.sync_detail_since,
+                listOf(formatSyncRelativeTime(it, nowMillis)),
+            )
+        }
+        add(
+            if (since == null) UiText.Raw(reason)
+            else UiText.Joined(listOf(UiText.Raw(reason), since), " ")
+        )
     }
     lastRun?.let { run ->
         val whenText = formatSyncRelativeTime(run.finishedAt ?: run.startedAt, nowMillis)
-        val detail = run.summaryLine().takeIf { it.isNotEmpty() }?.let { " · $it" }.orEmpty()
-        add("${run.trigger.label} $whenText$detail")
+        val head = UiText.Joined(listOf(UiText.Resource(run.trigger.labelRes), whenText), " ")
+        val detail = run.summaryLine().takeIf { it.parts.isNotEmpty() }
+        add(if (detail == null) head else UiText.Joined(listOf(head, detail), " · "))
         if (run.outcome == SyncRunOutcome.Failed || run.outcome == SyncRunOutcome.Retrying) {
-            run.message?.let { add(it) }
+            run.message?.let { add(UiText.Raw(it)) }
         }
     }
     if (lastRun == null || lastRun.outcome != SyncRunOutcome.Succeeded) {
         lastSuccessfulSyncAt?.let {
-            add("Last complete sync ${formatSyncRelativeTime(it, nowMillis)}")
+            add(
+                UiText.Resource(
+                    R.string.sync_detail_last_complete_sync,
+                    listOf(formatSyncRelativeTime(it, nowMillis)),
+                )
+            )
         }
     }
     nextAutomaticSyncAt?.let {
-        add("Next background sync ${formatSyncRelativeTime(it, nowMillis)}")
+        add(
+            UiText.Resource(
+                R.string.sync_detail_next_background_sync,
+                listOf(formatSyncRelativeTime(it, nowMillis)),
+            )
+        )
     }
 }
 
@@ -190,66 +254,79 @@ internal fun SyncOverview.compactLine(
     lastSuccessfulSyncAt: Long?,
     nowMillis: Long,
     offlineMode: Boolean,
-): String? {
-    if (offlineMode) return "Offline mode is on"
+): UiText? {
+    if (offlineMode) return UiText.Resource(R.string.sync_compact_offline_mode_on)
     if (isSyncing) return null
     waitingReason?.let {
-        return it
+        return UiText.Raw(it)
     }
     val run = lastRun
     if (
         run != null &&
             (run.outcome == SyncRunOutcome.Failed || run.outcome == SyncRunOutcome.Retrying)
     ) {
-        return run.message ?: formatSyncRelativeTime(run.finishedAt ?: run.startedAt, nowMillis)
+        return run.message?.let(UiText::Raw)
+            ?: formatSyncRelativeTime(run.finishedAt ?: run.startedAt, nowMillis)
     }
-    val lastSyncedAt = run?.finishedAt ?: lastSuccessfulSyncAt ?: return "Never synced yet"
+    val lastSyncedAt =
+        run?.finishedAt
+            ?: lastSuccessfulSyncAt
+            ?: return UiText.Resource(R.string.sync_compact_never_synced_yet)
     val warnings =
         run?.warnings?.size?.takeIf {
             run.outcome == SyncRunOutcome.SucceededWithWarnings && it > 0
         }
-    return buildString {
-        append(formatSyncRelativeTime(lastSyncedAt, nowMillis).replaceFirstChar { it.uppercase() })
-        warnings?.let { append(if (it == 1) " · 1 warning" else " · $it warnings") }
-    }
+    val relative = UiText.Capitalized(formatSyncRelativeTime(lastSyncedAt, nowMillis))
+    return if (warnings == null) relative
+    else UiText.Joined(listOf(relative, syncWarningCount(warnings)), " · ")
 }
 
 /** Plain-text report for sharing/copying from the diagnostics screen. */
 internal fun SyncOverview.report(
+    text: TextResolver,
     appVersion: String,
     lastSuccessfulSyncAt: Long?,
     nowMillis: Long,
 ): String = buildString {
-    appendLine("Nyetbox sync diagnostics")
-    appendLine("App version: $appVersion")
-    appendLine("Generated: ${formatSyncTimestamp(nowMillis)}")
-    appendLine("Status: ${headline()}")
+    appendLine(text.string(R.string.sync_report_title))
+    appendLine(text.string(R.string.sync_report_app_version, appVersion))
+    appendLine(text.string(R.string.sync_report_generated, formatSyncTimestamp(nowMillis)))
+    appendLine(text.string(R.string.sync_report_status, headline().resolve(text)))
     detailLines(lastSuccessfulSyncAt, nowMillis, offlineMode = false).forEach {
-        appendLine("  $it")
+        appendLine("  ${it.resolve(text)}")
     }
     appendLine()
-    appendLine("Policy:")
-    SyncRunPolicy.summary.forEach { appendLine("  - $it") }
+    appendLine(text.string(R.string.sync_report_policy))
+    SyncRunPolicy.summary.forEach { appendLine("  - ${text.string(it)}") }
     appendLine()
-    appendLine("Scheduled syncs:")
-    if (scheduled.isEmpty()) appendLine("  (none)")
+    appendLine(text.string(R.string.sync_report_scheduled_syncs))
+    if (scheduled.isEmpty()) appendLine("  ${text.string(R.string.sync_report_none)}")
     scheduled.forEach { sync ->
-        append("  ${sync.label}: ${sync.state}")
-        sync.nextRunAt?.let { append(", next ${formatSyncTimestamp(it)}") }
-        if (sync.attempts > 0) append(", ${sync.attempts} attempt(s)")
-        if (sync.requirements.isNotEmpty()) append(", needs ${sync.requirements.joinToString()}")
-        sync.lastStopReason?.let { append(", last stop: $it") }
+        append("  ${sync.label.resolve(text)}: ${sync.state}")
+        sync.nextRunAt?.let {
+            append(", ${text.string(R.string.sync_report_next, formatSyncTimestamp(it))}")
+        }
+        if (sync.attempts > 0)
+            append(", ${text.string(R.string.sync_report_attempts, sync.attempts)}")
+        if (sync.requirements.isNotEmpty()) {
+            append(
+                ", ${text.string(R.string.sync_report_needs, sync.requirements.joinToString { it.resolve(text) })}"
+            )
+        }
+        sync.lastStopReason?.let {
+            append(", ${text.string(R.string.sync_report_last_stop, it.resolve(text))}")
+        }
         appendLine()
     }
     appendLine()
-    appendLine("History (newest first):")
-    if (history.isEmpty()) appendLine("  (empty)")
+    appendLine(text.string(R.string.sync_report_history))
+    if (history.isEmpty()) appendLine("  ${text.string(R.string.sync_report_empty)}")
     history.forEach { run ->
         append(
-            "  ${formatSyncTimestamp(run.startedAt)} ${run.trigger.label}: ${run.outcome.label()}"
+            "  ${formatSyncTimestamp(run.startedAt)} ${UiText.Resource(run.trigger.labelRes).resolve(text)}: ${run.outcome.label().resolve(text)}"
         )
-        run.summaryLine().takeIf { it.isNotEmpty() }?.let { append(" ($it)") }
-        if (run.attempt > 1) append(" [attempt ${run.attempt}]")
+        run.summaryLine().takeIf { it.parts.isNotEmpty() }?.let { append(" (${it.resolve(text)})") }
+        if (run.attempt > 1) append(" [${text.string(R.string.sync_report_attempt, run.attempt)}]")
         appendLine()
         run.message?.let { appendLine("      $it") }
         run.warnings.forEach { appendLine("      - $it") }

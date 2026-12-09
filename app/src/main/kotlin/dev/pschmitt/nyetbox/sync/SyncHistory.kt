@@ -1,8 +1,10 @@
 package dev.pschmitt.nyetbox.sync
 
 import android.content.Context
+import androidx.annotation.StringRes
 import androidx.core.content.edit
 import dagger.hilt.android.qualifiers.ApplicationContext
+import dev.pschmitt.nyetbox.R
 import java.util.UUID
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -15,18 +17,18 @@ import kotlinx.serialization.json.Json
 
 /** What asked for a sync run (NBC-455) - shown in the sync history and diagnostics. */
 @Serializable
-enum class SyncTrigger(val label: String) {
+enum class SyncTrigger(@StringRes val labelRes: Int) {
     /** The recurring background sync. */
-    Periodic("Background sync"),
+    Periodic(R.string.sync_trigger_background_sync),
 
     /** The one-off refresh queued when the app process starts. */
-    Startup("App launch"),
+    Startup(R.string.sync_trigger_app_launch),
 
     /** An explicit "Sync now"/pull-to-refresh/"Retry" from the user. */
-    Manual("Sync now"),
+    Manual(R.string.sync_trigger_sync_now),
 
     /** An incidental refresh, e.g. after an edit or a gesture shortcut. */
-    Auto("Automatic refresh"),
+    Auto(R.string.sync_trigger_automatic_refresh),
 }
 
 /** How a sync run ended, or that it is still running (NBC-455). */
@@ -76,7 +78,7 @@ data class SyncRunRecord(
  * Writes go through a lock and are applied asynchronously; reads come from [runs].
  */
 @Singleton
-class SyncHistoryRepository @Inject constructor(@ApplicationContext context: Context) {
+class SyncHistoryRepository @Inject constructor(@ApplicationContext private val context: Context) {
     private val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
     private val json = Json { ignoreUnknownKeys = true }
     private val lock = Any()
@@ -175,7 +177,7 @@ class SyncHistoryRepository @Inject constructor(@ApplicationContext context: Con
                     run.copy(
                         finishedAt = now,
                         outcome = SyncRunOutcome.Stopped,
-                        message = "Interrupted (the app was closed or restarted)",
+                        message = context.getString(R.string.sync_interrupted_message),
                     )
             }
         }

@@ -2,10 +2,13 @@ package dev.pschmitt.nyetbox.ui.navigation
 
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.navigation.NavHostController
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.toRoute
+import dev.pschmitt.nyetbox.R
 import dev.pschmitt.nyetbox.data.schema.NetBoxRef
 import dev.pschmitt.nyetbox.scanner.NetBoxTarget
 import dev.pschmitt.nyetbox.ui.common.LocalCurrentRoute
@@ -163,13 +166,14 @@ fun NetBoxNavHost(
         }
         composable<Route.AddComponent> { backStackEntry ->
             val route: Route.AddComponent = backStackEntry.toRoute()
+            val context = LocalContext.current
             AddComponentScreen(
                 onBack = { navController.navigateBackSafely() },
                 onComponentClick = { component ->
                     navController.navigate(
                         Route.GenericCreate(
                             endpointPath = component.endpointPath,
-                            label = component.label,
+                            label = context.getString(component.labelRes),
                             parentDeviceId = route.deviceId,
                         )
                     )
@@ -259,7 +263,11 @@ fun NetBoxNavHost(
             val route: Route.SharedMedia = backStackEntry.toRoute()
             GlobalSearchScreen(
                 selectionPrompt =
-                    "Choose an item for ${route.filename?.takeIf(String::isNotBlank) ?: "the shared file"}",
+                    stringResource(
+                        R.string.shared_media_choose_an_item_for,
+                        route.filename?.takeIf(String::isNotBlank)
+                            ?: stringResource(R.string.shared_media_the_shared_file),
+                    ),
                 onResultClick = { endpointPath, id, display ->
                     navController.navigate(
                         Route.SharedMediaUpload(

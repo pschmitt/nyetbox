@@ -18,7 +18,9 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import dev.pschmitt.nyetbox.R
 
 /** A tab in an item detail page. */
 data class ItemDetailTab(
@@ -76,4 +78,6 @@ fun ItemDetailTabs(
     }
 }
 
-fun overviewDetailTab() = ItemDetailTab("Overview", Icons.Default.Info)
+@Composable
+fun overviewDetailTab() =
+    ItemDetailTab(stringResource(R.string.common_overview), Icons.Default.Info)

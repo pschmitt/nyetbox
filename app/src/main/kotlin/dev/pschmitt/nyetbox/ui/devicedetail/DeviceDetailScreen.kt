@@ -2,6 +2,7 @@ package dev.pschmitt.nyetbox.ui.devicedetail
 
 import android.content.ClipData
 import android.content.ClipboardManager
+import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import androidx.compose.foundation.ExperimentalFoundationApi
@@ -198,6 +199,7 @@ fun DeviceDetailScreen(
     val hiddenFieldKeys by viewModel.hiddenFieldKeys.collectAsStateWithLifecycle()
     val objectTypeAccent by viewModel.objectTypeAccent.collectAsStateWithLifecycle()
     val context = LocalContext.current
+    val assetTagLabel = stringResource(R.string.device_detail_asset_tag)
     val resources = LocalResources.current
     val snackbarHostState = remember { SnackbarHostState() }
     // Full-screen image viewer state (NBC-20) - which item list + which index within it is open,
@@ -237,8 +239,9 @@ fun DeviceDetailScreen(
         MaterialTheme.colorScheme.detailAccentFor("api/dcim/devices/", objectTypeAccent)
     val deviceTypeViewerItems =
         deviceTypePhotoItems(deviceType, device?.manufacturerName, manufacturerId)
+    val imageAttachmentSourceLabel = stringResource(R.string.media_source_image_attachment)
     val imageAttachmentViewerItems = imageAttachments.map {
-        it.toImageViewerItem(sourceLabel = "Image attachment")
+        it.toImageViewerItem(context, sourceLabel = imageAttachmentSourceLabel)
     }
     // Resolved off the main thread by the ViewModel (NBC-480) - no file-system probing or PDF page
     // counting while composing.
@@ -570,7 +573,7 @@ fun DeviceDetailScreen(
                     visibleRelatedTabs.forEach { tab ->
                         add(
                             ItemDetailTab(
-                                label = tab.label,
+                                label = stringResource(tab.labelRes),
                                 icon = tabIcon(tab),
                                 count = relatedCounts[DEVICE_RELATED_TABS.indexOf(tab)],
                             )
@@ -592,7 +595,7 @@ fun DeviceDetailScreen(
                 ) {
                     item {
                         val deviceTypePreview = deviceTypeViewerItems.firstOrNull { item ->
-                            item.metadata.any { (_, value) -> value == "Front" }
+                            item.photoKind == MediaUploadKind.DeviceTypeFront
                         }
                         NyetboxCard(modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp)) {
                             Column(modifier = Modifier.fillMaxWidth().padding(12.dp)) {
@@ -669,7 +672,7 @@ fun DeviceDetailScreen(
                                                     .combinedClickable(
                                                         onClick = {},
                                                         onLongClick = {
-                                                            onCopyValue("Asset tag", assetTag)
+                                                            onCopyValue(assetTagLabel, assetTag)
                                                         },
                                                     ),
                                         )
@@ -1132,10 +1135,10 @@ fun DeviceDetailScreen(
     fieldActionLabel?.let { label ->
         FieldActionDialog(
             fieldLabel = label,
-            fieldValue = deviceFieldActionValue(device, customFieldRows, label),
+            fieldValue = deviceFieldActionValue(context, device, customFieldRows, label),
             canEdit = true,
             onCopy = {
-                deviceFieldActionValue(device, customFieldRows, label)?.let {
+                deviceFieldActionValue(context, device, customFieldRows, label)?.let {
                     onCopyValue(label, it)
                 }
                 fieldActionLabel = null
@@ -1157,13 +1160,13 @@ fun DeviceDetailScreen(
     }
     imageAttachmentAction?.let { attachment ->
         FieldActionDialog(
-            fieldLabel = attachment.displayName(),
+            fieldLabel = attachment.displayName(context),
             fieldValue = attachment.imageUrl,
             canEdit = true,
-            editLabel = "Edit image",
+            editLabel = stringResource(R.string.common_edit_image),
             showHide = false,
             onCopy = {
-                attachment.imageUrl?.let { onCopyValue(attachment.displayName(), it) }
+                attachment.imageUrl?.let { onCopyValue(attachment.displayName(context), it) }
                 imageAttachmentAction = null
             },
             onEdit = {
@@ -1179,12 +1182,14 @@ fun DeviceDetailScreen(
 }
 
 private fun deviceFieldActionValue(
+    context: Context,
     device: dev.pschmitt.nyetbox.data.db.DeviceEntity?,
     customFieldRows: List<FieldRow>,
     label: String,
 ): String? {
     val current = device
-    if (current == null) return customFieldRows.firstOrNull { it.label == label }?.actionValue()
+    if (current == null)
+        return customFieldRows.firstOrNull { it.label == label }?.actionValue(context)
     return when (label) {
         "Status" -> current.statusLabel ?: current.statusValue
         "Site" -> current.siteName
@@ -1198,7 +1203,7 @@ private fun deviceFieldActionValue(
         "Asset tag" -> current.assetTag
         "Primary IP" -> current.primaryIp
         "Comments" -> current.comments
-        else -> customFieldRows.firstOrNull { it.label == label }?.actionValue()
+        else -> customFieldRows.firstOrNull { it.label == label }?.actionValue(context)
     }
 }
 
@@ -1315,7 +1320,7 @@ private fun LazyListScope.deviceRelatedObjectsItems(
             Text(
                 stringResource(
                     R.string.device_detail_no_cached_for_this_device,
-                    tab.label.lowercase(),
+                    stringResource(tab.labelRes).lowercase(),
                 ),
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.padding(vertical = 16.dp),
@@ -1452,7 +1457,12 @@ private fun deviceTypePhotoItems(
     val front = deviceType?.frontImageUrl
     val rear = deviceType?.rearImageUrl
     val id = deviceType?.id ?: return emptyList()
-    val model = deviceType.model?.takeIf { it.isNotBlank() } ?: "device type"
+    val model =
+        deviceType.model?.takeIf { it.isNotBlank() }
+            ?: stringResource(R.string.device_detail_device_type_fallback_model)
+    val frontLabel = stringResource(R.string.device_detail_view_front)
+    val rearLabel = stringResource(R.string.device_detail_view_rear)
+    val sourceLabel = stringResource(R.string.media_source_device_type_image)
     return listOfNotNull(
         front
             .takeUnless { it.isNullOrBlank() }
@@ -1460,8 +1470,9 @@ private fun deviceTypePhotoItems(
                 ImageViewerItem(
                     url = it,
                     title = stringResource(R.string.device_detail_front_of, model),
-                    metadata = deviceTypeImageMetadata(deviceType, "Front", manufacturerName),
-                    sourceLabel = "Device type image",
+                    metadata = deviceTypeImageMetadata(deviceType, frontLabel, manufacturerName),
+                    sourceLabel = sourceLabel,
+                    photoKind = MediaUploadKind.DeviceTypeFront,
                     metadataLinks =
                         deviceTypeImageMetadataLinks(model, manufacturerName, id, manufacturerId),
                 )
@@ -1472,8 +1483,9 @@ private fun deviceTypePhotoItems(
                 ImageViewerItem(
                     url = it,
                     title = stringResource(R.string.device_detail_rear_of, model),
-                    metadata = deviceTypeImageMetadata(deviceType, "Rear", manufacturerName),
-                    sourceLabel = "Device type image",
+                    metadata = deviceTypeImageMetadata(deviceType, rearLabel, manufacturerName),
+                    sourceLabel = sourceLabel,
+                    photoKind = MediaUploadKind.DeviceTypeRear,
                     metadataLinks =
                         deviceTypeImageMetadataLinks(model, manufacturerName, id, manufacturerId),
                 )
@@ -1481,14 +1493,19 @@ private fun deviceTypePhotoItems(
     )
 }
 
+@Composable
 private fun deviceTypeImageMetadata(
     deviceType: DeviceTypeEntity,
     view: String,
     manufacturerName: String?,
 ): List<Pair<String, String>> = buildList {
-    manufacturerName?.takeIf { it.isNotBlank() }?.let { add("Manufacturer" to it) }
-    deviceType.model?.takeIf { it.isNotBlank() }?.let { add("Device type" to it) }
-    add("View" to view)
+    manufacturerName
+        ?.takeIf { it.isNotBlank() }
+        ?.let { add(stringResource(R.string.device_detail_manufacturer) to it) }
+    deviceType.model
+        ?.takeIf { it.isNotBlank() }
+        ?.let { add(stringResource(R.string.device_detail_device_type) to it) }
+    add(stringResource(R.string.media_metadata_view) to view)
 }
 
 @Composable

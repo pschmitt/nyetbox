@@ -113,6 +113,7 @@ import dev.pschmitt.nyetbox.ui.common.SyncIssueCard
 import dev.pschmitt.nyetbox.ui.common.SyncIssueDetailsDialog
 import dev.pschmitt.nyetbox.ui.common.SyncStatusCard
 import dev.pschmitt.nyetbox.ui.common.SyncStatusDetailsDialog
+import dev.pschmitt.nyetbox.ui.common.asString
 import dev.pschmitt.nyetbox.ui.common.buildSyncIssueReport
 import dev.pschmitt.nyetbox.ui.common.detailAccentFor
 import dev.pschmitt.nyetbox.ui.common.formatNetBoxDateTime
@@ -121,6 +122,7 @@ import dev.pschmitt.nyetbox.ui.common.rememberReorderWiggle
 import dev.pschmitt.nyetbox.ui.common.rememberSectionReorderState
 import dev.pschmitt.nyetbox.ui.common.sectionDragOffset
 import dev.pschmitt.nyetbox.ui.common.sectionReorderGesture
+import dev.pschmitt.nyetbox.ui.common.textResolver
 import dev.pschmitt.nyetbox.ui.directory.AppIcons
 import dev.pschmitt.nyetbox.ui.navigation.Route
 import kotlinx.coroutines.delay
@@ -694,10 +696,16 @@ fun DashboardScreen(
             issue = issue,
             onDismiss = { syncIssueDetails = null },
             onCopyLogs = {
-                val report = buildSyncIssueReport(issue, activeServer, offlineMode)
+                val report =
+                    buildSyncIssueReport(context.textResolver(), issue, activeServer, offlineMode)
                 context
                     .getSystemService<ClipboardManager>()
-                    ?.setPrimaryClip(ClipData.newPlainText("Sync issue", report))
+                    ?.setPrimaryClip(
+                        ClipData.newPlainText(
+                            resources.getString(R.string.dashboard_sync_issue_clip_label),
+                            report,
+                        )
+                    )
                 syncIssueDetails = null
                 copiedMessage = resources.getString(R.string.dashboard_sync_issue_details_copied)
             },
@@ -804,7 +812,7 @@ private fun DashboardSectionHeader(
         )
         Spacer(Modifier.width(8.dp))
         Text(
-            section.title,
+            stringResource(section.titleRes),
             style = MaterialTheme.typography.titleMedium,
             color = MaterialTheme.colorScheme.primary,
             modifier = Modifier.weight(1f),
@@ -814,7 +822,10 @@ private fun DashboardSectionHeader(
                 Icon(
                     Icons.Default.Tune,
                     contentDescription =
-                        stringResource(R.string.dashboard_customize, section.title),
+                        stringResource(
+                            R.string.dashboard_customize,
+                            stringResource(section.titleRes),
+                        ),
                 )
             }
         }
@@ -822,7 +833,8 @@ private fun DashboardSectionHeader(
             IconButton(onClick = onHide) {
                 Icon(
                     Icons.Default.VisibilityOff,
-                    contentDescription = stringResource(R.string.dashboard_hide, section.title),
+                    contentDescription =
+                        stringResource(R.string.dashboard_hide, stringResource(section.titleRes)),
                 )
             }
         }
@@ -875,7 +887,7 @@ private fun InitialSyncOverlay(syncProgress: SyncProgress?) {
                 if (syncProgress != null) {
                     Spacer(Modifier.height(4.dp))
                     Text(
-                        syncProgress.notificationSubText(),
+                        syncProgress.notificationSubText().asString(),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         textAlign = TextAlign.Center,
@@ -971,7 +983,7 @@ private fun DashboardVisibilityDialog(
                             checked = section.key !in hidden,
                             onCheckedChange = { visible -> onToggle(section.key, !visible) },
                         )
-                        Text(section.title)
+                        Text(stringResource(section.titleRes))
                     }
                 }
             }
@@ -1255,7 +1267,12 @@ private fun BookmarkRow(
                 Column {
                     bookmark.targetEndpointPath?.let { endpointPath ->
                         ObjectTypeBadge(
-                            label = objectTypeLabel(modelLabel, endpointPath),
+                            label =
+                                objectTypeLabel(
+                                    modelLabel,
+                                    endpointPath,
+                                    stringResource(R.string.common_object),
+                                ),
                             icon = AppIcons.forEndpointPath(endpointPath),
                             color = typeColor,
                         )
@@ -1306,7 +1323,12 @@ private fun RecentVisitRow(
                         Text(it, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     }
                     ObjectTypeBadge(
-                        label = objectTypeLabel(modelLabel, visit.endpointPath),
+                        label =
+                            objectTypeLabel(
+                                modelLabel,
+                                visit.endpointPath,
+                                stringResource(R.string.common_object),
+                            ),
                         icon = AppIcons.forEndpointPath(visit.endpointPath),
                         color = typeColor,
                         modifier = Modifier.padding(top = 4.dp),
@@ -1368,7 +1390,12 @@ private fun ChangeRow(
                 Column {
                     change.targetEndpointPath?.let { endpointPath ->
                         ObjectTypeBadge(
-                            label = objectTypeLabel(modelLabel, endpointPath),
+                            label =
+                                objectTypeLabel(
+                                    modelLabel,
+                                    endpointPath,
+                                    stringResource(R.string.common_object),
+                                ),
                             icon = AppIcons.forEndpointPath(endpointPath),
                             color = typeColor,
                         )

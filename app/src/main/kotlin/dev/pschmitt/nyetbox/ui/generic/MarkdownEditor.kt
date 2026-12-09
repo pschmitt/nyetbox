@@ -1,5 +1,6 @@
 package dev.pschmitt.nyetbox.ui.generic
 
+import androidx.annotation.StringRes
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -48,7 +49,7 @@ fun MarkdownEditor(
             horizontalArrangement = Arrangement.spacedBy(2.dp),
         ) {
             MarkdownShortcut(
-                "Bold",
+                R.string.markdown_bold,
                 Icons.Default.FormatBold,
                 "**bold**",
                 value,
@@ -56,7 +57,7 @@ fun MarkdownEditor(
                 enabled,
             )
             MarkdownShortcut(
-                "Italic",
+                R.string.markdown_italic,
                 Icons.Default.FormatItalic,
                 "*italic*",
                 value,
@@ -64,7 +65,7 @@ fun MarkdownEditor(
                 enabled,
             )
             MarkdownShortcut(
-                "List",
+                R.string.markdown_list,
                 Icons.AutoMirrored.Filled.FormatListBulleted,
                 "\n- item",
                 value,
@@ -72,14 +73,21 @@ fun MarkdownEditor(
                 enabled,
             )
             MarkdownShortcut(
-                "Link",
+                R.string.markdown_link,
                 Icons.Default.Link,
                 "[label](https://example.com)",
                 value,
                 onValueChange,
                 enabled,
             )
-            MarkdownShortcut("Code", Icons.Default.Code, "`code`", value, onValueChange, enabled)
+            MarkdownShortcut(
+                R.string.markdown_code,
+                Icons.Default.Code,
+                "`code`",
+                value,
+                onValueChange,
+                enabled,
+            )
         }
         if (value.isNotBlank()) {
             HorizontalDivider()
@@ -96,7 +104,7 @@ fun MarkdownEditor(
 
 @Composable
 private fun MarkdownShortcut(
-    description: String,
+    @StringRes description: Int,
     icon: androidx.compose.ui.graphics.vector.ImageVector,
     insertion: String,
     value: String,
@@ -107,6 +115,10 @@ private fun MarkdownShortcut(
         enabled = enabled,
         onClick = { onValueChange(value + if (value.isBlank()) insertion else "\n$insertion") },
     ) {
-        Icon(icon, contentDescription = stringResource(R.string.generic_insert, description))
+        Icon(
+            icon,
+            contentDescription =
+                stringResource(R.string.generic_insert, stringResource(description)),
+        )
     }
 }

@@ -1,5 +1,6 @@
 package dev.pschmitt.nyetbox.ui.common
 
+import dev.pschmitt.nyetbox.sync.SyncItemKind
 import dev.pschmitt.nyetbox.sync.SyncProgress
 import org.junit.Assert.assertEquals
 import org.junit.Test
@@ -9,13 +10,16 @@ class SyncStatusCardTest {
     fun `headline shows synced when not syncing regardless of any leftover progress`() {
         val progress = SyncProgress("Syncing devices…", step = 3, totalSteps = 10)
 
-        assertEquals("Synced", syncStatusHeadline(isSyncing = false, syncProgress = progress))
-        assertEquals("Synced", syncStatusHeadline(isSyncing = false, syncProgress = null))
+        assertEquals(
+            "Synced",
+            syncStatusHeadline(isSyncing = false, syncProgress = progress).text(),
+        )
+        assertEquals("Synced", syncStatusHeadline(isSyncing = false, syncProgress = null).text())
     }
 
     @Test
     fun `headline falls back to generic text before the first progress update arrives`() {
-        assertEquals("Syncing…", syncStatusHeadline(isSyncing = true, syncProgress = null))
+        assertEquals("Syncing…", syncStatusHeadline(isSyncing = true, syncProgress = null).text())
     }
 
     @Test
@@ -24,7 +28,7 @@ class SyncStatusCardTest {
 
         assertEquals(
             "Syncing devices…",
-            syncStatusHeadline(isSyncing = true, syncProgress = progress),
+            syncStatusHeadline(isSyncing = true, syncProgress = progress).text(),
         )
     }
 
@@ -35,7 +39,7 @@ class SyncStatusCardTest {
                 message = "Downloading cached images and documents…",
                 step = 8,
                 totalSteps = 12,
-                itemLabel = "images/documents",
+                itemKind = SyncItemKind.ImagesDocuments,
                 itemCompleted = 7,
                 itemTotal = 19,
             )
@@ -43,11 +47,12 @@ class SyncStatusCardTest {
         assertEquals(
             "Quick sync · 8/12 · 7 of 19 images/documents",
             syncStatusSubText(
-                isSyncing = true,
-                syncProgress = progress,
-                lastSuccessfulSyncAt = null,
-                nowMillis = 1_000L,
-            ),
+                    isSyncing = true,
+                    syncProgress = progress,
+                    lastSuccessfulSyncAt = null,
+                    nowMillis = 1_000L,
+                )
+                .text(),
         )
     }
 
@@ -58,11 +63,12 @@ class SyncStatusCardTest {
         assertEquals(
             "Last synced just now",
             syncStatusSubText(
-                isSyncing = true,
-                syncProgress = null,
-                lastSuccessfulSyncAt = now,
-                nowMillis = now,
-            ),
+                    isSyncing = true,
+                    syncProgress = null,
+                    lastSuccessfulSyncAt = now,
+                    nowMillis = now,
+                )
+                .text(),
         )
     }
 
@@ -74,11 +80,12 @@ class SyncStatusCardTest {
         assertEquals(
             "Last synced just now",
             syncStatusSubText(
-                isSyncing = false,
-                syncProgress = progress,
-                lastSuccessfulSyncAt = now,
-                nowMillis = now,
-            ),
+                    isSyncing = false,
+                    syncProgress = progress,
+                    lastSuccessfulSyncAt = now,
+                    nowMillis = now,
+                )
+                .text(),
         )
     }
 }

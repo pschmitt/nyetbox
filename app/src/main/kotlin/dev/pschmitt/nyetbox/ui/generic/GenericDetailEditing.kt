@@ -217,7 +217,7 @@ private val SIMPLE_EDIT_KINDS =
 internal fun groupEditableFields(fields: List<EditableField>): List<EditFieldSection> = buildList {
     val (customFields, nativeFields) = fields.partition { it.customFieldName != null }
 
-    if (nativeFields.isNotEmpty()) add(EditFieldSection.Heading("Details"))
+    if (nativeFields.isNotEmpty()) add(EditFieldSection.Heading(KEY_DETAILS_CARD_TITLE))
     val pendingRun = mutableListOf<EditableField>()
     fun flushRun() {
         if (pendingRun.isNotEmpty()) {
@@ -235,7 +235,7 @@ internal fun groupEditableFields(fields: List<EditableField>): List<EditFieldSec
     }
     flushRun()
 
-    if (customFields.isNotEmpty()) add(EditFieldSection.Heading("Custom fields"))
+    if (customFields.isNotEmpty()) add(EditFieldSection.Heading(KEY_CUSTOM_FIELDS_SECTION))
     val (grouped, ungrouped) = customFields.partition { !it.group.isNullOrBlank() }
     grouped
         .groupBy { it.group!! }
@@ -342,14 +342,15 @@ private fun EditFormHeading(label: String) {
         modifier = Modifier.padding(top = 8.dp, bottom = 2.dp),
     ) {
         Icon(
-            if (label == "Details") Icons.Default.Description else Icons.Default.Storage,
+            if (label == KEY_DETAILS_CARD_TITLE) Icons.Default.Description
+            else Icons.Default.Storage,
             contentDescription = null,
             tint = MaterialTheme.colorScheme.primary,
             modifier = Modifier.size(20.dp),
         )
         Spacer(Modifier.width(8.dp))
         Text(
-            label,
+            fieldSectionLabel(label),
             style = MaterialTheme.typography.titleMedium,
             color = MaterialTheme.colorScheme.primary,
         )
