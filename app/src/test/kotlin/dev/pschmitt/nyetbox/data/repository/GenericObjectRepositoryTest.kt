@@ -2,8 +2,9 @@ package dev.pschmitt.nyetbox.data.repository
 
 import dev.pschmitt.nyetbox.data.api.GenericNetBoxApi
 import dev.pschmitt.nyetbox.data.api.dto.PagedResponseDto
-import dev.pschmitt.nyetbox.data.db.ActiveServerChangedException
 import dev.pschmitt.nyetbox.data.db.ActiveServerGuard
+import dev.pschmitt.nyetbox.data.db.ActiveServerToken
+import dev.pschmitt.nyetbox.data.db.CacheDaos
 import dev.pschmitt.nyetbox.data.db.MediaCandidateRow
 import dev.pschmitt.nyetbox.data.db.NetBoxObjectDao
 import dev.pschmitt.nyetbox.data.db.NetBoxObjectEntity
@@ -12,8 +13,10 @@ import dev.pschmitt.nyetbox.data.db.ObjectLastUpdated
 import dev.pschmitt.nyetbox.data.db.ObjectStamp
 import dev.pschmitt.nyetbox.data.db.ObjectThumbnail
 import dev.pschmitt.nyetbox.data.db.RelatedJsonRow
+import dev.pschmitt.nyetbox.data.db.dropIfClosed
 import dev.pschmitt.nyetbox.data.schema.NetBoxRef
 import dev.pschmitt.nyetbox.sync.SyncIssueReporter
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flowOf
@@ -299,13 +302,25 @@ class GenericObjectRepositoryTest {
     private fun repository(dao: NetBoxObjectDao) =
         GenericObjectRepository(FakeGenericNetBoxApi(), dao, Json, SyncIssueReporter())
 
-    // NBC-489: a server switch while a request is in flight must not write the old server's data
-    // into the new server's cache.
+    // NBC-489/NBC-493: a server switch while a request is in flight must write the old server's
+    // data into the old server's database and never into the new server's.
 
-    private class SwitchableGuard : ActiveServerGuard {
+    private class FakeCacheDaos(val objects: InMemoryNetBoxObjectDao) :
+        CacheDaos by UnusedCacheDaos {
+        override fun netBoxObjectDao(): NetBoxObjectDao = objects
+    }
+
+    private class SwitchableGuard(var active: FakeCacheDaos) : ActiveServerGuard {
         var epoch = 0L
 
         override fun currentEpoch(): Long = epoch
+
+        override fun capture(): ActiveServerToken = ActiveServerToken(epoch, active)
+
+        fun switchTo(next: FakeCacheDaos) {
+            epoch++
+            active = next
+        }
     }
 
     private fun siteJson(id: Int) =
@@ -313,82 +328,138 @@ class GenericObjectRepositoryTest {
 
     @Test
     fun `refreshObject writes the response while the server is unchanged`() = runTest {
-        val dao = InMemoryNetBoxObjectDao()
-        val guard = SwitchableGuard()
+        val a = FakeCacheDaos(InMemoryNetBoxObjectDao())
+        val guard = SwitchableGuard(a)
         val api = FakeGenericNetBoxApi(onGetObject = { siteJson(7) })
-        val repository = GenericObjectRepository(api, dao, Json, SyncIssueReporter(), guard)
+        val repository = GenericObjectRepository(api, a.objects, Json, SyncIssueReporter(), guard)
 
         val result = repository.refreshObject(endpointPath, 7)
 
         assertTrue(result.isSuccess)
-        assertEquals(7, dao.stored(endpointPath, 7)?.id)
+        assertEquals(7, a.objects.stored(endpointPath, 7)?.id)
     }
 
     @Test
-    fun `refreshObject drops the write when the server switched mid-request`() = runTest {
-        val dao = InMemoryNetBoxObjectDao()
-        val guard = SwitchableGuard()
+    fun `refreshObject writes to the original server's database after a switch`() = runTest {
+        val a = FakeCacheDaos(InMemoryNetBoxObjectDao())
+        val b = FakeCacheDaos(InMemoryNetBoxObjectDao())
+        val guard = SwitchableGuard(a)
         val api =
             FakeGenericNetBoxApi(
                 onGetObject = {
-                    guard.epoch++
+                    guard.switchTo(b)
                     siteJson(7)
                 }
             )
-        val repository = GenericObjectRepository(api, dao, Json, SyncIssueReporter(), guard)
+        // The injected DAO stands in for DynamicDaoProxy: it resolves to the now-active server B.
+        val repository = GenericObjectRepository(api, b.objects, Json, SyncIssueReporter(), guard)
 
         val result = repository.refreshObject(endpointPath, 7)
 
-        assertTrue(result.exceptionOrNull() is ActiveServerChangedException)
-        assertNull(dao.stored(endpointPath, 7))
+        assertTrue(result.isSuccess)
+        assertEquals(7, a.objects.stored(endpointPath, 7)?.id)
+        assertNull(b.objects.stored(endpointPath, 7))
     }
 
     @Test
-    fun `refreshObject does not delete a row on 404 after a server switch`() = runTest {
-        val existing = siteObject(id = 7, name = "Site 7", description = "")
-        val dao = InMemoryNetBoxObjectDao(listOf(existing))
-        val guard = SwitchableGuard()
+    fun `refreshObject drops cleanly when the original database was closed`() = runTest {
+        val a = FakeCacheDaos(InMemoryNetBoxObjectDao())
+        val b = FakeCacheDaos(InMemoryNetBoxObjectDao())
+        val guard = SwitchableGuard(a)
         val api =
             FakeGenericNetBoxApi(
                 onGetObject = {
-                    guard.epoch++
+                    guard.switchTo(b)
+                    a.objects.closed = true
+                    siteJson(7)
+                }
+            )
+        val repository = GenericObjectRepository(api, b.objects, Json, SyncIssueReporter(), guard)
+
+        val result = repository.refreshObject(endpointPath, 7)
+
+        assertTrue(result.isSuccess)
+        assertNull(a.objects.stored(endpointPath, 7))
+        assertNull(b.objects.stored(endpointPath, 7))
+    }
+
+    @Test
+    fun `refreshObject removes a 404 row from the original server's database only`() = runTest {
+        val existing = siteObject(id = 7, name = "Site 7", description = "")
+        val a = FakeCacheDaos(InMemoryNetBoxObjectDao(listOf(existing)))
+        val b = FakeCacheDaos(InMemoryNetBoxObjectDao(listOf(existing)))
+        val guard = SwitchableGuard(a)
+        val api =
+            FakeGenericNetBoxApi(
+                onGetObject = {
+                    guard.switchTo(b)
                     throw HttpException(
                         Response.error<Any>(404, "".toResponseBody("text/plain".toMediaType()))
                     )
                 }
             )
-        val repository = GenericObjectRepository(api, dao, Json, SyncIssueReporter(), guard)
+        val repository = GenericObjectRepository(api, b.objects, Json, SyncIssueReporter(), guard)
 
         val result = repository.refreshObject(endpointPath, 7)
 
         assertTrue(result.isFailure)
-        assertEquals(emptyList<Pair<String, Int>>(), dao.deleted)
+        assertEquals(listOf(endpointPath to 7), a.objects.deleted)
+        assertEquals(emptyList<Pair<String, Int>>(), b.objects.deleted)
     }
 
     @Test
-    fun `cacheSearchResults drops results fetched under a stale epoch`() = runTest {
-        val dao = InMemoryNetBoxObjectDao()
-        val guard = SwitchableGuard()
+    fun `cacheSearchResults writes to the server captured before the request`() = runTest {
+        val a = FakeCacheDaos(InMemoryNetBoxObjectDao())
+        val b = FakeCacheDaos(InMemoryNetBoxObjectDao())
+        val guard = SwitchableGuard(a)
         val repository =
-            GenericObjectRepository(FakeGenericNetBoxApi(), dao, Json, SyncIssueReporter(), guard)
-        val requestEpoch = guard.currentEpoch()
-        guard.epoch++
+            GenericObjectRepository(
+                FakeGenericNetBoxApi(),
+                b.objects,
+                Json,
+                SyncIssueReporter(),
+                guard,
+            )
+        val captured = guard.capture()
+        guard.switchTo(b)
 
-        repository.cacheSearchResults(endpointPath, listOf(siteJson(3)), requestEpoch)
+        repository.cacheSearchResults(endpointPath, listOf(siteJson(3)), captured)
 
-        assertNull(dao.stored(endpointPath, 3))
+        assertEquals(3, a.objects.stored(endpointPath, 3)?.id)
+        assertNull(b.objects.stored(endpointPath, 3))
     }
 
     @Test
-    fun `cacheSearchResults writes results fetched under the current epoch`() = runTest {
-        val dao = InMemoryNetBoxObjectDao()
-        val guard = SwitchableGuard()
+    fun `cacheSearchResults drops results whose database was closed`() = runTest {
+        val a = FakeCacheDaos(InMemoryNetBoxObjectDao())
+        val b = FakeCacheDaos(InMemoryNetBoxObjectDao())
+        val guard = SwitchableGuard(a)
         val repository =
-            GenericObjectRepository(FakeGenericNetBoxApi(), dao, Json, SyncIssueReporter(), guard)
+            GenericObjectRepository(
+                FakeGenericNetBoxApi(),
+                b.objects,
+                Json,
+                SyncIssueReporter(),
+                guard,
+            )
+        val captured = guard.capture()
+        guard.switchTo(b)
+        a.objects.closed = true
 
-        repository.cacheSearchResults(endpointPath, listOf(siteJson(3)), guard.currentEpoch())
+        repository.cacheSearchResults(endpointPath, listOf(siteJson(3)), captured)
 
-        assertEquals(3, dao.stored(endpointPath, 3)?.id)
+        assertNull(a.objects.stored(endpointPath, 3))
+        assertNull(b.objects.stored(endpointPath, 3))
+    }
+
+    @Test
+    fun `dropIfClosed swallows closed-database errors but rethrows cancellation`() {
+        assertNull(dropIfClosed("test") { throw IllegalStateException("closed") })
+        assertEquals(1, dropIfClosed("test") { 1 })
+        val cancelled =
+            runCatching { dropIfClosed("test") { throw CancellationException("stop") } }
+                .exceptionOrNull()
+        assertTrue(cancelled is CancellationException)
     }
 
     private fun siteObject(
@@ -511,7 +582,11 @@ private class InMemoryNetBoxObjectDao(initial: List<NetBoxObjectEntity> = emptyL
         objects.forEach { upsert(it) }
     }
 
+    /** Simulates a database closed by a server delete or cache reset. */
+    var closed = false
+
     override suspend fun upsert(obj: NetBoxObjectEntity) {
+        check(!closed) { "Cannot perform this operation because the database is closed" }
         objects[obj.endpointPath to obj.id] = obj
     }
 
@@ -587,4 +662,37 @@ private class FakeGenericNetBoxApi(
     override suspend fun deleteObject(url: String) = error("unused")
 
     override suspend fun getJournalEntryOptions(): JsonObject = error("unused")
+}
+
+/** A [CacheDaos] whose accessors all fail; tests override only the DAO they exercise. */
+private object UnusedCacheDaos : CacheDaos {
+    override fun deviceDao() = error("unused")
+
+    override fun netBoxModelDao() = error("unused")
+
+    override fun netBoxObjectDao() = error("unused")
+
+    override fun deviceTypeDao() = error("unused")
+
+    override fun imageAttachmentDao() = error("unused")
+
+    override fun bookmarkDao() = error("unused")
+
+    override fun objectChangeDao() = error("unused")
+
+    override fun dashboardStatDao() = error("unused")
+
+    override fun customFieldDao() = error("unused")
+
+    override fun pendingEditDao() = error("unused")
+
+    override fun recentVisitDao() = error("unused")
+
+    override fun rackElevationDao() = error("unused")
+
+    override fun newsDao() = error("unused")
+
+    override fun cableTraceDao() = error("unused")
+
+    override fun syncStateDao() = error("unused")
 }

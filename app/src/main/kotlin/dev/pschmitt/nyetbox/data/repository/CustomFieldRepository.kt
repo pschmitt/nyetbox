@@ -2,10 +2,11 @@ package dev.pschmitt.nyetbox.data.repository
 
 import dev.pschmitt.nyetbox.data.api.GenericNetBoxApi
 import dev.pschmitt.nyetbox.data.db.ActiveServerGuard
+import dev.pschmitt.nyetbox.data.db.CacheDaos
 import dev.pschmitt.nyetbox.data.db.CustomFieldDao
 import dev.pschmitt.nyetbox.data.db.CustomFieldEntity
 import dev.pschmitt.nyetbox.data.db.NoActiveServerGuard
-import dev.pschmitt.nyetbox.data.db.requireStillActive
+import dev.pschmitt.nyetbox.data.db.dropIfClosed
 import javax.inject.Inject
 import javax.inject.Singleton
 import kotlinx.coroutines.flow.Flow
@@ -104,7 +105,7 @@ constructor(
     }
 
     suspend fun refresh(): Result<Int> = runCatching {
-        val epoch = serverGuard.currentEpoch()
+        val server = serverGuard.capture()
         val fields = buildList {
             var offset = 0
             while (true) {
@@ -119,8 +120,9 @@ constructor(
                 if (page.next == null) break
             }
         }
-        serverGuard.requireStillActive(epoch, "custom field refresh")
-        dao.replaceAll(fields)
+        dropIfClosed("custom field refresh") {
+            server.dao(CacheDaos::customFieldDao, dao).replaceAll(fields)
+        }
         fields.size
     }
 

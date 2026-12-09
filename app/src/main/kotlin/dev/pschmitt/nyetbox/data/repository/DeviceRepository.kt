@@ -3,12 +3,13 @@ package dev.pschmitt.nyetbox.data.repository
 import dev.pschmitt.nyetbox.data.api.NetBoxApi
 import dev.pschmitt.nyetbox.data.api.dto.DeviceDto
 import dev.pschmitt.nyetbox.data.db.ActiveServerGuard
+import dev.pschmitt.nyetbox.data.db.CacheDaos
 import dev.pschmitt.nyetbox.data.db.ConnectedDeviceRow
 import dev.pschmitt.nyetbox.data.db.DeviceDao
 import dev.pschmitt.nyetbox.data.db.DeviceEntity
 import dev.pschmitt.nyetbox.data.db.DeviceLookup
 import dev.pschmitt.nyetbox.data.db.NoActiveServerGuard
-import dev.pschmitt.nyetbox.data.db.requireStillActive
+import dev.pschmitt.nyetbox.data.db.dropIfClosed
 import javax.inject.Inject
 import javax.inject.Singleton
 import kotlinx.coroutines.CancellationException
@@ -64,23 +65,23 @@ constructor(
 
     /** Pending local changes are never overwritten (NBC-458); a 404 drops the cached row. */
     suspend fun refreshDevice(id: Int): Result<DeviceEntity> {
-        val epoch = serverGuard.currentEpoch()
+        val server = serverGuard.capture()
+        val target = server.dao(CacheDaos::deviceDao, dao)
         return try {
             val entity = api.getDevice(id).toEntity()
-            serverGuard.requireStillActive(epoch, "refresh of device $id")
             Result.success(
-                if (dao.upsertRespectingPending(entity)) entity else dao.getById(id) ?: entity
+                dropIfClosed("refresh of device $id") {
+                    if (target.upsertRespectingPending(entity)) entity
+                    else target.getById(id) ?: entity
+                } ?: entity
             )
         } catch (cancelled: CancellationException) {
             throw cancelled
         } catch (error: Exception) {
-            if (
-                error is HttpException &&
-                    error.code() == 404 &&
-                    serverGuard.isCurrent(epoch) &&
-                    id !in dao.pendingDeviceIds()
-            ) {
-                dao.deleteById(id)
+            if (error is HttpException && error.code() == 404) {
+                dropIfClosed("removal of deleted device $id") {
+                    if (id !in target.pendingDeviceIds()) target.deleteById(id)
+                }
             }
             Result.failure(error)
         }
@@ -96,15 +97,16 @@ constructor(
         dao.getByAssetTag(trimmed, withoutPrefix)?.let {
             return it
         }
-        val epoch = serverGuard.currentEpoch()
+        val server = serverGuard.capture()
         return runCatching {
                 api.listDevices(limit = 50, search = withoutPrefix)
                     .results
                     .firstOrNull { normalizeAssetTag(it.assetTag) == normalizeAssetTag(trimmed) }
                     ?.toEntity()
                     ?.also {
-                        serverGuard.requireStillActive(epoch, "asset tag lookup of device")
-                        dao.upsert(it)
+                        dropIfClosed("asset tag lookup of device") {
+                            server.dao(CacheDaos::deviceDao, dao).upsert(it)
+                        }
                     }
             }
             .getOrNull()
@@ -122,7 +124,7 @@ constructor(
         pageSize: Int = 200,
         lastUpdatedGte: String? = null,
     ): Result<ListSyncStats> = runCatching {
-        val epoch = serverGuard.currentEpoch()
+        val target = serverGuard.capture().dao(CacheDaos::deviceDao, dao)
         var offset = 0
         var total = 0
         var reported = 0
@@ -137,8 +139,8 @@ constructor(
                 }
             reported = page.count
             if (page.results.isEmpty()) break
-            serverGuard.requireStillActive(epoch, "device sync")
-            dao.upsertAllRespectingPending(page.results.map { it.toEntity() })
+            // A closed database aborts the walk: the sync's server is gone.
+            target.upsertAllRespectingPending(page.results.map { it.toEntity() })
             total += page.results.size
             // Advance by what the server actually returned, not by the requested page size.
             offset += page.results.size

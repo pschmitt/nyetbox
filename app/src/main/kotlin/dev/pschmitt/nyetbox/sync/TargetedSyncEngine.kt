@@ -132,8 +132,9 @@ constructor(
 
     suspend fun sync(rootEndpointPath: String, rootId: Int): TargetedSyncResult = coroutineScope {
         // NBC-489: this walk is not under the sync lock, so the user can switch servers while it
-        // runs. Ids discovered on the old server mean nothing on the new one, and the repositories
-        // already drop the stale writes; stop walking instead of issuing doomed requests.
+        // runs. Ids discovered on the old server mean nothing on the new one (the repositories
+        // write
+        // to the old server's database, NBC-493); stop walking instead of issuing doomed requests.
         val epoch = serverGuard.currentEpoch()
         val visited = mutableSetOf(rootEndpointPath to rootId)
         val semaphore = Semaphore(settingsRepository.syncConcurrency.value.coerceAtLeast(1))

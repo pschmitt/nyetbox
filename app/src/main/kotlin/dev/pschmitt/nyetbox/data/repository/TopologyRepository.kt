@@ -101,18 +101,23 @@ constructor(
     suspend fun refresh(): Result<TopologySnapshot> =
         withContext(Dispatchers.IO) {
             runCatching {
+                // Epoch first: a switch between the two captures then fails the result below
+                // instead of returning one server's topology as the other's.
                 val epoch = serverGuard.currentEpoch()
+                val directory = fileDownloadRepository.activePersistentDirectory()
                 val xml = api.export(EXPORT_URL).use { it.string() }
                 check(xml.contains("<mxfile")) { "Topology export was not valid draw.io XML" }
                 val graph = parseTopologyXml(xml)
-                serverGuard.requireStillActive(epoch, "topology refresh")
+                // The file goes to the namespace of the server the export was requested from, even
+                // if the user switched meanwhile (NBC-493); only the returned snapshot is withheld.
                 val file =
                     fileDownloadRepository
-                        .writeToPersistent(CACHE_KEY, CACHE_FILENAME, xml)
+                        .writeToPersistent(CACHE_KEY, CACHE_FILENAME, xml, directory)
                         .getOrThrow()
-                TopologySnapshot(graph, file.lastModified()).also {
-                    memo = Memo(file.absolutePath, file.lastModified(), file.length(), it)
-                }
+                val snapshot = TopologySnapshot(graph, file.lastModified())
+                memo = Memo(file.absolutePath, file.lastModified(), file.length(), snapshot)
+                serverGuard.requireStillActive(epoch, "topology refresh")
+                snapshot
             }
         }
 

@@ -4,12 +4,13 @@ import dev.pschmitt.nyetbox.R
 import dev.pschmitt.nyetbox.data.api.GenericNetBoxApi
 import dev.pschmitt.nyetbox.data.db.ActiveServerChangedException
 import dev.pschmitt.nyetbox.data.db.ActiveServerGuard
+import dev.pschmitt.nyetbox.data.db.ActiveServerToken
+import dev.pschmitt.nyetbox.data.db.CacheDaos
 import dev.pschmitt.nyetbox.data.db.NetBoxObjectEntity
 import dev.pschmitt.nyetbox.data.db.NoActiveServerGuard
 import dev.pschmitt.nyetbox.data.db.PendingEditDao
 import dev.pschmitt.nyetbox.data.db.PendingEditEntity
-import dev.pschmitt.nyetbox.data.db.ifStillActive
-import dev.pschmitt.nyetbox.data.db.requireStillActive
+import dev.pschmitt.nyetbox.data.db.dropIfClosed
 import dev.pschmitt.nyetbox.data.db.staleOrNull
 import dev.pschmitt.nyetbox.sync.SyncIssueReporter
 import dev.pschmitt.nyetbox.ui.common.TextResolver
@@ -162,17 +163,18 @@ constructor(
     ): Result<CreateSubmission> {
         // True once the POST may have reached the server without us seeing the response.
         var maybeReachedServer = false
-        // NBC-489: a server switch while the request is in flight must not land this server's
-        // result (or its queued outbox row) in the other server's cache.
-        val epoch = serverGuard.currentEpoch()
+        // NBC-489/NBC-493: a server switch while the request is in flight must not land this
+        // server's result (or its queued outbox row) in the other server's cache: both go to the
+        // database captured here.
+        val server = serverGuard.capture()
+        val pending = server.dao(CacheDaos::pendingEditDao, pendingEditDao)
         if (!offline) {
             try {
                 val created = api.createObject(endpointPath, body)
                 // The object exists server-side now: a cache failure must not turn into a failed
                 // create that the user then retries into a duplicate.
                 runCatching {
-                        serverGuard.requireStillActive(epoch, "cache of created $endpointPath")
-                        genericObjectRepository.cacheLocalObject(endpointPath, created)
+                        genericObjectRepository.cacheLocalObject(endpointPath, created, server)
                     }
                     .onFailure { if (it is CancellationException) throw it }
                 return Result.success(CreateSubmission.Created(created))
@@ -191,16 +193,15 @@ constructor(
                 return Result.failure(error)
             }
         }
-        val queued = outboxMutex.withLock {
-            if (serverGuard.isCurrent(epoch)) queueCreate(endpointPath, body, maybeReachedServer)
-            else null
-        }
-        if (queued == null) {
-            return Result.failure(
-                serverGuard.staleOrNull(epoch, "queued create of $endpointPath")
-                    ?: ActiveServerChangedException("queued create of $endpointPath")
-            )
-        }
+        val queued =
+            outboxMutex.withLock {
+                dropIfClosed("queued create of $endpointPath") {
+                    queueCreate(endpointPath, body, maybeReachedServer, pending)
+                }
+            }
+                ?: return Result.failure(
+                    ActiveServerChangedException("queued create of $endpointPath")
+                )
         return Result.success(queued)
     }
 
@@ -211,8 +212,8 @@ constructor(
         baseJson: String,
         patch: JsonObject,
     ): Result<EditSubmission> {
-        val epoch = serverGuard.currentEpoch()
-        return outboxMutex.withLock { submitEditLocked(endpointPath, id, baseJson, patch, epoch) }
+        val server = serverGuard.capture()
+        return outboxMutex.withLock { submitEditLocked(endpointPath, id, baseJson, patch, server) }
     }
 
     private suspend fun submitEditLocked(
@@ -220,25 +221,30 @@ constructor(
         id: Int,
         baseJson: String,
         patch: JsonObject,
-        epoch: Long,
+        server: ActiveServerToken,
     ): Result<EditSubmission> {
-        serverGuard.staleOrNull(epoch, "edit of $endpointPath$id")?.let {
+        // Requests resolve their credentials when they are sent, so a switch before this point
+        // would send this server's edit to the other one: refuse rather than send.
+        serverGuard.staleOrNull(server.epoch, "edit of $endpointPath$id")?.let {
             return Result.failure(it)
         }
-        val existing = pendingEditDao.get(endpointPath, id)
+        val pending = server.dao(CacheDaos::pendingEditDao, pendingEditDao)
+        val existing = pending.get(endpointPath, id)
         if (existing != null && existing.originalKind == PendingEditEntity.CREATE_QUEUED) {
             // Editing a not-yet-uploaded (or rejected) create just amends its POST body.
             val local = withDisplay(merge(decode(existing.localJson), patch))
             val body = merge(decode(existing.patchJson), patch)
-            pendingEditDao.putPendingAndCache(
-                existing.copy(
-                    localJson = encode(local),
-                    patchJson = encode(body),
-                    state = PendingEditEntity.CREATE_QUEUED,
-                    errorMessage = null,
-                ),
-                genericObjectRepository.localEntity(endpointPath, local),
-            )
+            dropIfClosed("amended create of $endpointPath$id") {
+                pending.putPendingAndCache(
+                    existing.copy(
+                        localJson = encode(local),
+                        patchJson = encode(body),
+                        state = PendingEditEntity.CREATE_QUEUED,
+                        errorMessage = null,
+                    ),
+                    genericObjectRepository.localEntity(endpointPath, local),
+                )
+            } ?: return Result.failure(ActiveServerChangedException("edit of $endpointPath$id"))
             return Result.success(EditSubmission.Queued)
         }
         val effectiveBase = existing?.baseJson ?: baseJson
@@ -259,34 +265,33 @@ constructor(
 
         var patchSent = false
         return try {
-            val server = api.getObject("$endpointPath$id/")
-            if (patchApplied(effectivePatch, server)) {
+            val current = api.getObject("$endpointPath$id/")
+            if (patchApplied(effectivePatch, current)) {
                 // The server already holds these values (e.g. an earlier PATCH whose response was
                 // lost): adopt its copy instead of re-patching or flagging a bogus conflict.
-                serverGuard.ifStillActive(epoch, "cache of edited $endpointPath$id") {
-                    pendingEditDao.dropPendingAndCache(
+                dropIfClosed("cache of edited $endpointPath$id") {
+                    pending.dropPendingAndCache(
                         endpointPath,
                         id,
-                        genericObjectRepository.localEntity(endpointPath, server),
+                        genericObjectRepository.localEntity(endpointPath, current),
                     )
                 }
                 Result.success(EditSubmission.Updated)
-            } else if (hasChanged(decode(effectiveBase), server)) {
-                serverGuard.staleOrNull(epoch, "conflict of $endpointPath$id")?.let {
-                    return Result.failure(it)
-                }
-                pendingEditDao.putPendingAndCache(
-                    edit.copy(state = PendingEditEntity.CONFLICT, serverJson = encode(server)),
-                    localEntity,
-                )
+            } else if (hasChanged(decode(effectiveBase), current)) {
+                dropIfClosed("conflict of $endpointPath$id") {
+                    pending.putPendingAndCache(
+                        edit.copy(state = PendingEditEntity.CONFLICT, serverJson = encode(current)),
+                        localEntity,
+                    )
+                } ?: return Result.failure(ActiveServerChangedException("edit of $endpointPath$id"))
                 Result.success(EditSubmission.ConflictDetected)
             } else {
                 patchSent = true
                 val updated = api.patchObject("$endpointPath$id/", effectivePatch)
-                // The PATCH landed on its server: if the cache already moved to another server the
-                // local copy is simply not written; that server's next sync refreshes the row.
-                serverGuard.ifStillActive(epoch, "cache of edited $endpointPath$id") {
-                    pendingEditDao.dropPendingAndCache(
+                // The PATCH landed on its server: the local copy goes to that server's own cache,
+                // whichever server is active by now (NBC-493).
+                dropIfClosed("cache of edited $endpointPath$id") {
+                    pending.dropPendingAndCache(
                         endpointPath,
                         id,
                         genericObjectRepository.localEntity(endpointPath, updated),
@@ -302,8 +307,8 @@ constructor(
             val applied =
                 if (patchSent) fetchIfPatchApplied(endpointPath, id, effectivePatch) else null
             if (applied != null) {
-                serverGuard.ifStillActive(epoch, "cache of edited $endpointPath$id") {
-                    pendingEditDao.dropPendingAndCache(
+                dropIfClosed("cache of edited $endpointPath$id") {
+                    pending.dropPendingAndCache(
                         endpointPath,
                         id,
                         genericObjectRepository.localEntity(endpointPath, applied),
@@ -311,13 +316,13 @@ constructor(
                 }
                 Result.success(EditSubmission.Updated)
             } else {
-                queueEditIfStillActive(edit, localEntity, epoch)
+                queueEdit(edit, localEntity, pending)
             }
         } catch (error: HttpException) {
             if (isRetryableHttpStatus(error.code())) {
                 // A temporary server-side failure is queued like a connectivity loss, as creates
                 // are; the sync pass re-checks whether the PATCH landed before retrying it.
-                queueEditIfStillActive(edit, localEntity, epoch)
+                queueEdit(edit, localEntity, pending)
             } else {
                 Result.failure(error)
             }
@@ -326,16 +331,15 @@ constructor(
         }
     }
 
-    /** Queues [edit] unless the active server changed during the request (NBC-489). */
-    private suspend fun queueEditIfStillActive(
+    /** Queues [edit] in [pending], the outbox of the server the edit was submitted for. */
+    private suspend fun queueEdit(
         edit: PendingEditEntity,
         localEntity: NetBoxObjectEntity,
-        epoch: Long,
+        pending: PendingEditDao,
     ): Result<EditSubmission> {
-        serverGuard.staleOrNull(epoch, "queued edit of ${edit.endpointPath}${edit.id}")?.let {
-            return Result.failure(it)
-        }
-        pendingEditDao.putPendingAndCache(edit, localEntity)
+        dropIfClosed("queued edit of ${edit.endpointPath}${edit.id}") {
+            pending.putPendingAndCache(edit, localEntity)
+        } ?: return Result.failure(ActiveServerChangedException("queued edit"))
         return Result.success(EditSubmission.Queued)
     }
 
@@ -359,50 +363,55 @@ constructor(
         id: Int,
         offline: Boolean,
     ): Result<DeleteSubmission> {
-        val epoch = serverGuard.currentEpoch()
-        return outboxMutex.withLock { deleteObjectLocked(endpointPath, id, offline, epoch) }
+        val server = serverGuard.capture()
+        return outboxMutex.withLock { deleteObjectLocked(endpointPath, id, offline, server) }
     }
 
     private suspend fun deleteObjectLocked(
         endpointPath: String,
         id: Int,
         offline: Boolean,
-        epoch: Long,
+        server: ActiveServerToken,
     ): Result<DeleteSubmission> {
-        serverGuard.staleOrNull(epoch, "delete of $endpointPath$id")?.let {
+        // See submitEditLocked: never send this server's delete to the other server.
+        serverGuard.staleOrNull(server.epoch, "delete of $endpointPath$id")?.let {
             return Result.failure(it)
         }
-        val existing = pendingEditDao.get(endpointPath, id)
+        val pending = server.dao(CacheDaos::pendingEditDao, pendingEditDao)
+        val existing = pending.get(endpointPath, id)
         if (existing?.originalKind == PendingEditEntity.CREATE_QUEUED) {
-            pendingEditDao.dropPendingRemoveCache(endpointPath, id)
+            dropIfClosed("delete of queued create $endpointPath$id") {
+                pending.dropPendingRemoveCache(endpointPath, id)
+            } ?: return Result.failure(ActiveServerChangedException("delete of $endpointPath$id"))
             return Result.success(DeleteSubmission.Deleted)
         }
 
         val cached = genericObjectRepository.cachedObjects(endpointPath).firstOrNull { it.id == id }
         val baseJson = existing?.baseJson ?: cached?.json ?: "{}"
         if (offline) {
-            queueDelete(endpointPath, id, baseJson, existing)
+            dropIfClosed("queued delete of $endpointPath$id") {
+                queueDelete(endpointPath, id, baseJson, existing, pending)
+            } ?: return Result.failure(ActiveServerChangedException("delete of $endpointPath$id"))
             return Result.success(DeleteSubmission.Queued)
         }
 
         return try {
             api.deleteObject("$endpointPath$id/")
-            serverGuard.ifStillActive(epoch, "cache of deleted $endpointPath$id") {
-                pendingEditDao.dropPendingRemoveCache(endpointPath, id)
+            dropIfClosed("cache of deleted $endpointPath$id") {
+                pending.dropPendingRemoveCache(endpointPath, id)
             }
             Result.success(DeleteSubmission.Deleted)
         } catch (cancelled: CancellationException) {
             throw cancelled
         } catch (_: IOException) {
-            serverGuard.staleOrNull(epoch, "queued delete of $endpointPath$id")?.let {
-                return Result.failure(it)
-            }
-            queueDelete(endpointPath, id, baseJson, existing)
+            dropIfClosed("queued delete of $endpointPath$id") {
+                queueDelete(endpointPath, id, baseJson, existing, pending)
+            } ?: return Result.failure(ActiveServerChangedException("delete of $endpointPath$id"))
             Result.success(DeleteSubmission.Queued)
         } catch (error: HttpException) {
             if (error.code() == 404) {
-                serverGuard.ifStillActive(epoch, "cache of deleted $endpointPath$id") {
-                    pendingEditDao.dropPendingRemoveCache(endpointPath, id)
+                dropIfClosed("cache of deleted $endpointPath$id") {
+                    pending.dropPendingRemoveCache(endpointPath, id)
                 }
                 Result.success(DeleteSubmission.Deleted)
             } else {
@@ -703,8 +712,9 @@ constructor(
         id: Int,
         baseJson: String,
         existing: PendingEditEntity?,
+        pending: PendingEditDao = pendingEditDao,
     ) {
-        pendingEditDao.putPendingRemoveCache(
+        pending.putPendingRemoveCache(
             PendingEditEntity(
                 endpointPath = endpointPath,
                 id = id,
@@ -792,9 +802,10 @@ constructor(
         endpointPath: String,
         body: JsonObject,
         maybeReachedServer: Boolean = false,
+        pending: PendingEditDao = pendingEditDao,
     ): CreateSubmission.Queued {
         var localId = nextLocalId()
-        while (pendingEditDao.get(endpointPath, localId) != null) localId = nextLocalId()
+        while (pending.get(endpointPath, localId) != null) localId = nextLocalId()
         val local =
             JsonObject(
                 buildMap {
@@ -803,7 +814,7 @@ constructor(
                     put("display", JsonPrimitive(displayFor(body)))
                 }
             )
-        pendingEditDao.putPendingAndCache(
+        pending.putPendingAndCache(
             PendingEditEntity(
                 endpointPath = endpointPath,
                 id = localId,

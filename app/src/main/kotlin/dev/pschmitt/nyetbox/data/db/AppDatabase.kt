@@ -25,34 +25,34 @@ import androidx.room.RoomDatabase
     version = 21,
     exportSchema = true,
 )
-abstract class AppDatabase : RoomDatabase() {
-    abstract fun deviceDao(): DeviceDao
+abstract class AppDatabase : RoomDatabase(), CacheDaos {
+    abstract override fun deviceDao(): DeviceDao
 
-    abstract fun netBoxModelDao(): NetBoxModelDao
+    abstract override fun netBoxModelDao(): NetBoxModelDao
 
-    abstract fun netBoxObjectDao(): NetBoxObjectDao
+    abstract override fun netBoxObjectDao(): NetBoxObjectDao
 
-    abstract fun deviceTypeDao(): DeviceTypeDao
+    abstract override fun deviceTypeDao(): DeviceTypeDao
 
-    abstract fun imageAttachmentDao(): ImageAttachmentDao
+    abstract override fun imageAttachmentDao(): ImageAttachmentDao
 
-    abstract fun bookmarkDao(): BookmarkDao
+    abstract override fun bookmarkDao(): BookmarkDao
 
-    abstract fun objectChangeDao(): ObjectChangeDao
+    abstract override fun objectChangeDao(): ObjectChangeDao
 
-    abstract fun dashboardStatDao(): DashboardStatDao
+    abstract override fun dashboardStatDao(): DashboardStatDao
 
-    abstract fun customFieldDao(): CustomFieldDao
+    abstract override fun customFieldDao(): CustomFieldDao
 
-    abstract fun pendingEditDao(): PendingEditDao
+    abstract override fun pendingEditDao(): PendingEditDao
 
-    abstract fun recentVisitDao(): RecentVisitDao
+    abstract override fun recentVisitDao(): RecentVisitDao
 
-    abstract fun rackElevationDao(): RackElevationDao
+    abstract override fun rackElevationDao(): RackElevationDao
 
-    abstract fun newsDao(): NewsDao
+    abstract override fun newsDao(): NewsDao
 
-    abstract fun cableTraceDao(): CableTraceDao
+    abstract override fun cableTraceDao(): CableTraceDao
 
-    abstract fun syncStateDao(): SyncStateDao
+    abstract override fun syncStateDao(): SyncStateDao
 }

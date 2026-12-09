@@ -5,7 +5,6 @@ import androidx.room.Room
 import dagger.hilt.android.qualifiers.ApplicationContext
 import dev.pschmitt.nyetbox.data.repository.ServerProfile
 import dev.pschmitt.nyetbox.data.repository.SettingsRepository
-import java.util.concurrent.atomic.AtomicLong
 import javax.inject.Inject
 import javax.inject.Singleton
 import kotlinx.coroutines.Dispatchers
@@ -43,16 +42,26 @@ constructor(
         )
     val activeDatabase: StateFlow<AppDatabase> = _activeDatabase.asStateFlow()
 
-    private val epoch = AtomicLong()
+    /**
+     * The active database and its epoch, published together so [capture] reads a consistent pair.
+     */
+    private class ActiveState(val epoch: Long, val database: AppDatabase)
+
+    @Volatile private var state = ActiveState(0L, _activeDatabase.value)
 
     /** Bumped every time [activeDatabase] is swapped to a different database (NBC-489). */
-    override fun currentEpoch(): Long = epoch.get()
+    override fun currentEpoch(): Long = state.epoch
+
+    /** The active database right now; the capturing request writes through it (NBC-493). */
+    override fun capture(): ActiveServerToken = state.let {
+        ActiveServerToken(it.epoch, it.database)
+    }
 
     private fun publishActive(database: AppDatabase) {
         if (_activeDatabase.value !== database) {
-            // Bump first: a request that captured the old epoch must be rejected from the moment
-            // DAO calls can resolve the new database.
-            epoch.incrementAndGet()
+            // Publish the state first: a request that captured the old one writes to the old
+            // database regardless, and one starting now must capture the new one.
+            state = ActiveState(state.epoch + 1, database)
             _activeDatabase.value = database
         }
     }
