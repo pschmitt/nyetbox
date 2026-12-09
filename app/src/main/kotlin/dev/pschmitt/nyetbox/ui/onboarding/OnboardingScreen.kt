@@ -186,7 +186,12 @@ fun OnboardingScreen(
     LaunchedEffect(uiState) {
         (uiState as? OnboardingUiState.Success)?.let { success ->
             if (success.restoredBackup) {
-                Toast.makeText(context, "Welcome back!", Toast.LENGTH_SHORT).show()
+                Toast.makeText(
+                        context,
+                        context.getString(R.string.onboarding_welcome_back),
+                        Toast.LENGTH_SHORT,
+                    )
+                    .show()
             }
             onDone()
         }
@@ -303,10 +308,9 @@ fun OnboardingScreen(
             Spacer(Modifier.height(4.dp))
             Text(
                 if (tokenMode == TokenEntryMode.Split) {
-                    "Recommended: enter the token name and secret separately. We’ll send " +
-                        "nbt_<name>.<token>."
+                    stringResource(R.string.onboarding_recommended_enter_the_token_name)
                 } else {
-                    "Paste a complete token for an existing connection or an older NetBox instance."
+                    stringResource(R.string.onboarding_paste_a_complete_token_for)
                 },
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 style = MaterialTheme.typography.bodySmall,

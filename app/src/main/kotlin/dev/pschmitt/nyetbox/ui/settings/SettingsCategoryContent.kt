@@ -286,9 +286,12 @@ private fun BackupSettingsContent(
                 supportingContent = {
                     Text(
                         if (state.scheduledBackupFolderUri.isNullOrBlank()) {
-                            "Choose a directory below before enabling this"
+                            stringResource(R.string.settings_choose_a_directory_below_before)
                         } else {
-                            "Runs ${state.scheduledBackupFrequency.label.lowercase()}"
+                            stringResource(
+                                R.string.settings_runs,
+                                state.scheduledBackupFrequency.label.lowercase(),
+                            )
                         }
                     )
                 },
@@ -353,9 +356,9 @@ private fun BackupSettingsContent(
                 supportingContent = {
                     Text(
                         if (state.scheduledBackupPasswordSet) {
-                            "Automatic backups are encrypted"
+                            stringResource(R.string.settings_automatic_backups_are_encrypted)
                         } else {
-                            "Optional; leave empty for an unencrypted backup"
+                            stringResource(R.string.settings_optional_leave_empty_for_an)
                         }
                     )
                 },
@@ -528,9 +531,9 @@ private fun ConnectionSettingsContent(
                     Spacer(Modifier.width(8.dp))
                     Text(
                         if (state.connectionTest is ConnectionTestState.Testing) {
-                            "Testing connection…"
+                            stringResource(R.string.settings_testing_connection)
                         } else {
-                            "Test connection"
+                            stringResource(R.string.settings_test_connection)
                         }
                     )
                 }
@@ -627,9 +630,9 @@ private fun SyncSettingsContent(
                 supportingContent = {
                     Text(
                         if (state.syncOnlyOnWifi) {
-                            "No effect while Wi-Fi-only sync is enabled"
+                            stringResource(R.string.settings_no_effect_while_wi_fi)
                         } else {
-                            "Allow sync over a roaming mobile connection"
+                            stringResource(R.string.settings_allow_sync_over_a_roaming)
                         }
                     )
                 },
@@ -873,7 +876,7 @@ private fun DisplaySettingsContent(
                 supportingContent = {
                     Text(
                         if (state.hiddenFieldKeys.isEmpty()) {
-                            "No fields hidden by default"
+                            stringResource(R.string.settings_no_fields_hidden_by_default)
                         } else {
                             val countLabel =
                                 if (state.hiddenFieldKeys.size == 1) "field" else "fields"
@@ -1336,7 +1339,7 @@ private fun NotificationSettingsContent(
                     if (state.changeNotificationsEnabled) {
                         selectedChangeNotificationSummary(state.changeNotificationFilters)
                     } else {
-                        "Disabled by default; notify only about changes you choose"
+                        stringResource(R.string.settings_disabled_by_default_notify_only)
                     }
                 )
             },
@@ -1405,8 +1408,13 @@ private fun AboutSettingsContent(serverVersion: String?, onShowLibraries: () -> 
                         buildTapCount = if (tapCount >= 7) 0 else tapCount
                         Toast.makeText(
                                 context,
-                                if (tapCount >= 7) "Developer mode enabled"
-                                else "${7 - tapCount} more taps to enable developer mode",
+                                if (tapCount >= 7)
+                                    context.getString(R.string.settings_developer_mode_enabled)
+                                else
+                                    context.getString(
+                                        R.string.settings_more_taps_to_enable_developer_mode,
+                                        7 - tapCount,
+                                    ),
                                 Toast.LENGTH_SHORT,
                             )
                             .show()

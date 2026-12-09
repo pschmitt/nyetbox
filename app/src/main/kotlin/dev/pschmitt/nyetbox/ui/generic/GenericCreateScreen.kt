@@ -510,9 +510,9 @@ internal fun CreateChoiceInput(
                             item {
                                 Text(
                                     if (options.isEmpty()) {
-                                        "No cached choices available"
+                                        stringResource(R.string.generic_no_cached_choices_available)
                                     } else {
-                                        "No matches"
+                                        stringResource(R.string.search_no_matches)
                                     },
                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                                     modifier = Modifier.padding(24.dp),

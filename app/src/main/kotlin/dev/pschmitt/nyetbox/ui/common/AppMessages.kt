@@ -1,13 +1,15 @@
 package dev.pschmitt.nyetbox.ui.common
 
+import dev.pschmitt.nyetbox.R
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 
 /**
  * A one-shot message to show as a snackbar on whichever screen is resumed next - used when the
- * screen that produced the message is about to be popped (e.g. "Deleted" after leaving a detail
- * screen). [NetBoxResponsiveScaffold] consumes it once its screen is resumed.
+ * screen that produced the message is about to be popped (e.g.
+ * context.getString(dev.pschmitt.nyetbox.R.string.common_deleted) after leaving a detail screen).
+ * [NetBoxResponsiveScaffold] consumes it once its screen is resumed.
  */
 object AppMessages {
     private val _pending = MutableStateFlow<String?>(null)
@@ -27,9 +29,12 @@ object AppMessages {
 }
 
 /** Snackbar text for a finished (or queued, when offline) delete. */
-fun deleteResultMessage(result: dev.pschmitt.nyetbox.data.repository.DeleteSubmission): String =
+fun deleteResultMessage(
+    context: android.content.Context,
+    result: dev.pschmitt.nyetbox.data.repository.DeleteSubmission,
+): String =
     if (result == dev.pschmitt.nyetbox.data.repository.DeleteSubmission.Queued) {
-        "Deletion queued - will sync when online"
+        context.getString(dev.pschmitt.nyetbox.R.string.common_deletion_queued_will_sync_when)
     } else {
         "Deleted"
     }

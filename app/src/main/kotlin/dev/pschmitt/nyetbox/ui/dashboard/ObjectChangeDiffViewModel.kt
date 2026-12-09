@@ -1,10 +1,13 @@
 package dev.pschmitt.nyetbox.ui.dashboard
 
+import android.content.Context
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import androidx.navigation.toRoute
 import dagger.hilt.android.lifecycle.HiltViewModel
+import dagger.hilt.android.qualifiers.ApplicationContext
+import dev.pschmitt.nyetbox.R
 import dev.pschmitt.nyetbox.data.repository.CustomFieldDefinition
 import dev.pschmitt.nyetbox.data.repository.CustomFieldRepository
 import dev.pschmitt.nyetbox.data.repository.DashboardRepository
@@ -66,6 +69,7 @@ data class ObjectChangeDiffUi(
 class ObjectChangeDiffViewModel
 @Inject
 constructor(
+    @ApplicationContext private val context: Context,
     savedStateHandle: SavedStateHandle,
     private val repository: DashboardRepository,
     private val customFieldRepository: CustomFieldRepository,
@@ -98,7 +102,8 @@ constructor(
                 _diff.value = it.toDiffUi(definitions)
             }
             result.exceptionOrNull()?.let {
-                _errorMessage.value = it.message ?: "Couldn't load this change"
+                _errorMessage.value =
+                    it.message ?: context.getString(R.string.dashboard_couldn_t_load_this_change)
             }
             _isLoading.value = false
         }
@@ -136,11 +141,13 @@ constructor(
                 ?: this["changed_object_id"]?.jsonPrimitive?.intOrNull
         return ObjectChangeDiffUi(
             objectRepr = this["object_repr"]?.jsonContentOrNull() ?: "#" + route.changeId,
-            actionLabel = actionObj?.get("label")?.jsonContentOrNull() ?: "Changed",
+            actionLabel =
+                actionObj?.get("label")?.jsonContentOrNull()
+                    ?: context.getString(R.string.dashboard_changed),
             userDisplay =
                 (this["user"] as? JsonObject)?.get("display")?.jsonContentOrNull()
                     ?: this["user_name"]?.jsonContentOrNull()
-                    ?: "Unknown",
+                    ?: context.getString(R.string.dashboard_unknown),
             time = this["time"]?.jsonContentOrNull() ?: "",
             rows = rows,
             targetEndpointPath = targetEndpointPath,

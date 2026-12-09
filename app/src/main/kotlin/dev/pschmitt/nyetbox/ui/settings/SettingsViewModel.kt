@@ -1,8 +1,11 @@
 package dev.pschmitt.nyetbox.ui.settings
 
+import android.content.Context
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
+import dagger.hilt.android.qualifiers.ApplicationContext
+import dev.pschmitt.nyetbox.R
 import dev.pschmitt.nyetbox.data.api.GenericNetBoxApi
 import dev.pschmitt.nyetbox.data.db.CacheDatabaseManager
 import dev.pschmitt.nyetbox.data.db.NetBoxModelEntity
@@ -61,6 +64,7 @@ sealed interface ConnectionTestState {
 class SettingsViewModel
 @Inject
 constructor(
+    @ApplicationContext private val context: Context,
     val settingsRepository: SettingsRepository,
     val errorReporting: dev.pschmitt.nyetbox.crash.ErrorReporting,
     private val deviceRepository: DeviceRepository,
@@ -306,13 +310,15 @@ constructor(
         val credentials = settingsRepository.credentials.value
         if (!credentials.isValid) {
             _connectionTest.value =
-                ConnectionTestState.Failure("Configure a NetBox connection first")
+                ConnectionTestState.Failure(
+                    context.getString(R.string.settings_configure_a_netbox_connection_first)
+                )
             return
         }
         if (settingsRepository.offlineMode.value) {
             _connectionTest.value =
                 ConnectionTestState.Failure(
-                    "Offline mode is enabled. Turn it off to test the connection."
+                    context.getString(R.string.settings_offline_mode_is_enabled_turn)
                 )
             return
         }
@@ -323,7 +329,9 @@ constructor(
                     settingsRepository.setCurrentUser(it)
                     lookupServerVersion().onSuccess { settingsRepository.setServerVersion(it) }
                     _connectionTest.value =
-                        ConnectionTestState.Success("Connected as ${it.summary}")
+                        ConnectionTestState.Success(
+                            context.getString(R.string.settings_connected_as, it.summary)
+                        )
                 }
                 .onFailure {
                     _connectionTest.value = ConnectionTestState.Failure(it.connectionMessage())
@@ -392,7 +400,8 @@ constructor(
             ?.takeIf { it.isNotBlank() }
 
     private fun Throwable.connectionMessage(): String =
-        message?.takeIf { it.isNotBlank() } ?: "Couldn't reach that NetBox instance"
+        message?.takeIf { it.isNotBlank() }
+            ?: context.getString(R.string.onboarding_couldn_t_reach_that_netbox)
 
     private fun JsonObject.stringValue(key: String): String? =
         this[key]?.jsonPrimitive?.contentOrNull?.takeIf { it.isNotBlank() }
@@ -594,7 +603,8 @@ constructor(
                 .onFailure {
                     settingsRepository.save(previous.baseUrl, previous.token)
                     _errorMessage.value =
-                        it.message ?: "Couldn't reach that NetBox instance - reverted"
+                        it.message
+                            ?: context.getString(R.string.settings_couldn_t_reach_that_netbox)
                 }
             _isUpdatingBaseUrl.value = false
         }

@@ -1,8 +1,11 @@
 package dev.pschmitt.nyetbox.ui.topology
 
+import android.content.Context
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
+import dagger.hilt.android.qualifiers.ApplicationContext
+import dev.pschmitt.nyetbox.R
 import dev.pschmitt.nyetbox.data.db.DeviceEntity
 import dev.pschmitt.nyetbox.data.db.DeviceTypeEntity
 import dev.pschmitt.nyetbox.data.repository.DeviceRepository
@@ -60,6 +63,7 @@ data class TopologyNodeInfo(
 class TopologyViewModel
 @Inject
 constructor(
+    @ApplicationContext private val context: Context,
     private val repository: TopologyRepository,
     private val deviceRepository: DeviceRepository,
     private val deviceTypeRepository: DeviceTypeRepository,
@@ -150,7 +154,11 @@ constructor(
                         _contentState.update {
                             it.copy(
                                 isLoading = false,
-                                errorMessage = error.message ?: "Couldn't read the cached topology",
+                                errorMessage =
+                                    error.message
+                                        ?: context.getString(
+                                            R.string.topology_couldn_t_read_the_cached
+                                        ),
                             )
                         }
                         refresh()
@@ -166,7 +174,9 @@ constructor(
             _refreshState
                 .runCacheFirstRefresh(
                     operation = { repository.refresh() },
-                    errorMessage = { it.message ?: "Couldn't refresh topology" },
+                    errorMessage = {
+                        it.message ?: context.getString(R.string.topology_couldn_t_refresh_topology)
+                    },
                 )
                 ?.onSuccess { snapshot ->
                     rawGraphFlow.value = snapshot.graph

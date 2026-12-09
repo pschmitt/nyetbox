@@ -141,9 +141,12 @@ internal fun ActionTargetPickerDialog(
         title = {
             Text(
                 if (action == GestureAction.DetailSpecific && detailModel != null) {
-                    "Choose cached ${detailModel!!.modelLabel.lowercase()}"
+                    stringResource(
+                        R.string.settings_choose_cached,
+                        detailModel!!.modelLabel.lowercase(),
+                    )
                 } else {
-                    "Choose item type"
+                    stringResource(R.string.settings_choose_item_type)
                 }
             )
         },
@@ -155,9 +158,9 @@ internal fun ActionTargetPickerDialog(
                     label = {
                         Text(
                             if (action == GestureAction.DetailSpecific && detailModel != null) {
-                                "Search cached items"
+                                stringResource(R.string.settings_search_cached_items)
                             } else {
-                                "Search item types"
+                                stringResource(R.string.generic_search_item_types)
                             }
                         )
                     },

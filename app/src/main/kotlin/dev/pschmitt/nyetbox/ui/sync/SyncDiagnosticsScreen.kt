@@ -117,7 +117,7 @@ fun SyncDiagnosticsScreen(
                     IconButton(
                         onClick = {
                             copyToClipboard(context, report())
-                            snackbarMessage = "Sync report copied"
+                            snackbarMessage = context.getString(R.string.sync_sync_report_copied)
                         }
                     ) {
                         Icon(
@@ -166,7 +166,7 @@ fun SyncDiagnosticsScreen(
                     OutlinedButton(
                         onClick = {
                             viewModel.clearHistory()
-                            snackbarMessage = "Sync history cleared"
+                            snackbarMessage = context.getString(R.string.sync_sync_history_cleared)
                         },
                         enabled = overview.history.isNotEmpty(),
                     ) {

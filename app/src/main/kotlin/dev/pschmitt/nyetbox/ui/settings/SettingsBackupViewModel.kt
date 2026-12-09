@@ -1,9 +1,12 @@
 package dev.pschmitt.nyetbox.ui.settings
 
+import android.content.Context
 import android.net.Uri
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
+import dagger.hilt.android.qualifiers.ApplicationContext
+import dev.pschmitt.nyetbox.R
 import dev.pschmitt.nyetbox.data.backup.BackupScheduler
 import dev.pschmitt.nyetbox.data.backup.SettingsBackupFormatException
 import dev.pschmitt.nyetbox.data.backup.SettingsBackupManager
@@ -33,6 +36,7 @@ sealed interface BackupOperationState {
 class SettingsBackupViewModel
 @Inject
 constructor(
+    @ApplicationContext private val context: Context,
     val settingsRepository: SettingsRepository,
     private val backupManager: SettingsBackupManager,
     private val backupScheduler: BackupScheduler,
@@ -46,7 +50,10 @@ constructor(
             runCatching { backupManager.write(uri, password?.takeIf { it.isNotEmpty() }) }
                 .onSuccess {
                     settingsRepository.recordBackupSuccess()
-                    _operation.value = BackupOperationState.Success("Settings backup created")
+                    _operation.value =
+                        BackupOperationState.Success(
+                            context.getString(R.string.settings_settings_backup_created)
+                        )
                 }
                 .onFailure { _operation.value = BackupOperationState.Error(it.userMessage()) }
         }
@@ -96,8 +103,12 @@ constructor(
 
     private fun Throwable.userMessage(): String =
         when (this) {
-            is SettingsBackupWrongPasswordException -> message ?: "Incorrect backup password"
-            is SettingsBackupFormatException -> message ?: "Invalid settings backup"
-            else -> message?.takeIf { it.isNotBlank() } ?: "Could not process the settings backup"
+            is SettingsBackupWrongPasswordException ->
+                message ?: context.getString(R.string.settings_incorrect_backup_password)
+            is SettingsBackupFormatException ->
+                message ?: context.getString(R.string.settings_invalid_settings_backup)
+            else ->
+                message?.takeIf { it.isNotBlank() }
+                    ?: context.getString(R.string.settings_could_not_process_the_settings)
         }
 }

@@ -93,9 +93,9 @@ fun SharedMediaUploadScreen(
             )
             Text(
                 if (isImage) {
-                    "This image will be uploaded as an image attachment. Device types also offer front/rear photo replacement."
+                    stringResource(R.string.common_this_image_will_be_uploaded)
                 } else {
-                    "This file will be uploaded as a NetBox document. Choose its document type before uploading."
+                    stringResource(R.string.common_this_file_will_be_uploaded)
                 },
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )

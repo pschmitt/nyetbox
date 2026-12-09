@@ -365,7 +365,13 @@ fun DashboardScreen(
                                         )
                                         Text(
                                             lastSuccessfulSyncAt?.let { timestamp ->
-                                                "Last sync: ${formatNetBoxDateTime(java.time.Instant.ofEpochMilli(timestamp).toString())}"
+                                                stringResource(
+                                                    R.string.dashboard_last_sync,
+                                                    formatNetBoxDateTime(
+                                                        java.time.Instant.ofEpochMilli(timestamp)
+                                                            .toString()
+                                                    ),
+                                                )
                                             }
                                                 ?: stringResource(
                                                     R.string.dashboard_last_sync_not_completed_yet
@@ -375,7 +381,9 @@ fun DashboardScreen(
                                         )
                                         Text(
                                             if (pendingChangeCount == 0) {
-                                                "No pending local changes"
+                                                stringResource(
+                                                    R.string.dashboard_no_pending_local_changes
+                                                )
                                             } else {
                                                 "$pendingChangeCount pending change${if (pendingChangeCount == 1) "" else "s"} · Tap to review"
                                             },
@@ -466,7 +474,12 @@ fun DashboardScreen(
                                     )
                                 DashboardSection.News -> {
                                     if (news.isEmpty()) {
-                                        EmptyHint(isRefreshing, "No news cached yet - pull to sync")
+                                        EmptyHint(
+                                            isRefreshing,
+                                            stringResource(
+                                                R.string.dashboard_no_news_cached_yet_pull
+                                            ),
+                                        )
                                     } else {
                                         news.forEach { newsItem ->
                                             NewsRow(newsItem) {
@@ -488,7 +501,12 @@ fun DashboardScreen(
                                         // sync must not turn this honest empty state into a
                                         // permanent
                                         // "Loading…" message on a fresh install.
-                                        EmptyHint(false, "No recently viewed items yet")
+                                        EmptyHint(
+                                            false,
+                                            stringResource(
+                                                R.string.dashboard_no_recently_viewed_items_yet
+                                            ),
+                                        )
                                     } else {
                                         recentVisits
                                             .let { visits ->
@@ -537,7 +555,10 @@ fun DashboardScreen(
                                 }
                                 DashboardSection.Bookmarks -> {
                                     if (bookmarks.isEmpty()) {
-                                        EmptyHint(isRefreshing, "No bookmarks yet")
+                                        EmptyHint(
+                                            isRefreshing,
+                                            stringResource(R.string.widget_no_bookmarks_yet),
+                                        )
                                     } else {
                                         bookmarks.forEach { bookmark ->
                                             val thumbnail =
@@ -676,7 +697,7 @@ fun DashboardScreen(
                     .getSystemService<ClipboardManager>()
                     ?.setPrimaryClip(ClipData.newPlainText("Sync issue", report))
                 syncIssueDetails = null
-                copiedMessage = "Sync issue details copied"
+                copiedMessage = context.getString(R.string.dashboard_sync_issue_details_copied)
             },
         )
     }

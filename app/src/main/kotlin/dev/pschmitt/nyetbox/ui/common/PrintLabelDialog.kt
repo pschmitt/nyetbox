@@ -626,7 +626,7 @@ fun PrintLabelDialog(
                             .onFailure { error ->
                                 printState =
                                     PrintOperationState.Failed(
-                                        printerFailureMessage(printer.name, error)
+                                        printerFailureMessage(context, printer.name, error)
                                     )
                             }
                     }
@@ -689,13 +689,13 @@ private fun hasBluetoothPermission(context: Context): Boolean =
 private fun bluetoothAdapter(context: Context): BluetoothAdapter? =
     context.getSystemService(BluetoothManager::class.java)?.adapter
 
-private fun printerFailureMessage(printerName: String, error: Throwable): String {
+private fun printerFailureMessage(context: Context, printerName: String, error: Throwable): String {
     val details = error.message.orEmpty()
     return when {
         details.contains("timeout", ignoreCase = true) ||
             details.contains("socket", ignoreCase = true) ||
             details.contains("page_timeout", ignoreCase = true) ->
-            "Couldn't reach $printerName. Make sure it is powered on and nearby, then try again."
-        else -> details.ifBlank { "Printing failed - try again" }
+            context.getString(R.string.common_couldn_t_reach_make_sure, printerName)
+        else -> details.ifBlank { context.getString(R.string.common_printing_failed_try_again) }
     }
 }

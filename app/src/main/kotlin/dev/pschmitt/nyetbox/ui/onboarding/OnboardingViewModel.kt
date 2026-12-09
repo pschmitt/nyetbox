@@ -1,9 +1,12 @@
 package dev.pschmitt.nyetbox.ui.onboarding
 
+import android.content.Context
 import android.net.Uri
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
+import dagger.hilt.android.qualifiers.ApplicationContext
+import dev.pschmitt.nyetbox.R
 import dev.pschmitt.nyetbox.data.api.GenericNetBoxApi
 import dev.pschmitt.nyetbox.data.backup.SettingsBackupManager
 import dev.pschmitt.nyetbox.data.backup.SettingsBackupPasswordRequiredException
@@ -32,6 +35,7 @@ sealed interface OnboardingUiState {
 class OnboardingViewModel
 @Inject
 constructor(
+    @ApplicationContext private val context: Context,
     private val settingsRepository: SettingsRepository,
     private val api: GenericNetBoxApi,
     private val syncScheduler: SyncScheduler,
@@ -44,7 +48,9 @@ constructor(
     fun connect(baseUrl: String, token: String, restoredBackup: Boolean = false) {
         if (baseUrl.isBlank() || token.isBlank()) {
             _uiState.value =
-                OnboardingUiState.Error("Both the NetBox URL and API token are required")
+                OnboardingUiState.Error(
+                    context.getString(R.string.onboarding_both_the_netbox_url_and)
+                )
             return
         }
         _uiState.value = OnboardingUiState.Validating
@@ -85,7 +91,7 @@ constructor(
                 _uiState.value =
                     OnboardingUiState.Error(
                         error.message?.takeIf { it.isNotBlank() }
-                            ?: "Could not restore the settings backup"
+                            ?: context.getString(R.string.onboarding_could_not_restore_the_settings)
                     )
             }
         }
@@ -101,9 +107,11 @@ constructor(
         when {
             this is SocketTimeoutException ||
                 message?.contains("timed out", ignoreCase = true) == true ->
-                "NetBox did not respond in time. Check the URL and network connection, then retry."
+                context.getString(R.string.onboarding_netbox_did_not_respond_in)
             message?.contains("401") == true || message?.contains("403") == true ->
-                "NetBox rejected this API token. Check that it is still valid and try again."
-            else -> message?.takeIf { it.isNotBlank() } ?: "Couldn't reach that NetBox instance"
+                context.getString(R.string.onboarding_netbox_rejected_this_api_token)
+            else ->
+                message?.takeIf { it.isNotBlank() }
+                    ?: context.getString(R.string.onboarding_couldn_t_reach_that_netbox)
         }
 }

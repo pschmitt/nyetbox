@@ -327,7 +327,8 @@ fun SettingsCategoryScreen(
     val authenticateForToken: (() -> Unit) -> Unit = { action ->
         val host = activity
         if (host == null) {
-            tokenAuthError = "Device authentication is unavailable"
+            tokenAuthError =
+                context.getString(R.string.settings_device_authentication_is_unavailable)
         } else {
             val authenticators =
                 BiometricManager.Authenticators.BIOMETRIC_STRONG or
@@ -338,15 +339,25 @@ fun SettingsCategoryScreen(
                     pendingTokenAction = action
                     biometricPrompt?.authenticate(
                         BiometricPrompt.PromptInfo.Builder()
-                            .setTitle("Authenticate to access API token")
-                            .setSubtitle("Confirm your fingerprint or device PIN")
+                            .setTitle(
+                                context.getString(
+                                    R.string.settings_authenticate_to_access_api_token
+                                )
+                            )
+                            .setSubtitle(
+                                context.getString(
+                                    R.string.settings_confirm_your_fingerprint_or_device
+                                )
+                            )
                             .setAllowedAuthenticators(authenticators)
                             .build()
                     )
                 }
                 BiometricManager.BIOMETRIC_ERROR_NONE_ENROLLED ->
-                    tokenAuthError = "Set up a fingerprint or device PIN to access the API token"
-                else -> tokenAuthError = "Device authentication is unavailable"
+                    tokenAuthError = context.getString(R.string.settings_set_up_a_fingerprint_or)
+                else ->
+                    tokenAuthError =
+                        context.getString(R.string.settings_device_authentication_is_unavailable)
             }
         }
     }
@@ -375,7 +386,7 @@ fun SettingsCategoryScreen(
 
     LaunchedEffect(tokenCopied) {
         if (tokenCopied) {
-            snackbarHostState.showSnackbar("API token copied")
+            snackbarHostState.showSnackbar(context.getString(R.string.settings_api_token_copied))
             tokenCopied = false
         }
     }
@@ -428,9 +439,9 @@ fun SettingsCategoryScreen(
             confirmLabel = stringResource(R.string.common_save),
             supportingText =
                 if (scheduledBackupPasswordSet) {
-                    "Enter a new password, or leave blank to remove protection."
+                    stringResource(R.string.settings_enter_a_new_password_or)
                 } else {
-                    "Leave blank for an unencrypted scheduled backup."
+                    stringResource(R.string.settings_leave_blank_for_an_unencrypted)
                 },
             onPasswordChanged = { scheduledPassword = it },
             onDismiss = {

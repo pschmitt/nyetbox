@@ -1,10 +1,13 @@
 package dev.pschmitt.nyetbox.ui.devicedetail
 
+import android.content.Context
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import androidx.navigation.toRoute
 import dagger.hilt.android.lifecycle.HiltViewModel
+import dagger.hilt.android.qualifiers.ApplicationContext
+import dev.pschmitt.nyetbox.R
 import dev.pschmitt.nyetbox.data.db.BookmarkEntity
 import dev.pschmitt.nyetbox.data.db.ConnectedDeviceRow
 import dev.pschmitt.nyetbox.data.db.DeviceEntity
@@ -155,6 +158,7 @@ val DEVICE_RELATED_TABS =
 class DeviceDetailViewModel
 @Inject
 constructor(
+    @ApplicationContext private val context: Context,
     savedStateHandle: SavedStateHandle,
     private val deviceRepository: DeviceRepository,
     private val deviceTypeRepository: DeviceTypeRepository,
@@ -493,7 +497,8 @@ constructor(
             _isRefreshing.value = true
             val syncResult = targetedSyncEngine.sync(NetBoxRef.DEVICES_ENDPOINT_PATH, deviceId)
             if (!syncResult.rootSucceeded) {
-                _errorMessage.value = "Couldn't refresh - showing cached data"
+                _errorMessage.value =
+                    context.getString(R.string.device_detail_couldn_t_refresh_showing_cached)
             }
             imageAttachmentRepository.refresh(DEVICE_OBJECT_TYPE, deviceId).onFailure {
                 Timber.w(it, "Couldn't refresh image attachments for device %d", deviceId)
@@ -543,16 +548,22 @@ constructor(
                         JournalMutationUiState(
                             message =
                                 if (mutation.queued) {
-                                    "Journal entry saved locally; will sync when online"
+                                    context.getString(
+                                        R.string.device_detail_journal_entry_saved_locally
+                                    )
                                 } else {
-                                    "Journal entry saved"
+                                    context.getString(R.string.device_detail_journal_entry_saved)
                                 }
                         )
                 }
                 .onFailure { error ->
                     _journalMutationState.value =
                         JournalMutationUiState(
-                            error = error.message ?: "Couldn't save journal entry"
+                            error =
+                                error.message
+                                    ?: context.getString(
+                                        R.string.device_detail_couldn_t_save_journal_entry
+                                    )
                         )
                 }
         }
@@ -588,7 +599,11 @@ constructor(
                     deviceRepository.removeCachedDevice(deviceId)
                     _deleteResult.value = result
                 }
-                .onFailure { _errorMessage.value = it.message ?: "Couldn't delete device" }
+                .onFailure {
+                    _errorMessage.value =
+                        it.message
+                            ?: context.getString(R.string.device_detail_couldn_t_delete_device)
+                }
             _isDeleting.value = false
         }
     }
@@ -600,7 +615,8 @@ constructor(
     fun toggleBookmark() {
         if (_isTogglingBookmark.value) return
         if (settingsRepository.offlineMode.value) {
-            _errorMessage.value = "Can't update bookmarks while offline"
+            _errorMessage.value =
+                context.getString(R.string.device_detail_can_t_update_bookmarks_while)
             return
         }
         viewModelScope.launch {
@@ -609,7 +625,10 @@ constructor(
             val result =
                 if (existing != null) dashboardRepository.removeBookmark(existing.id)
                 else dashboardRepository.addBookmark("api/dcim/devices/", deviceId)
-            result.onFailure { _errorMessage.value = it.message ?: "Couldn't update bookmark" }
+            result.onFailure {
+                _errorMessage.value =
+                    it.message ?: context.getString(R.string.device_detail_couldn_t_update_bookmark)
+            }
             _isTogglingBookmark.value = false
         }
     }
@@ -623,7 +642,9 @@ constructor(
                 .onSuccess { _documentDeleteResult.value = it }
                 .onFailure {
                     Timber.w(it, "Couldn't delete NetBox document %d", document.id)
-                    _errorMessage.value = it.message ?: "Couldn't delete document"
+                    _errorMessage.value =
+                        it.message
+                            ?: context.getString(R.string.device_detail_couldn_t_delete_document)
                 }
             _isDeleting.value = false
         }
@@ -647,7 +668,11 @@ constructor(
                     documentFilesVersion.update { version -> version + 1 }
                     _fileToOpen.value = it
                 }
-                .onFailure { _errorMessage.value = it.message ?: "Couldn't download $filename" }
+                .onFailure {
+                    _errorMessage.value =
+                        it.message
+                            ?: context.getString(R.string.device_detail_couldn_t_download, filename)
+                }
             _isDownloading.value = false
         }
     }

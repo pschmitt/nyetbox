@@ -265,8 +265,9 @@ fun DeviceDetailScreen(
     LaunchedEffect(documentDeleteResult) {
         val result = documentDeleteResult ?: return@LaunchedEffect
         snackbarHostState.showSnackbar(
-            if (result == DeleteSubmission.Queued) "Document deletion queued"
-            else "Document deleted"
+            if (result == DeleteSubmission.Queued)
+                context.getString(R.string.common_document_deletion_queued)
+            else context.getString(R.string.common_document_deleted)
         )
         viewModel.documentDeleteResultShown()
     }
@@ -296,7 +297,7 @@ fun DeviceDetailScreen(
     LaunchedEffect(deleteResult) {
         deleteResult?.let { result ->
             showDeleteConfirmation = false
-            AppMessages.post(deleteResultMessage(result))
+            AppMessages.post(deleteResultMessage(context, result))
             viewModel.deleteResultShown()
             onDeleted()
         }
@@ -312,7 +313,11 @@ fun DeviceDetailScreen(
     LaunchedEffect(fileToOpen) {
         val file = fileToOpen ?: return@LaunchedEffect
         runCatching { context.startActivity(fileViewIntent(context, file)) }
-            .onFailure { snackbarHostState.showSnackbar("No app found to open ${file.name}") }
+            .onFailure {
+                snackbarHostState.showSnackbar(
+                    context.getString(R.string.common_no_app_found_to_open, file.name)
+                )
+            }
         viewModel.fileOpened()
     }
 
@@ -320,7 +325,7 @@ fun DeviceDetailScreen(
         context
             .getSystemService<ClipboardManager>()
             ?.setPrimaryClip(ClipData.newPlainText(label, value))
-        copiedMessage = "Copied $label"
+        copiedMessage = context.getString(R.string.common_copied, label)
     }
 
     ItemDetailScaffold(
@@ -559,7 +564,7 @@ fun DeviceDetailScreen(
                 }
             } else {
                 val tabs = buildList {
-                    add(ItemDetailTab("Overview", Icons.Default.Info))
+                    add(ItemDetailTab(stringResource(R.string.common_overview), Icons.Default.Info))
                     visibleRelatedTabs.forEach { tab ->
                         add(
                             ItemDetailTab(
@@ -569,7 +574,13 @@ fun DeviceDetailScreen(
                             )
                         )
                     }
-                    add(ItemDetailTab("Changelog", Icons.Default.Difference, changelog.size))
+                    add(
+                        ItemDetailTab(
+                            stringResource(R.string.device_detail_changelog),
+                            Icons.Default.Difference,
+                            changelog.size,
+                        )
+                    )
                 }
                 ItemDetailTabLayout(
                     tabs = tabs,

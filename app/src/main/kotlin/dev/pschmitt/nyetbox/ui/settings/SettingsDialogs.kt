@@ -25,6 +25,7 @@ import dev.pschmitt.nyetbox.data.repository.normalizeHiddenFieldPreferenceKey
 import dev.pschmitt.nyetbox.ui.common.visualColorForEndpointPath
 import dev.pschmitt.nyetbox.ui.directory.AppIcons
 
+@Composable
 internal fun selectedChangeNotificationSummary(filters: Set<String>): String {
     val selected =
         if (ChangeNotificationFilter.All.storageKey in filters) {
@@ -33,9 +34,9 @@ internal fun selectedChangeNotificationSummary(filters: Set<String>): String {
             ChangeNotificationFilter.entries.filter { it.storageKey in filters }.map { it.label }
         }
     return if (selected.isEmpty()) {
-        "No change types selected"
+        stringResource(R.string.settings_no_change_types_selected)
     } else {
-        "Notify about " + selected.joinToString(", ")
+        stringResource(R.string.settings_notify_about, selected.joinToString(", "))
     }
 }
 

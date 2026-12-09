@@ -68,7 +68,7 @@ internal fun PrintingSettingsSection(
             ?: stringResource(R.string.settings_no_default_printer_selected)
     val previewText =
         if (settings.longLabel) {
-            "Example device\nASSET-0001\nSN-EXAMPLE"
+            stringResource(R.string.settings_example_device_asset_0001_sn)
         } else {
             "ASSET-0001"
         }

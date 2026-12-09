@@ -111,11 +111,20 @@ fun SyncStatusDetailsDialog(
                         )
                     }
                 } else {
-                    CacheSummaryRow("Devices", cacheSummary.deviceCount.toString())
-                    CacheSummaryRow("Other objects", cacheSummary.objectCount.toString())
-                    CacheSummaryRow("Image records", cacheSummary.imageCount.toString())
                     CacheSummaryRow(
-                        "Downloaded files",
+                        stringResource(R.string.device_list_devices),
+                        cacheSummary.deviceCount.toString(),
+                    )
+                    CacheSummaryRow(
+                        stringResource(R.string.common_other_objects),
+                        cacheSummary.objectCount.toString(),
+                    )
+                    CacheSummaryRow(
+                        stringResource(R.string.common_image_records),
+                        cacheSummary.imageCount.toString(),
+                    )
+                    CacheSummaryRow(
+                        stringResource(R.string.common_downloaded_files),
                         "${cacheSummary.fileCount} (${formatBytes(cacheSummary.bytes)})",
                     )
                 }

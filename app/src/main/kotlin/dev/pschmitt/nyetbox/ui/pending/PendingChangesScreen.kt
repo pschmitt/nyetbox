@@ -157,7 +157,9 @@ fun PendingChangesScreen(
                                         Icons.AutoMirrored.Filled.Undo,
                                         contentDescription =
                                             if (change.state == PendingEditEntity.REJECTED) {
-                                                "Discard this rejected change"
+                                                stringResource(
+                                                    R.string.pending_discard_this_rejected_change
+                                                )
                                             } else
                                                 stringResource(
                                                     R.string.pending_revert_this_change_2

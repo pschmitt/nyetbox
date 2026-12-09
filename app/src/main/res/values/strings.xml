@@ -586,4 +586,161 @@
     <string name="widget_offline">Offline</string>
     <string name="widget_recent_changes">Recent changes</string>
     <string name="widget_synced">Synced</string>
+
+    <!-- common -->
+    <string name="common_downloaded_files">Downloaded files</string>
+    <string name="common_image_records">Image records</string>
+    <string name="common_other_objects">Other objects</string>
+    <string name="common_overview">Overview</string>
+    <string name="common_this_file_will_be_uploaded">This file will be uploaded as a NetBox document. Choose its document type before uploading.</string>
+    <string name="common_this_image_will_be_uploaded">This image will be uploaded as an image attachment. Device types also offer front/rear photo replacement.</string>
+
+    <!-- dashboard -->
+    <string name="dashboard_last_sync">Last sync: %1$s</string>
+    <string name="dashboard_no_news_cached_yet_pull">No news cached yet - pull to sync</string>
+    <string name="dashboard_no_pending_local_changes">No pending local changes</string>
+    <string name="dashboard_no_recently_viewed_items_yet">No recently viewed items yet</string>
+
+    <!-- device_detail -->
+    <string name="device_detail_changelog">Changelog</string>
+
+    <!-- generic -->
+    <string name="generic_elevation">Elevation</string>
+    <string name="generic_no_cached_choices_available">No cached choices available</string>
+
+    <!-- onboarding -->
+    <string name="onboarding_paste_a_complete_token_for">Paste a complete token for an existing connection or an older NetBox instance.</string>
+    <string name="onboarding_recommended_enter_the_token_name">Recommended: enter the token name and secret separately. We’ll send nbt_&lt;name&gt;.&lt;token&gt;.</string>
+
+    <!-- pending -->
+    <string name="pending_discard_this_rejected_change">Discard this rejected change</string>
+
+    <!-- scanner -->
+    <string name="scanner_no_device_found_for_asset">No device found for asset tag %1$s</string>
+    <string name="scanner_that_doesn_t_look_like">That doesn\'t look like a NetBox device link</string>
+    <string name="scanner_this_code_belongs_to_a">This code belongs to a different NetBox server (%1$s) that isn\'t configured in this app</string>
+    <string name="scanner_this_code_belongs_to_server">This code belongs to server %1$s</string>
+
+    <!-- search -->
+    <string name="search_searching">Searching…</string>
+    <string name="search_try_a_device_name_asset">Try a device name, asset tag, IP address, or model</string>
+    <string name="search_try_another_query_or_clear">Try another query or clear the object-type filter</string>
+
+    <!-- settings -->
+    <string name="settings_allow_sync_over_a_roaming">Allow sync over a roaming mobile connection</string>
+    <string name="settings_automatic_backups_are_encrypted">Automatic backups are encrypted</string>
+    <string name="settings_choose_a_directory_below_before">Choose a directory below before enabling this</string>
+    <string name="settings_choose_cached">Choose cached %1$s</string>
+    <string name="settings_choose_item_type">Choose item type</string>
+    <string name="settings_disabled_by_default_notify_only">Disabled by default; notify only about changes you choose</string>
+    <string name="settings_enter_a_new_password_or">Enter a new password, or leave blank to remove protection.</string>
+    <string name="settings_example_device_asset_0001_sn">Example device\nASSET-0001\nSN-EXAMPLE</string>
+    <string name="settings_leave_blank_for_an_unencrypted">Leave blank for an unencrypted scheduled backup.</string>
+    <string name="settings_no_effect_while_wi_fi">No effect while Wi-Fi-only sync is enabled</string>
+    <string name="settings_no_fields_hidden_by_default">No fields hidden by default</string>
+    <string name="settings_optional_leave_empty_for_an">Optional; leave empty for an unencrypted backup</string>
+    <string name="settings_runs">Runs %1$s</string>
+    <string name="settings_search_cached_items">Search cached items</string>
+    <string name="settings_test_connection">Test connection</string>
+    <string name="settings_testing_connection">Testing connection…</string>
+    <!-- toasts and snackbars -->
+    <string name="common_document_deletion_queued">Document deletion queued</string>
+    <string name="common_document_deleted">Document deleted</string>
+    <string name="common_no_app_found_to_open">No app found to open %1$s</string>
+    <string name="common_copied">Copied %1$s</string>
+    <string name="dashboard_sync_issue_details_copied">Sync issue details copied</string>
+    <string name="main_crash_report_copied">Crash report copied</string>
+    <string name="onboarding_welcome_back">Welcome back!</string>
+    <string name="settings_device_authentication_is_unavailable">Device authentication is unavailable</string>
+    <string name="settings_authenticate_to_access_api_token">Authenticate to access API token</string>
+    <string name="settings_confirm_your_fingerprint_or_device">Confirm your fingerprint or device PIN</string>
+    <string name="settings_set_up_a_fingerprint_or">Set up a fingerprint or device PIN to access the API token</string>
+    <string name="settings_api_token_copied">API token copied</string>
+    <string name="sync_sync_report_copied">Sync report copied</string>
+    <string name="sync_sync_history_cleared">Sync history cleared</string>
+    <string name="common_deletion_queued_will_sync_when">Deletion queued - will sync when online</string>
+    <string name="common_deleted">Deleted</string>
+    <string name="common_couldn_t_reach_make_sure">Couldn\'t reach %1$s. Make sure it is powered on and nearby, then try again.</string>
+    <string name="common_printing_failed_try_again">Printing failed - try again</string>
+    <string name="settings_no_change_types_selected">No change types selected</string>
+    <string name="settings_notify_about">Notify about %1$s</string>
+    <string name="settings_developer_mode_enabled">Developer mode enabled</string>
+    <string name="settings_more_taps_to_enable_developer_mode">%1$s more taps to enable developer mode</string>
+
+    <!-- common -->
+    <string name="common_couldn_t_save_changes">Couldn\'t save changes</string>
+    <string name="common_couldn_t_upload_the_file">Couldn\'t upload the file</string>
+    <string name="common_netbox_documents_is_not_available">NetBox Documents is not available in the cache</string>
+    <string name="common_saved">Saved</string>
+    <string name="common_uploaded">Uploaded</string>
+
+    <!-- conflicts -->
+    <string name="conflicts_conflict_resolved">Conflict resolved</string>
+    <string name="conflicts_couldn_t_resolve_conflict">Couldn\'t resolve conflict</string>
+
+    <!-- dashboard -->
+    <string name="dashboard_changed">Changed</string>
+    <string name="dashboard_unknown">Unknown</string>
+
+    <!-- device_detail -->
+    <string name="device_detail_can_t_update_bookmarks_while">Can\'t update bookmarks while offline</string>
+    <string name="device_detail_couldn_t_delete_device">Couldn\'t delete device</string>
+    <string name="device_detail_couldn_t_delete_document">Couldn\'t delete document</string>
+    <string name="device_detail_couldn_t_download">Couldn\'t download %1$s</string>
+    <string name="device_detail_couldn_t_refresh_showing_cached">Couldn\'t refresh - showing cached data</string>
+    <string name="device_detail_couldn_t_save_journal_entry">Couldn\'t save journal entry</string>
+    <string name="device_detail_couldn_t_update_bookmark">Couldn\'t update bookmark</string>
+
+    <!-- generic -->
+    <string name="generic_couldn_t_create">Couldn\'t create %1$s</string>
+    <string name="generic_couldn_t_delete_item">Couldn\'t delete item</string>
+    <string name="generic_couldn_t_load_the_creation">Couldn\'t load the creation form</string>
+    <string name="generic_couldn_t_save_the_original">Couldn\'t save: the original object is no longer cached</string>
+    <string name="generic_saved_locally_will_sync_when">Saved locally; will sync when online</string>
+    <string name="generic_the_created_item_has_no">The created item has no numeric ID</string>
+    <string name="generic_updated">%1$s updated!</string>
+
+    <!-- onboarding -->
+    <string name="onboarding_both_the_netbox_url_and">Both the NetBox URL and API token are required</string>
+    <string name="onboarding_could_not_restore_the_settings">Could not restore the settings backup</string>
+    <string name="onboarding_couldn_t_reach_that_netbox">Couldn\'t reach that NetBox instance</string>
+
+    <!-- pending -->
+    <string name="pending_netbox_item">NetBox item #%1$s</string>
+
+    <!-- search -->
+    <string name="search_live_search_refresh_failed_showing">Live search refresh failed - showing cached results</string>
+
+    <!-- settings -->
+    <string name="settings_configure_a_netbox_connection_first">Configure a NetBox connection first</string>
+    <string name="settings_connected_as">Connected as %1$s</string>
+    <string name="settings_could_not_process_the_settings">Could not process the settings backup</string>
+    <string name="settings_couldn_t_reach_that_netbox">Couldn\'t reach that NetBox instance - reverted</string>
+    <string name="settings_incorrect_backup_password">Incorrect backup password</string>
+    <string name="settings_invalid_settings_backup">Invalid settings backup</string>
+    <string name="settings_settings_backup_created">Settings backup created</string>
+
+    <!-- topology -->
+    <string name="topology_couldn_t_read_the_cached">Couldn\'t read the cached topology</string>
+    <string name="topology_couldn_t_refresh_topology">Couldn\'t refresh topology</string>
+
+    <!-- generic -->
+    <string name="generic_item">Item</string>
+
+    <!-- view model messages -->
+    <string name="pending_created_offline">Created offline</string>
+    <string name="pending_deleted_offline">Deleted offline</string>
+    <string name="pending_create_rejected_by_netbox">Create rejected by NetBox</string>
+    <string name="pending_delete_rejected_by_netbox">Delete rejected by NetBox</string>
+    <string name="pending_edit_rejected_by_netbox">Edit rejected by NetBox</string>
+    <string name="pending_edited_offline">Edited offline</string>
+    <string name="pending_local_change_reverted">Local change reverted</string>
+    <string name="device_detail_journal_entry_saved_locally">Journal entry saved locally; will sync when online</string>
+    <string name="device_detail_journal_entry_saved">Journal entry saved</string>
+    <string name="generic_conflict_detected_review_it">Conflict detected - review it from the dashboard</string>
+    <string name="settings_offline_mode_is_enabled_turn">Offline mode is enabled. Turn it off to test the connection.</string>
+    <string name="generic_offline_mode_using_the_cached">Offline mode: using the cached core fields</string>
+    <string name="generic_netbox_did_not_provide_form">NetBox did not provide form metadata; using the core fields</string>
+    <string name="onboarding_netbox_did_not_respond_in">NetBox did not respond in time. Check the URL and network connection, then retry.</string>
+    <string name="onboarding_netbox_rejected_this_api_token">NetBox rejected this API token. Check that it is still valid and try again.</string>
 </resources>

@@ -1,9 +1,12 @@
 package dev.pschmitt.nyetbox.ui.common
 
+import android.content.Context
 import android.net.Uri
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
+import dagger.hilt.android.qualifiers.ApplicationContext
+import dev.pschmitt.nyetbox.R
 import dev.pschmitt.nyetbox.data.db.NetBoxModelEntity
 import dev.pschmitt.nyetbox.data.repository.CachedDocument
 import dev.pschmitt.nyetbox.data.repository.DeviceTypePhotoFace
@@ -51,6 +54,7 @@ data class MediaUploadUiState(
 class MediaUploadViewModel
 @Inject
 constructor(
+    @ApplicationContext private val context: Context,
     private val repository: MediaUploadRepository,
     private val pendingEditRepository: PendingEditRepository,
     directoryRepository: DirectoryRepository,
@@ -164,12 +168,17 @@ constructor(
                 }
             result
                 .onSuccess {
-                    _state.value = MediaUploadUiState(message = "Uploaded")
+                    _state.value =
+                        MediaUploadUiState(message = context.getString(R.string.common_uploaded))
                     onUploaded()
                 }
                 .onFailure { error ->
                     _state.value =
-                        MediaUploadUiState(error = error.message ?: "Couldn't upload the file")
+                        MediaUploadUiState(
+                            error =
+                                error.message
+                                    ?: context.getString(R.string.common_couldn_t_upload_the_file)
+                        )
                 }
         }
     }
@@ -184,7 +193,9 @@ constructor(
         val endpointPath = documentEndpointPath.value
         if (endpointPath == null) {
             _state.value =
-                MediaUploadUiState(error = "NetBox Documents is not available in the cache")
+                MediaUploadUiState(
+                    error = context.getString(R.string.common_netbox_documents_is_not_available)
+                )
             return
         }
         viewModelScope.launch {
@@ -196,12 +207,17 @@ constructor(
             pendingEditRepository
                 .submitEdit(endpointPath, document.id, document.rawJson, patch)
                 .onSuccess {
-                    _state.value = MediaUploadUiState(message = "Saved")
+                    _state.value =
+                        MediaUploadUiState(message = context.getString(R.string.common_saved))
                     onSaved()
                 }
                 .onFailure { error ->
                     _state.value =
-                        MediaUploadUiState(error = error.message ?: "Couldn't save changes")
+                        MediaUploadUiState(
+                            error =
+                                error.message
+                                    ?: context.getString(R.string.common_couldn_t_save_changes)
+                        )
                 }
         }
     }

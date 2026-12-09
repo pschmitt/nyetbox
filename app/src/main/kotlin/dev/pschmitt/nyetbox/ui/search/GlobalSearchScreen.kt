@@ -194,7 +194,7 @@ fun GlobalSearchScreen(
                         onResultClick = onResultClick,
                         isRefreshing = isRefreshing,
                     )
-                isRefreshing -> CenteredHint("Searching…")
+                isRefreshing -> CenteredHint(stringResource(R.string.search_searching))
                 else ->
                     SearchEmptyState(
                         title =
@@ -202,9 +202,9 @@ fun GlobalSearchScreen(
                             else stringResource(R.string.search_no_cached_matches),
                         message =
                             if (typeFilter == null) {
-                                "Try a device name, asset tag, IP address, or model"
+                                stringResource(R.string.search_try_a_device_name_asset)
                             } else {
-                                "Try another query or clear the object-type filter"
+                                stringResource(R.string.search_try_another_query_or_clear)
                             },
                     )
             }

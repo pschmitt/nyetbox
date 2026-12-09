@@ -1,8 +1,11 @@
 package dev.pschmitt.nyetbox.ui.search
 
+import android.content.Context
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
+import dagger.hilt.android.qualifiers.ApplicationContext
+import dev.pschmitt.nyetbox.R
 import dev.pschmitt.nyetbox.data.db.DeviceLookup
 import dev.pschmitt.nyetbox.data.db.NetBoxModelEntity
 import dev.pschmitt.nyetbox.data.repository.DeviceRepository
@@ -54,6 +57,7 @@ internal fun shouldRefreshGlobalSearch(queryText: String, offlineMode: Boolean):
 class GlobalSearchViewModel
 @Inject
 constructor(
+    @ApplicationContext private val context: Context,
     private val searchRepository: GlobalSearchRepository,
     private val deviceRepository: DeviceRepository,
     private val genericObjectRepository: GenericObjectRepository,
@@ -168,7 +172,9 @@ constructor(
                             searchRepository.refresh(text, endpointPaths)
                             Result.success(Unit)
                         },
-                        errorMessage = { "Live search refresh failed - showing cached results" },
+                        errorMessage = {
+                            context.getString(R.string.search_live_search_refresh_failed_showing)
+                        },
                     )
                 }
         }

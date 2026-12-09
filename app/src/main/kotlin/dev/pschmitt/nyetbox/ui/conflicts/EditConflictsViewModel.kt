@@ -1,8 +1,11 @@
 package dev.pschmitt.nyetbox.ui.conflicts
 
+import android.content.Context
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
+import dagger.hilt.android.qualifiers.ApplicationContext
+import dev.pschmitt.nyetbox.R
 import dev.pschmitt.nyetbox.data.db.PendingEditEntity
 import dev.pschmitt.nyetbox.data.repository.PendingEditRepository
 import dev.pschmitt.nyetbox.ui.generic.ConflictChoice
@@ -22,6 +25,7 @@ import kotlinx.serialization.json.JsonObject
 class EditConflictsViewModel
 @Inject
 constructor(
+    @ApplicationContext private val context: Context,
     private val repository: PendingEditRepository,
     private val json: Json,
 ) : ViewModel() {
@@ -52,8 +56,14 @@ constructor(
             _isResolving.value = true
             repository
                 .resolveConflict(edit, choices.filterValues { it == ConflictChoice.LOCAL }.keys)
-                .onSuccess { _resolvedMessage.value = "Conflict resolved" }
-                .onFailure { _errorMessage.value = it.message ?: "Couldn't resolve conflict" }
+                .onSuccess {
+                    _resolvedMessage.value = context.getString(R.string.conflicts_conflict_resolved)
+                }
+                .onFailure {
+                    _errorMessage.value =
+                        it.message
+                            ?: context.getString(R.string.conflicts_couldn_t_resolve_conflict)
+                }
             _isResolving.value = false
         }
     }

@@ -1,8 +1,11 @@
 package dev.pschmitt.nyetbox.ui.pending
 
+import android.content.Context
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
+import dagger.hilt.android.qualifiers.ApplicationContext
+import dev.pschmitt.nyetbox.R
 import dev.pschmitt.nyetbox.data.db.PendingEditEntity
 import dev.pschmitt.nyetbox.data.repository.PendingEditRepository
 import javax.inject.Inject
@@ -20,6 +23,7 @@ import kotlinx.serialization.json.contentOrNull
 class PendingChangesViewModel
 @Inject
 constructor(
+    @ApplicationContext private val context: Context,
     private val repository: PendingEditRepository,
     private val json: Json,
 ) : ViewModel() {
@@ -44,26 +48,29 @@ constructor(
         val objectJson = decode(edit.localJson)
         return sequenceOf("name", "model", "label", "serial", "asset_tag", "display")
             .mapNotNull { key -> (objectJson[key] as? JsonPrimitive)?.contentOrNull }
-            .firstOrNull { it.isNotBlank() } ?: "NetBox item #${edit.id}"
+            .firstOrNull { it.isNotBlank() }
+            ?: context.getString(R.string.pending_netbox_item, edit.id)
     }
 
     fun kind(edit: PendingEditEntity): String =
         when (edit.state) {
-            PendingEditEntity.CREATE_QUEUED -> "Created offline"
-            PendingEditEntity.DELETE_QUEUED -> "Deleted offline"
+            PendingEditEntity.CREATE_QUEUED -> context.getString(R.string.pending_created_offline)
+            PendingEditEntity.DELETE_QUEUED -> context.getString(R.string.pending_deleted_offline)
             PendingEditEntity.REJECTED ->
                 when (edit.originalKind) {
-                    PendingEditEntity.CREATE_QUEUED -> "Create rejected by NetBox"
-                    PendingEditEntity.DELETE_QUEUED -> "Delete rejected by NetBox"
-                    else -> "Edit rejected by NetBox"
+                    PendingEditEntity.CREATE_QUEUED ->
+                        context.getString(R.string.pending_create_rejected_by_netbox)
+                    PendingEditEntity.DELETE_QUEUED ->
+                        context.getString(R.string.pending_delete_rejected_by_netbox)
+                    else -> context.getString(R.string.pending_edit_rejected_by_netbox)
                 }
-            else -> "Edited offline"
+            else -> context.getString(R.string.pending_edited_offline)
         }
 
     fun revert(edit: PendingEditEntity) {
         viewModelScope.launch {
             repository.revertPending(edit)
-            _message.value = "Local change reverted"
+            _message.value = context.getString(R.string.pending_local_change_reverted)
         }
     }
 

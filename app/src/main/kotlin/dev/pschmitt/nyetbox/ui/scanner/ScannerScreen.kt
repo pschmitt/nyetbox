@@ -333,14 +333,16 @@ fun ScannerScreen(
             when (val current = state) {
                 is ScanResultState.Resolving -> ScanOverlay { CircularProgressIndicator() }
                 is ScanResultState.NotRecognized -> {
-                    ScanMessageOverlay("That doesn't look like a NetBox device link")
+                    ScanMessageOverlay(stringResource(R.string.scanner_that_doesn_t_look_like))
                     LaunchedEffect(current) {
                         delay(1500)
                         viewModel.reset()
                     }
                 }
                 is ScanResultState.NotFound -> {
-                    ScanMessageOverlay("No device found for asset tag ${current.assetTag}")
+                    ScanMessageOverlay(
+                        stringResource(R.string.scanner_no_device_found_for_asset, current.assetTag)
+                    )
                     LaunchedEffect(current) {
                         delay(1500)
                         viewModel.reset()
@@ -348,8 +350,7 @@ fun ScannerScreen(
                 }
                 is ScanResultState.UnknownServer -> {
                     ScanMessageOverlay(
-                        "This code belongs to a different NetBox server (${current.host}) " +
-                            "that isn't configured in this app"
+                        stringResource(R.string.scanner_this_code_belongs_to_a, current.host)
                     )
                     LaunchedEffect(current) {
                         delay(3000)
@@ -357,7 +358,12 @@ fun ScannerScreen(
                     }
                 }
                 is ScanResultState.OtherServer -> {
-                    ScanMessageOverlay("This code belongs to server ${current.serverName}") {
+                    ScanMessageOverlay(
+                        stringResource(
+                            R.string.scanner_this_code_belongs_to_server,
+                            current.serverName,
+                        )
+                    ) {
                         Button(onClick = { viewModel.switchToServerAndResolve(current) }) {
                             Icon(Icons.Default.SwapHoriz, contentDescription = null)
                             Spacer(Modifier.width(8.dp))

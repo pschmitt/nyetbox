@@ -1,10 +1,13 @@
 package dev.pschmitt.nyetbox.ui.generic
 
+import android.content.Context
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import androidx.navigation.toRoute
 import dagger.hilt.android.lifecycle.HiltViewModel
+import dagger.hilt.android.qualifiers.ApplicationContext
+import dev.pschmitt.nyetbox.R
 import dev.pschmitt.nyetbox.data.repository.CreateChoice
 import dev.pschmitt.nyetbox.data.repository.CreateFieldDefinition
 import dev.pschmitt.nyetbox.data.repository.CreateSubmission
@@ -38,6 +41,7 @@ import kotlinx.serialization.json.contentOrNull
 class GenericCreateViewModel
 @Inject
 constructor(
+    @ApplicationContext private val context: Context,
     savedStateHandle: SavedStateHandle,
     private val repository: GenericObjectRepository,
     private val customFieldRepository: CustomFieldRepository,
@@ -96,9 +100,9 @@ constructor(
                     if (definitions.isEmpty() && fallback.isNotEmpty()) {
                         _errorMessage.value =
                             if (settingsRepository.offlineMode.value) {
-                                "Offline mode: using the cached core fields"
+                                context.getString(R.string.generic_offline_mode_using_the_cached)
                             } else {
-                                "NetBox did not provide form metadata; using the core fields"
+                                context.getString(R.string.generic_netbox_did_not_provide_form)
                             }
                         initializeFields(withCustomFields(fallback, customDefinitions))
                     } else {
@@ -108,10 +112,12 @@ constructor(
                 .onFailure {
                     val fallback = fallbackCreateFieldDefinitions(route.endpointPath)
                     if (fallback.isEmpty()) {
-                        _errorMessage.value = it.message ?: "Couldn't load the creation form"
+                        _errorMessage.value =
+                            it.message
+                                ?: context.getString(R.string.generic_couldn_t_load_the_creation)
                     } else {
                         _errorMessage.value =
-                            "NetBox did not provide form metadata; using the core fields"
+                            context.getString(R.string.generic_netbox_did_not_provide_form)
                         initializeFields(withCustomFields(fallback, customDefinitions))
                     }
                 }
@@ -148,7 +154,8 @@ constructor(
                                     ?.contentOrNull
                                     ?.toIntOrNull()
                             if (id == null) {
-                                _errorMessage.value = "The created item has no numeric ID"
+                                _errorMessage.value =
+                                    context.getString(R.string.generic_the_created_item_has_no)
                             } else {
                                 if (route.endpointPath == CUSTOM_FIELDS_ENDPOINT_PATH) {
                                     customFieldRepository.cacheDefinition(createdObject)
@@ -175,7 +182,12 @@ constructor(
                             }
                         }
                         .onFailure {
-                            _errorMessage.value = it.message ?: "Couldn't create ${route.label}"
+                            _errorMessage.value =
+                                it.message
+                                    ?: context.getString(
+                                        R.string.generic_couldn_t_create,
+                                        route.label,
+                                    )
                         }
                     _isSaving.value = false
                 }

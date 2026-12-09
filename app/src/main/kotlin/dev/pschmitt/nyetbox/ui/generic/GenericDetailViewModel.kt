@@ -1,10 +1,13 @@
 package dev.pschmitt.nyetbox.ui.generic
 
+import android.content.Context
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import androidx.navigation.toRoute
 import dagger.hilt.android.lifecycle.HiltViewModel
+import dagger.hilt.android.qualifiers.ApplicationContext
+import dev.pschmitt.nyetbox.R
 import dev.pschmitt.nyetbox.data.api.GenericNetBoxApi
 import dev.pschmitt.nyetbox.data.db.BookmarkEntity
 import dev.pschmitt.nyetbox.data.db.ImageAttachmentEntity
@@ -92,6 +95,7 @@ data class RackDevicePreview(
 class GenericDetailViewModel
 @Inject
 constructor(
+    @ApplicationContext private val context: Context,
     private val savedStateHandle: SavedStateHandle,
     private val repository: GenericObjectRepository,
     private val deviceRepository: DeviceRepository,
@@ -577,7 +581,8 @@ constructor(
                     )
             }
             if (!syncResult.rootSucceeded) {
-                _errorMessage.value = "Couldn't refresh - showing cached data"
+                _errorMessage.value =
+                    context.getString(R.string.device_detail_couldn_t_refresh_showing_cached)
             }
             loadJournalEntries()
             loadCableTrace()
@@ -636,16 +641,22 @@ constructor(
                         JournalMutationUiState(
                             message =
                                 if (mutation.queued) {
-                                    "Journal entry saved locally; will sync when online"
+                                    context.getString(
+                                        R.string.device_detail_journal_entry_saved_locally
+                                    )
                                 } else {
-                                    "Journal entry saved"
+                                    context.getString(R.string.device_detail_journal_entry_saved)
                                 }
                         )
                 }
                 .onFailure { error ->
                     _journalMutationState.value =
                         JournalMutationUiState(
-                            error = error.message ?: "Couldn't save journal entry"
+                            error =
+                                error.message
+                                    ?: context.getString(
+                                        R.string.device_detail_couldn_t_save_journal_entry
+                                    )
                         )
                 }
         }
@@ -692,7 +703,10 @@ constructor(
                     customFieldName?.let { customFieldRepository.removeDefinition(it) }
                     _deleteResult.value = result
                 }
-                .onFailure { _errorMessage.value = it.message ?: "Couldn't delete item" }
+                .onFailure {
+                    _errorMessage.value =
+                        it.message ?: context.getString(R.string.generic_couldn_t_delete_item)
+                }
             _isDeleting.value = false
         }
     }
@@ -704,7 +718,8 @@ constructor(
     fun toggleBookmark() {
         if (_isTogglingBookmark.value) return
         if (settingsRepository.offlineMode.value) {
-            _errorMessage.value = "Can't update bookmarks while offline"
+            _errorMessage.value =
+                context.getString(R.string.device_detail_can_t_update_bookmarks_while)
             return
         }
         viewModelScope.launch {
@@ -713,7 +728,10 @@ constructor(
             val result =
                 if (existing != null) dashboardRepository.removeBookmark(existing.id)
                 else dashboardRepository.addBookmark(route.endpointPath, route.id)
-            result.onFailure { _errorMessage.value = it.message ?: "Couldn't update bookmark" }
+            result.onFailure {
+                _errorMessage.value =
+                    it.message ?: context.getString(R.string.device_detail_couldn_t_update_bookmark)
+            }
             _isTogglingBookmark.value = false
         }
     }
@@ -725,7 +743,11 @@ constructor(
             documentRepository
                 .delete(document.id, settingsRepository.offlineMode.value)
                 .onSuccess { _documentDeleteResult.value = it }
-                .onFailure { _errorMessage.value = it.message ?: "Couldn't delete document" }
+                .onFailure {
+                    _errorMessage.value =
+                        it.message
+                            ?: context.getString(R.string.device_detail_couldn_t_delete_document)
+                }
             _isDeleting.value = false
         }
     }
@@ -780,7 +802,7 @@ constructor(
             _editSession.update { it.saving() }
             val baseJson = _editSession.value.baseJson ?: objectEntity.value?.json
             if (baseJson == null) {
-                _errorMessage.value = "Couldn't save: the original object is no longer cached"
+                _errorMessage.value = context.getString(R.string.generic_couldn_t_save_the_original)
             } else {
                 pendingEditRepository
                     .submitEdit(route.endpointPath, route.id, baseJson, buildPatchBody(edits))
@@ -795,20 +817,28 @@ constructor(
                         _editSession.value = EditSessionState.Idle
                         when (submission) {
                             EditSubmission.Updated -> {
-                                _refreshedMessage.value = "${title.value ?: "Item"} updated!"
+                                _refreshedMessage.value =
+                                    context.getString(
+                                        R.string.generic_updated,
+                                        title.value ?: context.getString(R.string.generic_item),
+                                    )
                                 // Refreshes the wider offline cache (and, if enabled, synced
                                 // attachments) so an edit's side effects elsewhere in NetBox
                                 // aren't only reflected here.
                                 syncScheduler.syncNow()
                             }
                             EditSubmission.Queued ->
-                                _refreshedMessage.value = "Saved locally; will sync when online"
+                                _refreshedMessage.value =
+                                    context.getString(R.string.generic_saved_locally_will_sync_when)
                             EditSubmission.ConflictDetected ->
                                 _errorMessage.value =
-                                    "Conflict detected - review it from the dashboard"
+                                    context.getString(R.string.generic_conflict_detected_review_it)
                         }
                     }
-                    .onFailure { _errorMessage.value = it.message ?: "Couldn't save changes" }
+                    .onFailure {
+                        _errorMessage.value =
+                            it.message ?: context.getString(R.string.common_couldn_t_save_changes)
+                    }
             }
             _editSession.update { it.copy(isSaving = false) }
         }
@@ -929,7 +959,11 @@ constructor(
                     documentFilesVersion.update { version -> version + 1 }
                     _fileToOpen.value = it
                 }
-                .onFailure { _errorMessage.value = it.message ?: "Couldn't download $filename" }
+                .onFailure {
+                    _errorMessage.value =
+                        it.message
+                            ?: context.getString(R.string.device_detail_couldn_t_download, filename)
+                }
             _isDownloading.value = false
         }
     }
