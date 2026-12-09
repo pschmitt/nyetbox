@@ -81,6 +81,7 @@ import androidx.compose.ui.draw.blur
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
@@ -176,6 +177,7 @@ fun DashboardScreen(
     val objectTypeAccents by viewModel.objectTypeAccents.collectAsStateWithLifecycle()
     val snackbarHostState = remember { SnackbarHostState() }
     val context = LocalContext.current
+    val resources = LocalResources.current
     val dashboardSections =
         orderedDashboardSections(
             savedOrder = dashboardSavedOrder,
@@ -697,7 +699,7 @@ fun DashboardScreen(
                     .getSystemService<ClipboardManager>()
                     ?.setPrimaryClip(ClipData.newPlainText("Sync issue", report))
                 syncIssueDetails = null
-                copiedMessage = context.getString(R.string.dashboard_sync_issue_details_copied)
+                copiedMessage = resources.getString(R.string.dashboard_sync_issue_details_copied)
             },
         )
     }

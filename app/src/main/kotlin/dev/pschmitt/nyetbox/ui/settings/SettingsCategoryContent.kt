@@ -19,6 +19,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
@@ -1360,6 +1361,7 @@ private fun NotificationSettingsContent(
 @Composable
 private fun AboutSettingsContent(serverVersion: String?, onShowLibraries: () -> Unit) {
     val context = LocalContext.current
+    val resources = LocalResources.current
     val appIconBitmap = remember {
         ContextCompat.getDrawable(context, R.mipmap.ic_launcher)?.toBitmap()?.asImageBitmap()
     }
@@ -1409,9 +1411,9 @@ private fun AboutSettingsContent(serverVersion: String?, onShowLibraries: () -> 
                         Toast.makeText(
                                 context,
                                 if (tapCount >= 7)
-                                    context.getString(R.string.settings_developer_mode_enabled)
+                                    resources.getString(R.string.settings_developer_mode_enabled)
                                 else
-                                    context.getString(
+                                    resources.getString(
                                         R.string.settings_more_taps_to_enable_developer_mode,
                                         7 - tapCount,
                                     ),

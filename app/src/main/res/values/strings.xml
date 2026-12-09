@@ -1,4 +1,4 @@
-<resources>
+<resources xmlns:tools="http://schemas.android.com/tools">
     <string name="app_name">Nyetbox</string>
     <string name="rackview_widget_label">Nyetbox: Rack view</string>
 
@@ -57,7 +57,7 @@
     <string name="common_previous_image">Previous image</string>
     <string name="common_print">Print</string>
     <string name="common_print_device_label">Print device label</string>
-    <string name="common_print_name_asset_tag_and">Print name, asset tag, and serial like printlabel --long</string>
+    <string name="common_print_name_asset_tag_and" tools:ignore="TypographyDashes">Print name, asset tag, and serial like printlabel --long</string>
     <string name="common_printing">Printing…</string>
     <string name="common_px">%1$spx</string>
     <string name="common_qr_px">QR %1$spx</string>
@@ -665,7 +665,7 @@
     <string name="settings_no_change_types_selected">No change types selected</string>
     <string name="settings_notify_about">Notify about %1$s</string>
     <string name="settings_developer_mode_enabled">Developer mode enabled</string>
-    <string name="settings_more_taps_to_enable_developer_mode">%1$s more taps to enable developer mode</string>
+    <string name="settings_more_taps_to_enable_developer_mode" tools:ignore="PluralsCandidate">%1$d more taps to enable developer mode</string>
 
     <!-- common -->
     <string name="common_couldn_t_save_changes">Couldn\'t save changes</string>
@@ -706,7 +706,7 @@
     <string name="onboarding_couldn_t_reach_that_netbox">Couldn\'t reach that NetBox instance</string>
 
     <!-- pending -->
-    <string name="pending_netbox_item">NetBox item #%1$s</string>
+    <string name="pending_netbox_item">NetBox item #%1$d</string>
 
     <!-- search -->
     <string name="search_live_search_refresh_failed_showing">Live search refresh failed - showing cached results</string>
@@ -743,4 +743,12 @@
     <string name="generic_netbox_did_not_provide_form">NetBox did not provide form metadata; using the core fields</string>
     <string name="onboarding_netbox_did_not_respond_in">NetBox did not respond in time. Check the URL and network connection, then retry.</string>
     <string name="onboarding_netbox_rejected_this_api_token">NetBox rejected this API token. Check that it is still valid and try again.</string>
+    <!-- server host change warning -->
+    <string name="settings_server_host_change_warning">Changing the server host clears this server\'s cached data</string>
+    <string name="settings_change_server_host_title">Change server host?</string>
+    <string name="settings_change_server_host_confirm">Change host and clear cache</string>
+    <plurals name="settings_server_host_change_warning_unsynced">
+        <item quantity="one">Changing the server host clears this server\'s cached data and %1$d unsynced change will be discarded</item>
+        <item quantity="other">Changing the server host clears this server\'s cached data and %1$d unsynced changes will be discarded</item>
+    </plurals>
 </resources>

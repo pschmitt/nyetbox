@@ -43,6 +43,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontStyle
@@ -105,6 +106,7 @@ fun OnboardingScreen(
     var restorePassword by remember { mutableStateOf("") }
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val context = LocalContext.current
+    val resources = LocalResources.current
     val restoreLauncher =
         rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
             uri?.let { viewModel.restoreBackup(it) }
@@ -188,7 +190,7 @@ fun OnboardingScreen(
             if (success.restoredBackup) {
                 Toast.makeText(
                         context,
-                        context.getString(R.string.onboarding_welcome_back),
+                        resources.getString(R.string.onboarding_welcome_back),
                         Toast.LENGTH_SHORT,
                     )
                     .show()

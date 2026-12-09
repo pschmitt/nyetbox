@@ -7,9 +7,8 @@ import kotlinx.coroutines.flow.asStateFlow
 
 /**
  * A one-shot message to show as a snackbar on whichever screen is resumed next - used when the
- * screen that produced the message is about to be popped (e.g.
- * context.getString(dev.pschmitt.nyetbox.R.string.common_deleted) after leaving a detail screen).
- * [NetBoxResponsiveScaffold] consumes it once its screen is resumed.
+ * screen that produced the message is about to be popped (e.g. "Deleted" after leaving a detail
+ * screen). [NetBoxResponsiveScaffold] consumes it once its screen is resumed.
  */
 object AppMessages {
     private val _pending = MutableStateFlow<String?>(null)
@@ -36,5 +35,5 @@ fun deleteResultMessage(
     if (result == dev.pschmitt.nyetbox.data.repository.DeleteSubmission.Queued) {
         context.getString(dev.pschmitt.nyetbox.R.string.common_deletion_queued_will_sync_when)
     } else {
-        "Deleted"
+        context.getString(dev.pschmitt.nyetbox.R.string.common_deleted)
     }

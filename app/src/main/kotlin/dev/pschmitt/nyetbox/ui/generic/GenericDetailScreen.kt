@@ -55,6 +55,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.unit.dp
@@ -167,6 +168,7 @@ fun GenericDetailScreen(
     val editDraftValues by viewModel.editDraftValues.collectAsStateWithLifecycle()
     val linkedCreateResult by viewModel.linkedCreateResult.collectAsStateWithLifecycle()
     val context = LocalContext.current
+    val resources = LocalResources.current
     val snackbarHostState = remember { SnackbarHostState() }
 
     var copiedMessage by remember { mutableStateOf<String?>(null) }
@@ -342,8 +344,8 @@ fun GenericDetailScreen(
         val result = documentDeleteResult ?: return@LaunchedEffect
         snackbarHostState.showSnackbar(
             if (result == DeleteSubmission.Queued)
-                context.getString(R.string.common_document_deletion_queued)
-            else context.getString(R.string.common_document_deleted)
+                resources.getString(R.string.common_document_deletion_queued)
+            else resources.getString(R.string.common_document_deleted)
         )
         viewModel.documentDeleteResultShown()
     }
@@ -390,7 +392,7 @@ fun GenericDetailScreen(
         context
             .getSystemService<ClipboardManager>()
             ?.setPrimaryClip(ClipData.newPlainText(label, value))
-        copiedMessage = context.getString(R.string.common_copied, label)
+        copiedMessage = resources.getString(R.string.common_copied, label)
     }
 
     LaunchedEffect(fileToOpen) {
@@ -398,7 +400,7 @@ fun GenericDetailScreen(
         runCatching { context.startActivity(fileViewIntent(context, file)) }
             .onFailure {
                 snackbarHostState.showSnackbar(
-                    context.getString(R.string.common_no_app_found_to_open, file.name)
+                    resources.getString(R.string.common_no_app_found_to_open, file.name)
                 )
             }
         viewModel.fileOpened()

@@ -59,6 +59,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.unit.dp
@@ -197,6 +198,7 @@ fun DeviceDetailScreen(
     val hiddenFieldKeys by viewModel.hiddenFieldKeys.collectAsStateWithLifecycle()
     val objectTypeAccent by viewModel.objectTypeAccent.collectAsStateWithLifecycle()
     val context = LocalContext.current
+    val resources = LocalResources.current
     val snackbarHostState = remember { SnackbarHostState() }
     // Full-screen image viewer state (NBC-20) - which item list + which index within it is open,
     // shared by both the device-type front/rear photos and the image-attachment row below.
@@ -266,8 +268,8 @@ fun DeviceDetailScreen(
         val result = documentDeleteResult ?: return@LaunchedEffect
         snackbarHostState.showSnackbar(
             if (result == DeleteSubmission.Queued)
-                context.getString(R.string.common_document_deletion_queued)
-            else context.getString(R.string.common_document_deleted)
+                resources.getString(R.string.common_document_deletion_queued)
+            else resources.getString(R.string.common_document_deleted)
         )
         viewModel.documentDeleteResultShown()
     }
@@ -315,7 +317,7 @@ fun DeviceDetailScreen(
         runCatching { context.startActivity(fileViewIntent(context, file)) }
             .onFailure {
                 snackbarHostState.showSnackbar(
-                    context.getString(R.string.common_no_app_found_to_open, file.name)
+                    resources.getString(R.string.common_no_app_found_to_open, file.name)
                 )
             }
         viewModel.fileOpened()
@@ -325,7 +327,7 @@ fun DeviceDetailScreen(
         context
             .getSystemService<ClipboardManager>()
             ?.setPrimaryClip(ClipData.newPlainText(label, value))
-        copiedMessage = context.getString(R.string.common_copied, label)
+        copiedMessage = resources.getString(R.string.common_copied, label)
     }
 
     ItemDetailScaffold(

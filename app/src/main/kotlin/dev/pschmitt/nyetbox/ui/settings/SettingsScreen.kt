@@ -45,6 +45,7 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.PasswordVisualTransformation
@@ -256,6 +257,7 @@ fun SettingsCategoryScreen(
     val snackbarHostState = remember { SnackbarHostState() }
     var showEditServerDialog by remember(openServerManager) { mutableStateOf(openServerManager) }
     val context = LocalContext.current
+    val resources = LocalResources.current
     val activity = context as? FragmentActivity
     var tokenVisible by remember { mutableStateOf(false) }
     var pendingTokenAction by remember { mutableStateOf<(() -> Unit)?>(null) }
@@ -328,7 +330,7 @@ fun SettingsCategoryScreen(
         val host = activity
         if (host == null) {
             tokenAuthError =
-                context.getString(R.string.settings_device_authentication_is_unavailable)
+                resources.getString(R.string.settings_device_authentication_is_unavailable)
         } else {
             val authenticators =
                 BiometricManager.Authenticators.BIOMETRIC_STRONG or
@@ -340,12 +342,12 @@ fun SettingsCategoryScreen(
                     biometricPrompt?.authenticate(
                         BiometricPrompt.PromptInfo.Builder()
                             .setTitle(
-                                context.getString(
+                                resources.getString(
                                     R.string.settings_authenticate_to_access_api_token
                                 )
                             )
                             .setSubtitle(
-                                context.getString(
+                                resources.getString(
                                     R.string.settings_confirm_your_fingerprint_or_device
                                 )
                             )
@@ -354,10 +356,10 @@ fun SettingsCategoryScreen(
                     )
                 }
                 BiometricManager.BIOMETRIC_ERROR_NONE_ENROLLED ->
-                    tokenAuthError = context.getString(R.string.settings_set_up_a_fingerprint_or)
+                    tokenAuthError = resources.getString(R.string.settings_set_up_a_fingerprint_or)
                 else ->
                     tokenAuthError =
-                        context.getString(R.string.settings_device_authentication_is_unavailable)
+                        resources.getString(R.string.settings_device_authentication_is_unavailable)
             }
         }
     }
@@ -386,7 +388,7 @@ fun SettingsCategoryScreen(
 
     LaunchedEffect(tokenCopied) {
         if (tokenCopied) {
-            snackbarHostState.showSnackbar(context.getString(R.string.settings_api_token_copied))
+            snackbarHostState.showSnackbar(resources.getString(R.string.settings_api_token_copied))
             tokenCopied = false
         }
     }
@@ -486,6 +488,8 @@ fun SettingsCategoryScreen(
             onUpdate = viewModel::updateServer,
             onRemove = { id -> viewModel.removeServer(id) { onLoggedOut() } },
             onDismiss = { showEditServerDialog = false },
+            updateWipesCache = viewModel::updateWipesCache,
+            queuedMutationCount = viewModel::queuedMutationCount,
         )
     }
 

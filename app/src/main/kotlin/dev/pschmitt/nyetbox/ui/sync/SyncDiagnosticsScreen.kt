@@ -50,6 +50,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
@@ -78,6 +79,7 @@ fun SyncDiagnosticsScreen(
     val offlineMode by viewModel.offlineMode.collectAsStateWithLifecycle()
     val lastSuccessfulSyncAt by viewModel.lastSuccessfulSyncAt.collectAsStateWithLifecycle()
     val context = LocalContext.current
+    val resources = LocalResources.current
     val snackbarHostState = remember { SnackbarHostState() }
     var snackbarMessage by remember { mutableStateOf<String?>(null) }
     var nowMillis by remember { mutableLongStateOf(System.currentTimeMillis()) }
@@ -117,7 +119,7 @@ fun SyncDiagnosticsScreen(
                     IconButton(
                         onClick = {
                             copyToClipboard(context, report())
-                            snackbarMessage = context.getString(R.string.sync_sync_report_copied)
+                            snackbarMessage = resources.getString(R.string.sync_sync_report_copied)
                         }
                     ) {
                         Icon(
@@ -166,7 +168,8 @@ fun SyncDiagnosticsScreen(
                     OutlinedButton(
                         onClick = {
                             viewModel.clearHistory()
-                            snackbarMessage = context.getString(R.string.sync_sync_history_cleared)
+                            snackbarMessage =
+                                resources.getString(R.string.sync_sync_history_cleared)
                         },
                         enabled = overview.history.isNotEmpty(),
                     ) {

@@ -3,6 +3,19 @@
 Running backlog/changelog for Nyetbox. One `## NBC-N:` entry per feature or fix,
 numbered sequentially (never reuse or renumber an id). See `AGENTS.md` for the full convention.
 
+## NBC-488: warn before a server edit clears the cache
+
+- [x] Editing a saved server so its host changes now shows an inline warning (with the number of unsynced local changes that would be discarded) and requires an explicit "Change host and clear cache" confirmation before the update is saved (`updateWipesCache` / `queuedMutationCount`, NBC-466 behavior unchanged).
+
+Status: done, 2026-12-09 - compiled and unit tested on the remote build host; not exercised on a physical device.
+
+## NBC-487: user-visible strings in strings.xml
+
+- [x] Compose UI text (labels, titles, placeholders, content descriptions, dialogs, empty states) moved from hardcoded literals into `res/values/strings.xml` with positional format args; text values are byte-identical (no rewording, no translations). Snackbar/toast/ViewModel messages resolve through an injected `@ApplicationContext` (`context.getString`) in ViewModels and `LocalContext` in UI lambdas.
+- [ ] Not extracted: enum/data labels used in logic or non-composable code (dashboard section titles, settings categories, add-component list, media document types, generic custom-field type maps, device related-tab names), pure helpers covered by unit tests (`syncStatusHeadline`, `formatRelativeSyncTime`, `RefreshToastState`, `SyncFormatting`, `FieldRow` boolean labels, journal kind), diagnostic report text, repository/data-layer messages and Glance widget text.
+
+Status: done (partial, see unchecked item), 2026-12-09 - compiled and unit tested on the remote build host; not exercised on a physical device.
+
 ## NBC-477: device detail IP addresses via precomputed relation
 
 - [x] `netbox_objects.relatedObjectId` is precomputed for ip-addresses (interface id); the device screen queries only that device's rows via an indexed subquery on a background dispatcher. Room schema 21 backfills legacy rows (`MIGRATION_20_21`).

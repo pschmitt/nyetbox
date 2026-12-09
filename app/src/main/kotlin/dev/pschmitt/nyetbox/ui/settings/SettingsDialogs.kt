@@ -11,8 +11,10 @@ import androidx.compose.material.icons.automirrored.filled.*
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
@@ -206,6 +208,8 @@ internal fun ServerProfilesDialog(
     onUpdate: (String, String, String, String?) -> Unit,
     onRemove: (String) -> Unit,
     onDismiss: () -> Unit,
+    updateWipesCache: (String, String) -> Boolean = { _, _ -> false },
+    queuedMutationCount: suspend () -> Int = { 0 },
 ) {
     var adding by remember { mutableStateOf(false) }
     var editingProfile by remember { mutableStateOf<ServerProfile?>(null) }
@@ -213,6 +217,14 @@ internal fun ServerProfilesDialog(
     var url by remember { mutableStateOf("") }
     var token by remember { mutableStateOf("") }
     var pendingRemoval by remember { mutableStateOf<ServerProfile?>(null) }
+    var confirmingHostChange by remember { mutableStateOf(false) }
+    var unsyncedChangeCount by remember { mutableIntStateOf(0) }
+    // Saving a different host wipes this server's cache and outbox (NBC-466): warn up front and
+    // require an explicit confirmation before the update is submitted (NBC-488).
+    val wipesCache = editingProfile?.let { updateWipesCache(it.id, url) } == true
+    LaunchedEffect(wipesCache) {
+        unsyncedChangeCount = if (wipesCache) queuedMutationCount() else 0
+    }
 
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -257,6 +269,10 @@ internal fun ServerProfilesDialog(
                         visualTransformation = PasswordVisualTransformation(),
                         modifier = Modifier.fillMaxWidth(),
                     )
+                    if (wipesCache) {
+                        Spacer(Modifier.height(12.dp))
+                        HostChangeWarning(unsyncedChangeCount)
+                    }
                 }
             } else {
                 Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState())) {
@@ -340,14 +356,18 @@ internal fun ServerProfilesDialog(
             if (adding || editingProfile != null) {
                 TextButton(
                     onClick = {
-                        editingProfile?.let { profile ->
-                            onUpdate(profile.id, url, token, name.takeIf { it.isNotBlank() })
-                        } ?: onAdd(url, token, name.takeIf { it.isNotBlank() })
-                        adding = false
-                        editingProfile = null
-                        name = ""
-                        url = ""
-                        token = ""
+                        if (wipesCache) {
+                            confirmingHostChange = true
+                        } else {
+                            editingProfile?.let { profile ->
+                                onUpdate(profile.id, url, token, name.takeIf { it.isNotBlank() })
+                            } ?: onAdd(url, token, name.takeIf { it.isNotBlank() })
+                            adding = false
+                            editingProfile = null
+                            name = ""
+                            url = ""
+                            token = ""
+                        }
                     },
                     enabled = url.isNotBlank() && token.isNotBlank(),
                 ) {
@@ -371,6 +391,41 @@ internal fun ServerProfilesDialog(
                 }
             } else null,
     )
+
+    if (confirmingHostChange) {
+        AlertDialog(
+            onDismissRequest = { confirmingHostChange = false },
+            icon = { Icon(Icons.Default.Warning, contentDescription = null) },
+            title = { Text(stringResource(R.string.settings_change_server_host_title)) },
+            text = { HostChangeWarning(unsyncedChangeCount) },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        confirmingHostChange = false
+                        editingProfile?.let { profile ->
+                            onUpdate(profile.id, url, token, name.takeIf { it.isNotBlank() })
+                        }
+                        adding = false
+                        editingProfile = null
+                        name = ""
+                        url = ""
+                        token = ""
+                    },
+                    colors =
+                        ButtonDefaults.textButtonColors(
+                            contentColor = MaterialTheme.colorScheme.error
+                        ),
+                ) {
+                    Text(stringResource(R.string.settings_change_server_host_confirm))
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { confirmingHostChange = false }) {
+                    Text(stringResource(R.string.common_cancel))
+                }
+            },
+        )
+    }
 
     pendingRemoval?.let { profile ->
         AlertDialog(
@@ -538,4 +593,31 @@ internal fun ObjectTypeColorsDialog(
             TextButton(onClick = onDismiss) { Text(stringResource(R.string.dashboard_done)) }
         },
     )
+}
+
+/** Inline warning shown while editing a server whose new host would clear its cached data. */
+@Composable
+private fun HostChangeWarning(unsyncedChangeCount: Int) {
+    Row(verticalAlignment = Alignment.Top) {
+        Icon(
+            Icons.Default.Warning,
+            contentDescription = null,
+            tint = MaterialTheme.colorScheme.error,
+        )
+        Spacer(Modifier.width(8.dp))
+        Text(
+            text =
+                if (unsyncedChangeCount > 0) {
+                    pluralStringResource(
+                        R.plurals.settings_server_host_change_warning_unsynced,
+                        unsyncedChangeCount,
+                        unsyncedChangeCount,
+                    )
+                } else {
+                    stringResource(R.string.settings_server_host_change_warning)
+                },
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.error,
+        )
+    }
 }
