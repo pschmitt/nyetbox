@@ -14,6 +14,10 @@ Follow-up to NBC-497's and NBC-494's unchecked limits.
 - [x] `TopologyLayerReplayTest` (instrumented, `app/src/androidTest`): a fixed four-node, four-edge graph rendered into same-size boxes; replay at ratio 1 equals the direct draw (zoom 1 and 1.75), replay after a whole-pixel pan equals the direct draw at that pan, and equals the rest drawing translated. Pixel-exact (tolerance 0): the CI emulator needed no antialiasing allowance. Run on the CI emulator with `android-e2e.yaml` (`test_class` input) from the temporary branch `test/nbc-499` (deleted afterwards): run 48235516297.
 - [ ] Not covered: a full sync pass past the outbox flush (device/model/diagram/attachment steps of `OfflineSyncRepository` run against stubs elsewhere only; their pinning is covered by the per-repository tests and the shared pass token), pan/pinch frame times on a device.
 
+- [x] Pan frame times measured on the Zenfone 10 (release build, 410-node graph, 24 pan swipes,
+      `dumpsys gfxinfo`): 564 frames, p50 7 ms, p90 8 ms, p99 15 ms, 0.71% janky. Visuals at rest
+      unchanged on device (95% zoom screenshot matches v1.5.17).
+
 Status: done, 2026-12-09 - unit tests, compile and lint on the remote build host; `TopologyLayerReplayTest` green on the CI emulator in run 48235516297. Not exercised on a physical device.
 
 ## NBC-498: fix the Screenshots workflow (netbox-documents needs NetBox 4.6+)
