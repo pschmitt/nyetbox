@@ -17,14 +17,17 @@ import dev.pschmitt.nyetbox.data.topology.TopologyPosition
 import dev.pschmitt.nyetbox.data.topology.withPositions
 import dev.pschmitt.nyetbox.ui.common.CacheFirstRefreshState
 import dev.pschmitt.nyetbox.ui.common.runCacheFirstRefresh
+import java.io.File
 import javax.inject.Inject
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
@@ -66,9 +69,8 @@ constructor(
 ) : ViewModel() {
     private val _contentState = MutableStateFlow(TopologyUiState())
     private val _refreshState = MutableStateFlow(CacheFirstRefreshState())
-    private var rawGraph: TopologyGraph? = null
-    private var devices: List<DeviceEntity> = emptyList()
-    private var deviceTypes: List<DeviceTypeEntity> = emptyList()
+    private val rawGraphFlow = MutableStateFlow<TopologyGraph?>(null)
+    @Volatile private var devices: List<DeviceEntity> = emptyList()
     private var requestedFocusDeviceId: Int? = null
     private var deviceSearchQuery = ""
     private var deviceSearchJob: Job? = null
@@ -82,27 +84,63 @@ constructor(
             .stateIn(viewModelScope, SharingStarted.Eagerly, TopologyUiState())
 
     init {
+        // NBC-485: nothing below runs its heavy part on the main thread. The graph with the user's
+        // node positions and the per-node device info are two independent pipelines - a dragged
+        // node only changes positions, so it no longer re-resolves every node's device, type and
+        // image file.
+        viewModelScope.launch {
+            combine(rawGraphFlow, settingsRepository.topologyNodePositions) { raw, positions ->
+                    raw?.withPositions(positions)
+                }
+                .flowOn(Dispatchers.Default)
+                .collect { graph ->
+                    if (graph != null) {
+                        _contentState.update {
+                            it.copy(
+                                graph = graph,
+                                focusedNodeId = findDeviceNodeId(requestedFocusDeviceId, graph),
+                            )
+                        }
+                    }
+                }
+        }
         viewModelScope.launch {
             combine(
+                    rawGraphFlow.filterNotNull(),
                     deviceRepository.observeDevices(""),
                     deviceTypeRepository.observeAll(),
-                    settingsRepository.topologyNodePositions,
-                    settingsRepository.showTopologyDeviceTypeImages,
-                ) { cachedDevices, cachedTypes, positions, showImages ->
-                    devices = cachedDevices
-                    deviceTypes = cachedTypes
-                    _contentState.update { it.copy(showDeviceTypeImages = showImages) }
-                    rebuildGraph(positions)
+                ) { raw, cachedDevices, cachedTypes ->
+                    cachedDevices to
+                        buildTopologyNodeInfo(
+                            raw,
+                            cachedDevices,
+                            cachedTypes,
+                            fileDownloadRepository::persistentFile,
+                        )
                 }
-                .collectLatest {}
+                .flowOn(Dispatchers.Default)
+                .collect { (cachedDevices, info) ->
+                    devices = cachedDevices
+                    _contentState.update {
+                        it.copy(
+                            nodeInfo = info,
+                            focusedNodeId = findDeviceNodeId(requestedFocusDeviceId, it.graph),
+                        )
+                    }
+                    searchDevices(deviceSearchQuery)
+                }
+        }
+        viewModelScope.launch {
+            settingsRepository.showTopologyDeviceTypeImages.collect { showImages ->
+                _contentState.update { it.copy(showDeviceTypeImages = showImages) }
+            }
         }
         viewModelScope.launch {
             repository
                 .cached()
                 .fold(
                     onSuccess = { cached ->
-                        rawGraph = cached?.graph
-                        rebuildGraph(settingsRepository.topologyNodePositions.value)
+                        rawGraphFlow.value = cached?.graph
                         _contentState.update {
                             it.copy(cachedAt = cached?.cachedAt, isLoading = false)
                         }
@@ -131,8 +169,7 @@ constructor(
                     errorMessage = { it.message ?: "Couldn't refresh topology" },
                 )
                 ?.onSuccess { snapshot ->
-                    rawGraph = snapshot.graph
-                    rebuildGraph(settingsRepository.topologyNodePositions.value)
+                    rawGraphFlow.value = snapshot.graph
                     _contentState.update {
                         it.copy(cachedAt = snapshot.cachedAt, isLoading = false)
                     }
@@ -183,61 +220,6 @@ constructor(
         _contentState.update { it.copy(graph = graph.withPositions(mapOf(nodeId to position))) }
     }
 
-    private fun rebuildGraph(positions: Map<String, TopologyPosition>) {
-        val graph = rawGraph?.withPositions(positions) ?: return
-        val devicesByName = devices.associateBy { it.name.trim().lowercase() }
-        val typesById = deviceTypes.associateBy { it.id }
-        val info =
-            graph.nodes.associate { node ->
-                val displayName = node.label.lineSequence().firstOrNull()?.trim().orEmpty()
-                val device = devicesByName[displayName.lowercase()]
-                val type = device?.deviceTypeId?.let(typesById::get)
-                val imageUrl = type?.frontImageUrl
-                node.id to
-                    TopologyNodeInfo(
-                        nodeId = node.id,
-                        deviceId = device?.id,
-                        displayName = device?.name ?: displayName.ifBlank { node.id },
-                        deviceTypeModel = device?.deviceTypeModel ?: type?.model,
-                        statusLabel = device?.statusLabel,
-                        frontImageUrl = imageUrl,
-                        localImageFile =
-                            imageUrl?.let {
-                                fileDownloadRepository.persistentFile(
-                                    it,
-                                    "device-type-${type.id}-front",
-                                )
-                            },
-                        searchValues =
-                            mapOf(
-                                    "name" to (device?.name ?: displayName),
-                                    "display" to (device?.name ?: displayName),
-                                    "asset" to device?.assetTag,
-                                    "asset_tag" to device?.assetTag,
-                                    "serial" to device?.serial,
-                                    "model" to (device?.deviceTypeModel ?: type?.model),
-                                    "device_type" to (device?.deviceTypeModel ?: type?.model),
-                                    "manufacturer" to device?.manufacturerName,
-                                    "site" to device?.siteName,
-                                    "rack" to device?.rackName,
-                                    "status" to device?.statusLabel,
-                                    "ip" to device?.primaryIp,
-                                    "primary_ip" to device?.primaryIp,
-                                )
-                                .mapValues { it.value.orEmpty() }
-                                .filterValues(String::isNotBlank),
-                    )
-            }
-        _contentState.update {
-            it.copy(
-                graph = graph,
-                nodeInfo = info,
-                focusedNodeId = findDeviceNodeId(requestedFocusDeviceId, graph),
-            )
-        }
-        searchDevices(deviceSearchQuery)
-    }
-
     private fun findDeviceNodeId(deviceId: Int?, graph: TopologyGraph?): String? {
         if (deviceId == null || graph == null) return null
         val name = devices.firstOrNull { it.id == deviceId }?.name ?: return null
@@ -246,5 +228,55 @@ constructor(
                 it.label.lineSequence().firstOrNull()?.trim().equals(name, ignoreCase = true)
             }
             ?.id
+    }
+}
+
+/**
+ * Resolves every graph node to its cached device, device type and durable front-image file. Pure
+ * (the file lookup is injected) and meant to run on a background dispatcher: it walks every node
+ * and does a file lookup per node with a device-type image.
+ */
+internal fun buildTopologyNodeInfo(
+    graph: TopologyGraph,
+    devices: List<DeviceEntity>,
+    deviceTypes: List<DeviceTypeEntity>,
+    persistentFile: (url: String, filename: String) -> File?,
+): Map<String, TopologyNodeInfo> {
+    val devicesByName = devices.associateBy { it.name.trim().lowercase() }
+    val typesById = deviceTypes.associateBy { it.id }
+    return graph.nodes.associate { node ->
+        val displayName = node.label.lineSequence().firstOrNull()?.trim().orEmpty()
+        val device = devicesByName[displayName.lowercase()]
+        val type = device?.deviceTypeId?.let(typesById::get)
+        val imageUrl = type?.frontImageUrl
+        node.id to
+            TopologyNodeInfo(
+                nodeId = node.id,
+                deviceId = device?.id,
+                displayName = device?.name ?: displayName.ifBlank { node.id },
+                deviceTypeModel = device?.deviceTypeModel ?: type?.model,
+                statusLabel = device?.statusLabel,
+                frontImageUrl = imageUrl,
+                localImageFile =
+                    imageUrl?.let { persistentFile(it, "device-type-${type.id}-front") },
+                searchValues =
+                    mapOf(
+                            "name" to (device?.name ?: displayName),
+                            "display" to (device?.name ?: displayName),
+                            "asset" to device?.assetTag,
+                            "asset_tag" to device?.assetTag,
+                            "serial" to device?.serial,
+                            "model" to (device?.deviceTypeModel ?: type?.model),
+                            "device_type" to (device?.deviceTypeModel ?: type?.model),
+                            "manufacturer" to device?.manufacturerName,
+                            "site" to device?.siteName,
+                            "rack" to device?.rackName,
+                            "status" to device?.statusLabel,
+                            "ip" to device?.primaryIp,
+                            "primary_ip" to device?.primaryIp,
+                        )
+                        .mapValues { it.value.orEmpty() }
+                        .filterValues(String::isNotBlank),
+            )
     }
 }

@@ -51,7 +51,9 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
@@ -76,10 +78,12 @@ import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
@@ -330,6 +334,13 @@ private fun TopologyGraphCanvas(
         zoom = nextZoom
     }
 
+    // NBC-485: the gesture handlers below are keyed on stable inputs only and read zoom / pan /
+    // viewportSize through their State objects at event time. Keying them on zoom and pan (as
+    // before) cancelled and restarted every gesture detector on every pan/zoom frame - and any
+    // in-flight long-press drag with it.
+    val currentUpdateZoom by rememberUpdatedState { requested: Float -> updateZoom(requested) }
+    val currentZoomAt by rememberUpdatedState { position: Offset -> zoomAt(position) }
+
     LaunchedEffect(graph, viewportSize, focusedNodeId) {
         if (!initialized && viewportSize != IntSize.Zero) {
             zoom = initialTopologyZoom(graph.nodes.size, viewportSize.width.toFloat())
@@ -342,14 +353,28 @@ private fun TopologyGraphCanvas(
         }
     }
 
-    val totalScale = topologyTotalScale(renderData.bounds, viewportSize, zoom)
-    val imageLayouts =
-        if (showDeviceTypeImages && totalScale >= TOPOLOGY_IMAGE_SCALE) {
-            topologyNodeLayouts(renderData, viewportSize, zoom, pan, dragOffsets).filter {
-                nodeInfo[it.node.id]?.localImageFile != null
+    // Which node thumbnails to compose. A derived state: pan/zoom frames recompute it but only a
+    // change of the *set* (a node scrolling into or out of the viewport, the image scale threshold
+    // being crossed) recomposes anything. Off-screen nodes are never composed (NBC-485).
+    val renderNodesById = remember(renderData) { renderData.nodes.associateBy { it.node.id } }
+    val visibleImageNodeIds by
+        remember(renderData, nodeInfo, showDeviceTypeImages) {
+            derivedStateOf {
+                if (
+                    !showDeviceTypeImages ||
+                        topologyTotalScale(renderData.bounds, viewportSize, zoom) <
+                            TOPOLOGY_IMAGE_SCALE
+                ) {
+                    emptyList()
+                } else {
+                    topologyNodeLayouts(renderData, viewportSize, zoom, pan, dragOffsets)
+                        .filter {
+                            nodeInfo[it.node.id]?.localImageFile != null &&
+                                topologyNodeIsVisible(it.topLeft, it.size, viewportSize)
+                        }
+                        .map { it.node.id }
+                }
             }
-        } else {
-            emptyList()
         }
 
     Box(
@@ -366,7 +391,7 @@ private fun TopologyGraphCanvas(
                         false
                     }
                 }
-                .pointerInput(graph, zoom, pan, focusedNodeId, ctrlPressed) {
+                .pointerInput(graph) {
                     awaitPointerEventScope {
                         while (true) {
                             val event = awaitPointerEvent(PointerEventPass.Initial)
@@ -374,7 +399,7 @@ private fun TopologyGraphCanvas(
                             val scrollY = change.scrollDelta.y
                             if (ctrlPressed && scrollY != 0f) {
                                 change.consume()
-                                updateZoom(topologyZoomForScroll(zoom, scrollY, ctrlPressed))
+                                currentUpdateZoom(topologyZoomForScroll(zoom, scrollY, ctrlPressed))
                             }
                         }
                     }
@@ -387,9 +412,9 @@ private fun TopologyGraphCanvas(
         Canvas(
             modifier =
                 Modifier.fillMaxSize()
-                    .pointerInput(renderData, viewportSize, zoom, pan) {
+                    .pointerInput(renderData) {
                         detectTapGestures(
-                            onDoubleTap = ::zoomAt,
+                            onDoubleTap = { position -> currentZoomAt(position) },
                             onTap = { position ->
                                 topologyNodeAt(
                                         position,
@@ -403,7 +428,7 @@ private fun TopologyGraphCanvas(
                             },
                         )
                     }
-                    .pointerInput(renderData, viewportSize, zoom, pan) {
+                    .pointerInput(renderData) {
                         var activeNodeId: String? = null
                         detectDragGesturesAfterLongPress(
                             onDragStart = { position ->
@@ -422,7 +447,9 @@ private fun TopologyGraphCanvas(
                             onDrag = { change, dragAmount ->
                                 val nodeId = activeNodeId ?: return@detectDragGesturesAfterLongPress
                                 change.consume()
-                                val delta = dragAmount / totalScale.coerceAtLeast(0.001f)
+                                val liveScale =
+                                    topologyTotalScale(renderData.bounds, viewportSize, zoom)
+                                val delta = dragAmount / liveScale.coerceAtLeast(0.001f)
                                 val current = dragOffsets[nodeId] ?: Offset.Zero
                                 dragOffsets[nodeId] = current + delta
                             },
@@ -531,32 +558,35 @@ private fun TopologyGraphCanvas(
             }
         }
 
-        imageLayouts.forEach { layout ->
-            val info = nodeInfo[layout.node.id]
-            Box(
-                modifier =
-                    Modifier.offset {
-                            IntOffset(
-                                layout.topLeft.x.roundToInt(),
-                                layout.topLeft.y.roundToInt(),
-                            )
-                        }
-                        .size(
-                            with(density) { layout.size.width.toDp() },
-                            with(density) { layout.size.height.toDp() },
+        visibleImageNodeIds.forEach { nodeId ->
+            val renderNode = renderNodesById[nodeId] ?: return@forEach
+            val info = nodeInfo[nodeId]
+            key(nodeId) {
+                Box(
+                    modifier =
+                        Modifier.topologyNodePlacement {
+                                topologyNodeLayout(
+                                    renderNode,
+                                    renderData,
+                                    viewportSize,
+                                    zoom,
+                                    pan,
+                                    dragOffsets,
+                                )
+                            }
+                            .semantics {
+                                contentDescription =
+                                    "Topology node ${info?.displayName ?: renderNode.node.label}"
+                            }
+                ) {
+                    if (showDeviceTypeImages && info?.localImageFile != null) {
+                        RemoteThumbnail(
+                            imageUrl = info.frontImageUrl,
+                            localFile = info.localImageFile,
+                            contentDescription = info.displayName,
+                            modifier = Modifier.fillMaxSize(),
                         )
-                        .semantics {
-                            contentDescription =
-                                "Topology node ${info?.displayName ?: layout.node.label}"
-                        }
-            ) {
-                if (showDeviceTypeImages && info?.localImageFile != null) {
-                    RemoteThumbnail(
-                        imageUrl = info.frontImageUrl,
-                        localFile = info.localImageFile,
-                        contentDescription = info.displayName,
-                        modifier = Modifier.fillMaxSize(),
-                    )
+                    }
                 }
             }
         }
@@ -577,11 +607,8 @@ private fun TopologyGraphCanvas(
             ) {
                 Icon(Icons.Default.ZoomOut, contentDescription = "Zoom out")
             }
-            Text(
-                "${(zoom * 100).toInt()}%",
-                style = MaterialTheme.typography.labelMedium,
-                modifier = Modifier.padding(horizontal = 2.dp),
-            )
+            // Its own composable so a pinch only recomposes the label, not the whole canvas.
+            ZoomPercentLabel(zoomProvider = { zoom })
             IconButton(
                 onClick = {
                     val resetZoom =
@@ -1133,3 +1160,64 @@ private fun parseColor(value: String, fallback: Color): Color =
             Color(value.toColorInt())
         }
         .getOrDefault(fallback)
+
+@Composable
+private fun ZoomPercentLabel(zoomProvider: () -> Float) {
+    Text(
+        "${(zoomProvider() * 100).toInt()}%",
+        style = MaterialTheme.typography.labelMedium,
+        modifier = Modifier.padding(horizontal = 2.dp),
+    )
+}
+
+/**
+ * Sizes and positions a node thumbnail from [layoutProvider] in the layout phase: the provider
+ * reads zoom/pan, and layout-phase reads re-place the box on every frame without recomposing it.
+ */
+private fun Modifier.topologyNodePlacement(layoutProvider: () -> TopologyNodeLayout): Modifier =
+    this.offset {
+            val layout = layoutProvider()
+            IntOffset(layout.topLeft.x.roundToInt(), layout.topLeft.y.roundToInt())
+        }
+        .layout { measurable, _ ->
+            val size = layoutProvider().size
+            val width = size.width.roundToInt().coerceAtLeast(0)
+            val height = size.height.roundToInt().coerceAtLeast(0)
+            val placeable = measurable.measure(Constraints.fixed(width, height))
+            layout(width, height) { placeable.place(0, 0) }
+        }
+
+private fun topologyNodeLayout(
+    renderNode: TopologyRenderNode,
+    renderData: TopologyRenderData,
+    viewportSize: IntSize,
+    zoom: Float,
+    pan: Offset,
+    dragOffsets: Map<String, Offset>,
+): TopologyNodeLayout {
+    val bounds = renderData.bounds
+    val totalScale = topologyTotalScale(bounds, viewportSize, zoom)
+    val screenCenter = Offset(viewportSize.width / 2f, viewportSize.height / 2f) + pan
+    val node = renderNode.node
+    val offset = dragOffsets[node.id] ?: Offset.Zero
+    return TopologyNodeLayout(
+        node = node,
+        topLeft =
+            screenCenter +
+                (Offset(node.x + offset.x, node.y + offset.y) - bounds.center) * totalScale,
+        size = Size(node.width * totalScale, node.height * totalScale),
+        totalScale = totalScale,
+    )
+}
+
+/** Whether a node rect intersects the viewport (plus [margin] px), for culling overlay nodes. */
+internal fun topologyNodeIsVisible(
+    topLeft: Offset,
+    size: Size,
+    viewportSize: IntSize,
+    margin: Float = 48f,
+): Boolean =
+    topLeft.x + size.width >= -margin &&
+        topLeft.y + size.height >= -margin &&
+        topLeft.x <= viewportSize.width + margin &&
+        topLeft.y <= viewportSize.height + margin

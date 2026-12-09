@@ -21,6 +21,9 @@ import dev.pschmitt.nyetbox.data.schema.NetBoxRef
 import dev.pschmitt.nyetbox.scanner.NetBoxTarget
 import dev.pschmitt.nyetbox.scanner.NetBoxUrlParser
 
+/** What a diagram WebView currently shows - compared by value, see [SvgDiagramView]'s `update`. */
+internal data class SvgLoadKey(val svg: String, val baseUrl: String)
+
 private val svgOpenTagRegex = Regex("""<svg\b[^>]*>""")
 private val svgWidthRegex = Regex("""\bwidth="([0-9.]+)"""")
 private val svgHeightRegex = Regex("""\bheight="([0-9.]+)"""")
@@ -165,7 +168,20 @@ fun SvgDiagramView(
             }
         },
         update = { webView ->
-            webView.loadDataWithBaseURL(baseUrl, wrapSvgDocument(svg), "text/html", "utf-8", null)
+            // NBC-485: `update` runs on every recomposition of the caller. Reloading the document
+            // each time restarted the WebView's layout/render (and reset its zoom); only reload
+            // when the SVG or its base URL actually changed, tracked in the view's tag.
+            val loaded = SvgLoadKey(svg, baseUrl)
+            if (webView.tag != loaded) {
+                webView.tag = loaded
+                webView.loadDataWithBaseURL(
+                    baseUrl,
+                    wrapSvgDocument(svg),
+                    "text/html",
+                    "utf-8",
+                    null,
+                )
+            }
         },
     )
 }
