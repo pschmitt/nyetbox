@@ -3,6 +3,29 @@
 Running backlog/changelog for Nyetbox. One `## NBC-N:` entry per feature or fix,
 numbered sequentially (never reuse or renumber an id). See `AGENTS.md` for the full convention.
 
+## NBC-491: warm the settings store off Main
+
+- [x] `SettingsRepository.prefs` (Keystore `MasterKey` + `EncryptedSharedPreferences`) is opened lazily and thread-safely, and `NyetboxApp.onCreate` warms the whole repository (prefs plus the initial reads) on `Dispatchers.IO` right after Hilt injection, so it is normally built before the first screen asks for it. A Main-thread consumer that arrives first blocks on Dagger's singleton lock until the background construction finishes (rare first-launch race, no slower than constructing inline). Key names and stored formats are unchanged.
+- [ ] Not unit tested: the store needs the Android Keystore (no JVM seam without restructuring the class). Not measured on a device.
+
+Status: done, 2026-12-09 - compiled on the remote build host; not exercised on a physical device.
+
+## NBC-490: topology canvas draws from cached world geometry
+
+- [x] The graph Canvas became a `Spacer` with `drawWithCache` keyed only on graph data, colors and viewport size (fit scale, undragged edge endpoints); pan/zoom/drag are read only inside the draw block, so a frame neither recomposes nor rebuilds the cache. Edges and node boxes are drawn in untransformed world coordinates under one `withTransform`; strokes and corner radii are divided by the scale so their screen widths are identical to before. Icons and labels keep their screen-space sizing and are drawn at mapped positions. Hit-testing and drag already go through `topologyNodeAt` / the inverse of the same transform and are unchanged.
+- [ ] The draw block itself still re-runs per frame (stroke, corner and icon sizes are non-linear in the scale and labels are screen-space, so a `graphicsLayer` transform would change the visuals); only the cached geometry is reused.
+
+Status: done, 2026-12-09 - compiled on the remote build host; not exercised on a physical device.
+
+## NBC-489: drop in-flight writes after a server switch
+
+- [x] `CacheDatabaseManager` implements `ActiveServerGuard`: an epoch bumped whenever the active database is swapped (`switchTo`, `reset` of the active one). Write paths capture it before the request and drop the write (logged, `ActiveServerChangedException` as a failed `Result`) if it changed: `GenericObjectRepository` (`refreshObject` incl. the 404 delete, `syncAllWithStats`, `cacheSearchResults` with the caller's request epoch, `createObject`), `DeviceRepository`, `DeviceTypeRepository`, `ImageAttachmentRepository`, `RackElevationRepository`, `CableTraceRepository`, `CustomFieldRepository`, `DashboardRepository`, `JournalEntryRepository`, `TopologyRepository`, `GlobalSearchRepository` refresh, `PendingEditRepository` submit create/edit/delete, and `TargetedSyncEngine` (aborts the walk). Repositories take the guard as a trailing constructor parameter defaulting to `NoActiveServerGuard`, bound to the manager in `ActiveServerGuardModule`.
+- [x] Unit tests with fakes in `GenericObjectRepositoryTest`.
+- [ ] Dropped rather than written to the original server's database: the check and the following DAO call are not atomic (one DAO call of window), and a pending-edit mutation that succeeded on server A leaves A's cache row stale until A's next sync. Writing to the captured database instance would need the DAO proxy to be bypassed.
+- [ ] `syncPending` (outbox flush) and `syncAll` run under the sync lock, which a switch waits for, and are not guarded.
+
+Status: done, 2026-12-09 - compiled and unit tested on the remote build host; not exercised on a physical device.
+
 ## NBC-488: warn before a server edit clears the cache
 
 - [x] Editing a saved server so its host changes now shows an inline warning (with the number of unsynced local changes that would be discarded) and requires an explicit "Change host and clear cache" confirmation before the update is saved (`updateWipesCache` / `queuedMutationCount`, NBC-466 behavior unchanged).
@@ -67,12 +90,14 @@ Status: done, 2026-12-09 - compiled and unit tested on the remote build host; no
 ## NBC-485: topology screen/ViewModel performance
 
 - [x] Node info built off Main and independent of node positions (a drag no longer rebuilds it); gestures keyed on stable inputs; overlay thumbnails culled to the viewport and placed in the layout phase; `SvgDiagramView` reloads only when the SVG changed.
+- [x] The Canvas draw lambda still read zoom/pan directly; restructured as NBC-490.
 
 Status: done, 2026-12-09 - compiled and unit tested on the remote build host; not exercised on a physical device.
 
 ## NBC-486: cold start (conservative subset)
 
 - [x] Sentry init and WorkManager scheduling moved to a background coroutine with `Lazy` injection so `SettingsRepository` is not built on Main in `Application.onCreate`. Trade-off: Sentry's handler installs slightly later; the local crash reporter is unchanged.
+- [x] `SettingsRepository` itself (Keystore-backed prefs plus ~60 eager reads) still ran on whichever thread first injected it; warmed on IO as NBC-491.
 
 Status: done, 2026-12-09 - compiled and unit tested on the remote build host; not exercised on a physical device.
 
@@ -195,9 +220,10 @@ forced.
       `Migration19To20Test` (MigrationTestHelper, instrumentation - compiled, not run).
 - [ ] Warn in the edit-server dialog when queued changes would be discarded (`updateWipesCache` /
       `queuedMutationCount` are exposed on the view model; the dialog UI is not wired).
-- [ ] Capture the server id at request start in refreshObject/targeted sync/global-search
+- [x] Capture the server id at request start in refreshObject/targeted sync/global-search
       refresh/pending submits and drop results if it changed (the atomic switch narrows the window
       to one critical section; in-flight requests started before the switch can still land).
+      Done in NBC-489.
 
 Status: mostly done, 2026-12-09 - remote unit tests and `compileDebugKotlin` /
 `compileDebugAndroidTestKotlin` green; `SyncReliabilityTest` covers the host-change and
