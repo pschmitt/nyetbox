@@ -1252,4 +1252,5 @@
     <string name="dashboard_show_all_recently_viewed">Show all %1$d recently viewed</string>
     <string name="dashboard_show_all_changes">Show all %1$d changes</string>
     <string name="shared_media_upload_attachment">Upload attachment</string>
+    <string name="error_active_server_changed">The active NetBox server changed while this request was in progress</string>
 </resources>

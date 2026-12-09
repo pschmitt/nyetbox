@@ -1,7 +1,10 @@
 package dev.pschmitt.nyetbox.data.api
 
+import dev.pschmitt.nyetbox.R
 import dev.pschmitt.nyetbox.data.repository.NetBoxCredentials
 import dev.pschmitt.nyetbox.data.repository.ServerProfile
+import dev.pschmitt.nyetbox.ui.common.UiText
+import dev.pschmitt.nyetbox.ui.common.UserFacingError
 import java.io.IOException
 import okhttp3.Request
 
@@ -18,7 +21,9 @@ data class ServerPin(val serverId: String)
  * [IOException] so it travels through OkHttp, but callers must treat it like
  * [dev.pschmitt.nyetbox.data.db.ActiveServerChangedException] (drop; never queue it offline).
  */
-class ServerChangedIOException(message: String) : IOException(message)
+class ServerChangedIOException(message: String) : IOException(message), UserFacingError {
+    override val userText: UiText = UiText.of(R.string.error_active_server_changed)
+}
 
 /**
  * The credentials [request] must be sent with: those of the pinned server's profile for a tagged

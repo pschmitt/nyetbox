@@ -1,7 +1,10 @@
 package dev.pschmitt.nyetbox.data.db
 
 import android.database.sqlite.SQLiteException
+import dev.pschmitt.nyetbox.R
 import dev.pschmitt.nyetbox.data.api.ServerPin
+import dev.pschmitt.nyetbox.ui.common.UiText
+import dev.pschmitt.nyetbox.ui.common.UserFacingError
 import kotlin.coroutines.cancellation.CancellationException
 import timber.log.Timber
 
@@ -87,7 +90,9 @@ object NoActiveServerGuard : ActiveServerGuard {
 
 /** Thrown by [requireStillActive]; surfaces as a normal failed [Result] from a repository. */
 class ActiveServerChangedException(what: String) :
-    Exception("The active server changed while $what was in flight")
+    Exception("The active server changed while $what was in flight"), UserFacingError {
+    override val userText: UiText = UiText.of(R.string.error_active_server_changed)
+}
 
 /**
  * Throws [ActiveServerChangedException] (and logs) when the active server is no longer the one
