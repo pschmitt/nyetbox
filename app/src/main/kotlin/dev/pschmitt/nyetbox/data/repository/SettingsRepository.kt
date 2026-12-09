@@ -14,10 +14,12 @@ import dev.pschmitt.nyetbox.ui.common.textResolver
 import java.util.UUID
 import javax.inject.Inject
 import javax.inject.Singleton
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalForInheritanceCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.withContext
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 import timber.log.Timber
@@ -381,7 +383,32 @@ internal constructor(
             _activeServer.value = activeServerProfile()
             _credentials.value = loadCredentials()
             tokensLoaded = true
+            _tokensReady.value = true
         }
+    }
+
+    private val _tokensReady = MutableStateFlow(false)
+
+    /**
+     * True once the API tokens are decrypted and published; UI shows a loading state until then.
+     */
+    val tokensReady: StateFlow<Boolean> = _tokensReady.asStateFlow()
+
+    /** Suspends (off the main thread) until the tokens are decrypted. */
+    suspend fun awaitTokens() {
+        if (!tokensLoaded) withContext(Dispatchers.IO) { ensureTokensLoaded() }
+    }
+
+    /** The stored token of [profileId], never a blank placeholder: awaits the decryption first. */
+    suspend fun tokenFor(profileId: String): String {
+        awaitTokens()
+        return _serverProfiles.value.firstOrNull { it.id == profileId }?.token.orEmpty()
+    }
+
+    /** The active credentials with their token, awaiting the decryption first. */
+    suspend fun awaitCredentials(): NetBoxCredentials {
+        awaitTokens()
+        return _credentials.value
     }
 
     /**
@@ -1064,8 +1091,9 @@ internal constructor(
     fun save(baseUrl: String, token: String) {
         ensureTokensLoaded()
         val normalizedBaseUrl = baseUrl.trim().trimEnd('/')
-        val trimmedToken = token.trim()
         val current = activeServerProfile()
+        // A blank token never overwrites the stored one (it can only be a not-yet-loaded value).
+        val trimmedToken = token.trim().ifBlank { current?.token.orEmpty() }
         val profile =
             current?.copy(baseUrl = normalizedBaseUrl, token = trimmedToken)
                 ?: newServerProfile(normalizedBaseUrl, trimmedToken)
@@ -1108,7 +1136,8 @@ internal constructor(
         val updated =
             existing.copy(
                 baseUrl = baseUrl.trim().trimEnd('/'),
-                token = token.trim(),
+                // Blank means "untouched": keep the stored token, never persist a placeholder.
+                token = token.trim().ifBlank { existing.token },
                 displayName =
                     displayName?.trim()?.takeIf { it.isNotBlank() } ?: existing.displayName,
             )

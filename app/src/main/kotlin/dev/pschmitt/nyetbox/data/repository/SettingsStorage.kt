@@ -35,7 +35,9 @@ internal object SettingsKeys {
     /** Plain store: whether [SCHEDULED_BACKUP_PASSWORD] is set, so the UI needs no decryption. */
     const val SCHEDULED_BACKUP_PASSWORD_SET = "scheduled_backup_password_set"
 
-    /** Plain store: 0 = not migrated, 1 = copied from the secret store, 2 = secret store cleaned. */
+    /**
+     * Plain store: 0 = not migrated, 1 = copied from the secret store, 2 = secret store cleaned.
+     */
     const val SPLIT_VERSION = "settings_split_version"
 
     fun serverTokenKey(profileId: String): String = SERVER_TOKEN_PREFIX + profileId
@@ -49,7 +51,8 @@ internal const val SECURE_PREFS_NAME = "netbox_settings"
  * profile and the scheduled-backup passphrase. Everything else is a plain, non-secret preference.
  */
 internal fun isSecretSettingKey(key: String): Boolean =
-    key == SettingsKeys.SCHEDULED_BACKUP_PASSWORD || key.startsWith(SettingsKeys.SERVER_TOKEN_PREFIX)
+    key == SettingsKeys.SCHEDULED_BACKUP_PASSWORD ||
+        key.startsWith(SettingsKeys.SERVER_TOKEN_PREFIX)
 
 /** A [ServerProfile] without its token, as persisted in the plain store. */
 @Serializable
@@ -175,12 +178,12 @@ internal class SettingsStorage(
  * One-time move of the non-secret settings out of the Keystore-backed store (NBC-496).
  *
  * Crash safety, in order: (1) tokens are written to the secret store under their per-profile key
- * (idempotent); (2) every non-secret key is copied into the plain store together with the
- * [COPIED] marker in a single `commit()`; (3) the migrated keys are removed from the secret store
- * and the marker moves to [CLEANED]. A crash before (2) leaves the plain store without a marker, so
+ * (idempotent); (2) every non-secret key is copied into the plain store together with the [COPIED]
+ * marker in a single `commit()`; (3) the migrated keys are removed from the secret store and the
+ * marker moves to [CLEANED]. A crash before (2) leaves the plain store without a marker, so
  * everything is redone from the untouched secret store; a crash between (2) and (3) leaves harmless
- * stale copies that the next warm-up removes. The secret store's old non-secret keys are never
- * read again once the marker is set.
+ * stale copies that the next warm-up removes. The secret store's old non-secret keys are never read
+ * again once the marker is set.
  */
 internal object SettingsMigration {
     const val COPIED = 1

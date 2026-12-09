@@ -154,6 +154,9 @@ constructor(
     init {
         refreshCacheCounts()
         viewModelScope.launch {
+            // A not-yet-decrypted blank token must not look like "disconnected" (it would clear
+            // the cached user).
+            settingsRepository.awaitTokens()
             settingsRepository.credentials
                 .map { it.isValid }
                 .distinctUntilChanged()
@@ -243,7 +246,21 @@ constructor(
     suspend fun queuedMutationCount(): Int =
         pendingEditRepository.observeQueuedMutationCount().first()
 
+    /** A blank [token] means "untouched": the stored token is kept (NBC-496). */
     fun updateServer(id: String, baseUrl: String, token: String, displayName: String?) {
+        viewModelScope.launch {
+            // The rollback below needs the real previous token, not a not-yet-decrypted blank.
+            settingsRepository.awaitTokens()
+            updateServerWithTokens(id, baseUrl, token, displayName)
+        }
+    }
+
+    private suspend fun updateServerWithTokens(
+        id: String,
+        baseUrl: String,
+        token: String,
+        displayName: String?,
+    ) {
         val previous = settingsRepository.serverProfiles.value.firstOrNull { it.id == id } ?: return
         val wipe = serverHostChanged(previous.baseUrl, baseUrl)
         val profile = settingsRepository.updateServer(id, baseUrl, token, displayName) ?: return
@@ -253,11 +270,11 @@ constructor(
             if (wipe) viewModelScope.launch { wipeCache(profile, isActive = false) }
             return
         }
-        viewModelScope.launch {
+        run {
             cacheDatabaseManager.switchTo(profile)
             if (settingsRepository.offlineMode.value) {
                 if (wipe) wipeCache(profile, isActive = true)
-                return@launch
+                return
             }
             lookupCurrentUser(profile.credentials)
                 .onSuccess {
@@ -308,22 +325,22 @@ constructor(
 
     fun testConnection() {
         if (_connectionTest.value == ConnectionTestState.Testing) return
-        val credentials = settingsRepository.credentials.value
-        if (!credentials.isValid) {
-            _connectionTest.value =
-                ConnectionTestState.Failure(
-                    context.getString(R.string.settings_configure_a_netbox_connection_first)
-                )
-            return
-        }
-        if (settingsRepository.offlineMode.value) {
-            _connectionTest.value =
-                ConnectionTestState.Failure(
-                    context.getString(R.string.settings_offline_mode_is_enabled_turn)
-                )
-            return
-        }
         viewModelScope.launch {
+            val credentials = settingsRepository.awaitCredentials()
+            if (!credentials.isValid) {
+                _connectionTest.value =
+                    ConnectionTestState.Failure(
+                        context.getString(R.string.settings_configure_a_netbox_connection_first)
+                    )
+                return@launch
+            }
+            if (settingsRepository.offlineMode.value) {
+                _connectionTest.value =
+                    ConnectionTestState.Failure(
+                        context.getString(R.string.settings_offline_mode_is_enabled_turn)
+                    )
+                return@launch
+            }
             _connectionTest.value = ConnectionTestState.Testing
             lookupCurrentUser(credentials)
                 .onSuccess {
@@ -343,7 +360,7 @@ constructor(
     private fun refreshCurrentUser() {
         if (settingsRepository.offlineMode.value) return
         viewModelScope.launch {
-            val credentials = settingsRepository.credentials.value
+            val credentials = settingsRepository.awaitCredentials()
             if (!credentials.isValid) return@launch
             _isLoadingCurrentUser.value = true
             lookupCurrentUser(credentials).onSuccess { settingsRepository.setCurrentUser(it) }
@@ -601,10 +618,11 @@ constructor(
      * isolated cache; only explicit profile removal is destructive.
      */
     fun updateBaseUrl(newBaseUrl: String) {
-        val previous = settingsRepository.credentials.value
         val trimmed = newBaseUrl.trim().trimEnd('/')
-        if (trimmed.isBlank() || trimmed == previous.baseUrl) return
         viewModelScope.launch {
+            // The previous token is re-saved on rollback: it must be the real one.
+            val previous = settingsRepository.awaitCredentials()
+            if (trimmed.isBlank() || trimmed == previous.baseUrl) return@launch
             _isUpdatingBaseUrl.value = true
             settingsRepository.save(trimmed, previous.token)
             directoryRepository

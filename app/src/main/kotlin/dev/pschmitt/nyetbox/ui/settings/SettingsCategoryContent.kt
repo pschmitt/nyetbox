@@ -115,6 +115,8 @@ private val THREE_FINGER_SHORTCUTS =
 
 internal data class SettingsCategoryState(
     val credentials: NetBoxCredentials,
+    /** False while the API token is still being decrypted (shown as a loading state). */
+    val tokensReady: Boolean = true,
     val serverProfiles: List<ServerProfile> = emptyList(),
     val activeServerId: String? = null,
     val currentUser: NetBoxUserIdentity?,
@@ -483,6 +485,8 @@ private fun ConnectionSettingsContent(
                 supportingContent = {
                     Text(
                         when {
+                            !state.tokensReady ->
+                                stringResource(R.string.settings_api_token_loading)
                             state.credentials.token.isBlank() ->
                                 stringResource(R.string.settings_not_configured)
                             state.tokenVisible -> state.credentials.token
@@ -509,7 +513,7 @@ private fun ConnectionSettingsContent(
                         }
                         IconButton(
                             onClick = actions.onCopyToken,
-                            enabled = state.credentials.token.isNotBlank(),
+                            enabled = state.tokensReady && state.credentials.token.isNotBlank(),
                         ) {
                             Icon(
                                 Icons.Default.ContentCopy,
@@ -523,7 +527,7 @@ private fun ConnectionSettingsContent(
             SettingsListItem(
                 modifier =
                     Modifier.clickable(
-                        enabled = state.credentials.isValid,
+                        enabled = state.tokensReady && state.credentials.isValid,
                         onClick = actions.onShareSetup,
                     ),
                 leadingContent = { Icon(Icons.Default.QrCodeScanner, contentDescription = null) },

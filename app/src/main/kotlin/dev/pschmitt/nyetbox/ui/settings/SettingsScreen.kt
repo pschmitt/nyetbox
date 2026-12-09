@@ -41,6 +41,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
@@ -62,6 +63,7 @@ import dev.pschmitt.nyetbox.qrsetup.QrConfigCodec
 import dev.pschmitt.nyetbox.qrsetup.QrConfigEnvelope
 import dev.pschmitt.nyetbox.ui.common.PrintSettingsViewModel
 import dev.pschmitt.nyetbox.ui.common.centeredMaxWidth
+import kotlinx.coroutines.launch
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -185,6 +187,8 @@ fun SettingsCategoryScreen(
     backupViewModel: SettingsBackupViewModel = hiltViewModel(),
 ) {
     val credentials by viewModel.settingsRepository.credentials.collectAsStateWithLifecycle()
+    val tokensReady by viewModel.settingsRepository.tokensReady.collectAsStateWithLifecycle()
+    val tokenScope = rememberCoroutineScope()
     val serverProfiles by viewModel.settingsRepository.serverProfiles.collectAsStateWithLifecycle()
     val activeServerId by viewModel.settingsRepository.activeServerId.collectAsStateWithLifecycle()
     val currentUser by viewModel.currentUser.collectAsStateWithLifecycle()
@@ -490,6 +494,7 @@ fun SettingsCategoryScreen(
             onDismiss = { showEditServerDialog = false },
             updateWipesCache = viewModel::updateWipesCache,
             queuedMutationCount = viewModel::queuedMutationCount,
+            tokenFor = viewModel.settingsRepository::tokenFor,
         )
     }
 
@@ -549,6 +554,7 @@ fun SettingsCategoryScreen(
                 state =
                     SettingsCategoryState(
                         credentials = credentials,
+                        tokensReady = tokensReady,
                         serverProfiles = serverProfiles,
                         activeServerId = activeServerId,
                         currentUser = currentUser,
@@ -608,34 +614,50 @@ fun SettingsCategoryScreen(
                         onUpdateServer = viewModel::updateServer,
                         onRemoveServer = { id -> viewModel.removeServer(id) { onLoggedOut() } },
                         onTestConnection = viewModel::testConnection,
-                        onShowToken = { authenticateForToken { tokenVisible = true } },
+                        onShowToken = {
+                            authenticateForToken {
+                                tokenScope.launch {
+                                    viewModel.settingsRepository.awaitTokens()
+                                    tokenVisible = true
+                                }
+                            }
+                        },
                         onHideToken = { tokenVisible = false },
                         onCopyToken = {
                             authenticateForToken {
-                                context
-                                    .getSystemService<ClipboardManager>()
-                                    ?.setPrimaryClip(
-                                        ClipData.newPlainText(
-                                            resources.getString(
-                                                R.string.settings_api_token_clip_label
-                                            ),
-                                            credentials.token,
+                                tokenScope.launch {
+                                    // Never copy a not-yet-decrypted blank placeholder.
+                                    val token =
+                                        viewModel.settingsRepository.awaitCredentials().token
+                                    context
+                                        .getSystemService<ClipboardManager>()
+                                        ?.setPrimaryClip(
+                                            ClipData.newPlainText(
+                                                resources.getString(
+                                                    R.string.settings_api_token_clip_label
+                                                ),
+                                                token,
+                                            )
                                         )
-                                    )
-                                tokenCopied = true
+                                    tokenCopied = true
+                                }
                             }
                         },
                         onShareSetup = {
                             authenticateForToken {
-                                val payload =
-                                    QrConfigCodec.encodePayload(
-                                        QrConfigEnvelope(
-                                            createdAt = System.currentTimeMillis(),
-                                            baseUrl = credentials.baseUrl,
-                                            token = credentials.token,
+                                tokenScope.launch {
+                                    val current = viewModel.settingsRepository.awaitCredentials()
+                                    if (!current.isValid) return@launch
+                                    val payload =
+                                        QrConfigCodec.encodePayload(
+                                            QrConfigEnvelope(
+                                                createdAt = System.currentTimeMillis(),
+                                                baseUrl = current.baseUrl,
+                                                token = current.token,
+                                            )
                                         )
-                                    )
-                                qrBitmap = QrBitmap.encode(payload)
+                                    qrBitmap = QrBitmap.encode(payload)
+                                }
                             }
                         },
                         onSync = viewModel::syncNow,

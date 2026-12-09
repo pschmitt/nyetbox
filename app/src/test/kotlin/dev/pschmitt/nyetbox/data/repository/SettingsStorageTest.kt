@@ -2,6 +2,7 @@ package dev.pschmitt.nyetbox.data.repository
 
 import android.content.Context
 import android.content.ContextWrapper
+import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.builtins.ListSerializer
 import kotlinx.serialization.json.Json
 import org.junit.Assert.assertEquals
@@ -280,5 +281,54 @@ class SettingsStorageTest {
         assertTrue(fixture.secure.all.isEmpty())
         assertFalse(repo.isConfigured)
         assertNull(repo.activeServer.value)
+    }
+
+    @Test
+    fun `saving the server dialog without touching the token keeps the stored token`() {
+        val fixture = upgrading()
+        fixture.storage.ensureMigrated()
+        // Main thread, tokens not decrypted yet: the dialog only knows a blank placeholder.
+        val repo = repository(fixture)
+        assertEquals("", repo.serverProfiles.value.single().token)
+
+        // The untouched dialog submits a blank token (see ServerProfilesDialog).
+        val updated = repo.updateServer("p1", "https://renamed.example/", "", "Renamed")
+
+        assertEquals("nbt_secret-token", updated?.token)
+        assertEquals("nbt_secret-token", fixture.secure.getString("server_token:p1", null))
+        assertEquals("nbt_secret-token", repo.credentials.value.token)
+        assertEquals("https://renamed.example", repo.activeServer.value?.baseUrl)
+        assertTrue(
+            decodeProfileMeta(fixture.plain.getString("server_profile_meta", null))
+                .single()
+                .hasToken
+        )
+    }
+
+    @Test
+    fun `an edited token replaces the stored one`() {
+        val fixture = upgrading()
+        fixture.storage.ensureMigrated()
+        val repo = repository(fixture)
+
+        repo.updateServer("p1", "https://nb.example", " new-token ", null)
+
+        assertEquals("new-token", fixture.secure.getString("server_token:p1", null))
+    }
+
+    @Test
+    fun `tokenFor awaits the decryption and save with a blank token keeps the token`() {
+        val fixture = upgrading()
+        fixture.storage.ensureMigrated()
+        val repo = repository(fixture)
+
+        assertEquals("nbt_secret-token", runBlocking { repo.tokenFor("p1") })
+        assertTrue(repo.tokensReady.value)
+        assertEquals("", runBlocking { repo.tokenFor("unknown") })
+
+        repo.save("https://other.example", "")
+
+        assertEquals("nbt_secret-token", fixture.secure.getString("server_token:p1", null))
+        assertEquals("nbt_secret-token", runBlocking { repo.awaitCredentials() }.token)
     }
 }
