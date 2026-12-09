@@ -28,9 +28,11 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import dev.pschmitt.nyetbox.R
 import dev.pschmitt.nyetbox.data.db.NetBoxModelEntity
 import dev.pschmitt.nyetbox.data.schema.NetBoxRef
 import dev.pschmitt.nyetbox.ui.common.ModernSearchField
@@ -127,10 +129,13 @@ fun AddItemScreen(
     NetBoxResponsiveScaffold(
         topBar = {
             TopAppBar(
-                title = { Text("Add item") },
+                title = { Text(stringResource(R.string.generic_add_item)) },
                 navigationIcon = {
                     IconButton(onClick = onBack) {
-                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
+                        Icon(
+                            Icons.AutoMirrored.Filled.ArrowBack,
+                            contentDescription = stringResource(R.string.common_back),
+                        )
                     }
                 },
             )
@@ -141,18 +146,18 @@ fun AddItemScreen(
             ModernSearchField(
                 value = query,
                 onValueChange = { query = it },
-                placeholder = "Search item types",
+                placeholder = stringResource(R.string.generic_search_item_types),
                 modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp),
             )
             if (models.isEmpty()) {
                 Text(
-                    "No NetBox object types are cached yet. Connect and sync first.",
+                    stringResource(R.string.generic_no_netbox_object_types_are),
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.fillMaxSize().padding(24.dp),
                 )
             } else if (filteredModels.isEmpty()) {
                 Text(
-                    "No matching item types.",
+                    stringResource(R.string.generic_no_matching_item_types),
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.fillMaxSize().padding(24.dp),
                 )
@@ -161,7 +166,7 @@ fun AddItemScreen(
                     Column {
                         NetBoxSectionHeader(
                             icon = AppIcons.forAppKey("core"),
-                            title = "Pinned",
+                            title = stringResource(R.string.generic_pinned),
                             modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
                         )
                         pinnedModels.forEach { model ->
@@ -179,7 +184,7 @@ fun AddItemScreen(
                         item {
                             NetBoxSectionHeader(
                                 icon = AppIcons.forAppKey("core"),
-                                title = "Item types",
+                                title = stringResource(R.string.generic_item_types),
                                 modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
                             )
                         }
@@ -188,7 +193,7 @@ fun AddItemScreen(
                         item {
                             NetBoxSectionHeader(
                                 icon = AppIcons.forAppKey("core"),
-                                title = "All item types",
+                                title = stringResource(R.string.generic_all_item_types),
                                 modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
                             )
                         }

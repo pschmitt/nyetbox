@@ -20,7 +20,9 @@ import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import dev.pschmitt.nyetbox.R
 import dev.pschmitt.nyetbox.ui.common.NyetboxCard
 import dev.pschmitt.nyetbox.ui.common.NyetboxListItem
 import dev.pschmitt.nyetbox.ui.common.centeredMaxWidth
@@ -58,10 +60,13 @@ fun AddComponentScreen(
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text("Add component") },
+                title = { Text(stringResource(R.string.device_detail_add_component)) },
                 navigationIcon = {
                     IconButton(onClick = onBack) {
-                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
+                        Icon(
+                            Icons.AutoMirrored.Filled.ArrowBack,
+                            contentDescription = stringResource(R.string.common_back),
+                        )
                     }
                 },
             )
@@ -74,7 +79,7 @@ fun AddComponentScreen(
         ) {
             item {
                 Text(
-                    "Choose the component type to add to this device.",
+                    stringResource(R.string.generic_choose_the_component_type_to),
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier =
@@ -87,7 +92,12 @@ fun AddComponentScreen(
                         leadingContent = { Icon(component.icon, contentDescription = null) },
                         headlineContent = { Text(component.label) },
                         supportingContent = {
-                            Text("Create a ${component.label.lowercase()} on this device")
+                            Text(
+                                stringResource(
+                                    R.string.generic_create_a_on_this_device,
+                                    component.label.lowercase(),
+                                )
+                            )
                         },
                         modifier = Modifier.clickable { onComponentClick(component) },
                     )

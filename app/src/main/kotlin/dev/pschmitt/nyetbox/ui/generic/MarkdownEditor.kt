@@ -19,7 +19,9 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import dev.pschmitt.nyetbox.R
 import dev.pschmitt.nyetbox.ui.common.CommentCard
 
 /** A small Markdown editor with formatting shortcuts and a live rendered preview. */
@@ -82,7 +84,7 @@ fun MarkdownEditor(
         if (value.isNotBlank()) {
             HorizontalDivider()
             Text(
-                "Preview",
+                stringResource(R.string.common_preview),
                 style = MaterialTheme.typography.labelMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.padding(top = 2.dp),
@@ -105,6 +107,6 @@ private fun MarkdownShortcut(
         enabled = enabled,
         onClick = { onValueChange(value + if (value.isBlank()) insertion else "\n$insertion") },
     ) {
-        Icon(icon, contentDescription = "Insert $description")
+        Icon(icon, contentDescription = stringResource(R.string.generic_insert, description))
     }
 }

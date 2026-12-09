@@ -55,6 +55,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.unit.dp
 import androidx.core.content.getSystemService
@@ -62,6 +63,7 @@ import androidx.core.graphics.toColorInt
 import androidx.core.net.toUri
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import dev.pschmitt.nyetbox.R
 import dev.pschmitt.nyetbox.data.db.ImageAttachmentEntity
 import dev.pschmitt.nyetbox.data.repository.CachedDocument
 import dev.pschmitt.nyetbox.data.repository.DeleteSubmission
@@ -419,7 +421,10 @@ fun GenericDetailScreen(
                             )
                             if (viewModel.route.breadcrumb != null) {
                                 Text(
-                                    "from ${viewModel.route.breadcrumb}",
+                                    stringResource(
+                                        R.string.generic_from,
+                                        viewModel.route.breadcrumb,
+                                    ),
                                     style = MaterialTheme.typography.labelSmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                                     maxLines = 1,
@@ -465,13 +470,20 @@ fun GenericDetailScreen(
                                     }
                                 }
                             ) {
-                                Icon(Icons.Default.Check, contentDescription = "Save")
+                                Icon(
+                                    Icons.Default.Check,
+                                    contentDescription = stringResource(R.string.common_save),
+                                )
                             }
                         }
                     } else {
                         Box {
                             IconButton(onClick = { actionMenuExpanded = true }) {
-                                Icon(Icons.Default.MoreVert, contentDescription = "More actions")
+                                Icon(
+                                    Icons.Default.MoreVert,
+                                    contentDescription =
+                                        stringResource(R.string.device_detail_more_actions),
+                                )
                             }
                             DropdownMenu(
                                 expanded = actionMenuExpanded,
@@ -499,7 +511,9 @@ fun GenericDetailScreen(
                                 )
                                 if (viewModel.isPrintableDevice) {
                                     DropdownMenuItem(
-                                        text = { Text("Print label") },
+                                        text = {
+                                            Text(stringResource(R.string.device_detail_print_label))
+                                        },
                                         leadingIcon = {
                                             Icon(Icons.Default.Print, contentDescription = null)
                                         },
@@ -552,7 +566,9 @@ fun GenericDetailScreen(
                                 }
                                 webUrl?.let { url ->
                                     DropdownMenuItem(
-                                        text = { Text("Share") },
+                                        text = {
+                                            Text(stringResource(R.string.device_detail_share))
+                                        },
                                         leadingIcon = {
                                             Icon(Icons.Default.Share, contentDescription = null)
                                         },
@@ -562,7 +578,13 @@ fun GenericDetailScreen(
                                         },
                                     )
                                     DropdownMenuItem(
-                                        text = { Text("Open in browser") },
+                                        text = {
+                                            Text(
+                                                stringResource(
+                                                    R.string.device_detail_open_in_browser
+                                                )
+                                            )
+                                        },
                                         leadingIcon = {
                                             Icon(
                                                 Icons.Default.OpenInBrowser,
@@ -579,7 +601,7 @@ fun GenericDetailScreen(
                                 }
                                 HorizontalDivider()
                                 DropdownMenuItem(
-                                    text = { Text("Sync") },
+                                    text = { Text(stringResource(R.string.device_detail_sync)) },
                                     leadingIcon = {
                                         Icon(Icons.Default.Refresh, contentDescription = null)
                                     },
@@ -591,7 +613,9 @@ fun GenericDetailScreen(
                                 )
                                 if (editableFields.isNotEmpty()) {
                                     DropdownMenuItem(
-                                        text = { Text("Edit") },
+                                        text = {
+                                            Text(stringResource(R.string.device_detail_edit))
+                                        },
                                         leadingIcon = {
                                             Icon(Icons.Default.Edit, contentDescription = null)
                                         },
@@ -603,7 +627,11 @@ fun GenericDetailScreen(
                                 }
                                 if (viewModel.isPrintableDevice) {
                                     DropdownMenuItem(
-                                        text = { Text("Add component") },
+                                        text = {
+                                            Text(
+                                                stringResource(R.string.device_detail_add_component)
+                                            )
+                                        },
                                         leadingIcon = {
                                             Icon(Icons.Default.Cable, contentDescription = null)
                                         },
@@ -619,7 +647,9 @@ fun GenericDetailScreen(
                                         (documentPluginAvailable && supportsDocuments)
                                 ) {
                                     DropdownMenuItem(
-                                        text = { Text("Upload media") },
+                                        text = {
+                                            Text(stringResource(R.string.generic_upload_media))
+                                        },
                                         leadingIcon = {
                                             Icon(
                                                 Icons.Default.UploadFile,
@@ -637,7 +667,11 @@ fun GenericDetailScreen(
                                     )
                                 }
                                 DropdownMenuItem(
-                                    text = { Text("Add journal entry") },
+                                    text = {
+                                        Text(
+                                            stringResource(R.string.device_detail_add_journal_entry)
+                                        )
+                                    },
                                     leadingIcon = {
                                         Icon(Icons.Default.History, contentDescription = null)
                                     },
@@ -651,7 +685,13 @@ fun GenericDetailScreen(
                                 HorizontalDivider()
                                 if (hiddenFieldsForObject.isNotEmpty()) {
                                     DropdownMenuItem(
-                                        text = { Text("Show hidden fields") },
+                                        text = {
+                                            Text(
+                                                stringResource(
+                                                    R.string.device_detail_show_hidden_fields
+                                                )
+                                            )
+                                        },
                                         leadingIcon = {
                                             Icon(
                                                 Icons.Default.Visibility,
@@ -665,7 +705,7 @@ fun GenericDetailScreen(
                                     )
                                 }
                                 DropdownMenuItem(
-                                    text = { Text("Delete") },
+                                    text = { Text(stringResource(R.string.common_delete)) },
                                     leadingIcon = {
                                         Icon(
                                             Icons.Default.Delete,
@@ -902,7 +942,7 @@ fun GenericDetailScreen(
                                     item {
                                         Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                                             Text(
-                                                "Front",
+                                                stringResource(R.string.generic_front),
                                                 style = MaterialTheme.typography.labelLarge,
                                                 modifier = Modifier.padding(horizontal = 16.dp),
                                             )
@@ -918,7 +958,7 @@ fun GenericDetailScreen(
                                                 },
                                             )
                                             Text(
-                                                "Rear",
+                                                stringResource(R.string.generic_rear),
                                                 style = MaterialTheme.typography.labelLarge,
                                                 modifier = Modifier.padding(horizontal = 16.dp),
                                             )
@@ -982,7 +1022,7 @@ fun GenericDetailScreen(
                                 } else if (traceSegments.isEmpty()) {
                                     item {
                                         Text(
-                                            "No cable path to trace.",
+                                            stringResource(R.string.generic_no_cable_path_to_trace),
                                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                                             fontStyle = FontStyle.Italic,
                                             modifier = Modifier.padding(vertical = 16.dp),
@@ -1006,7 +1046,9 @@ fun GenericDetailScreen(
                                 if (journalEntries.isEmpty()) {
                                     item {
                                         Text(
-                                            "No journal entries found for this item.",
+                                            stringResource(
+                                                R.string.generic_no_journal_entries_found_for
+                                            ),
                                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                                             fontStyle = FontStyle.Italic,
                                             modifier = Modifier.padding(vertical = 16.dp),
@@ -1027,7 +1069,9 @@ fun GenericDetailScreen(
                                 if (changelog.isEmpty()) {
                                     item {
                                         Text(
-                                            "No changelog entries found for this item.",
+                                            stringResource(
+                                                R.string.generic_no_changelog_entries_found_for
+                                            ),
                                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                                             fontStyle = FontStyle.Italic,
                                             modifier = Modifier.padding(vertical = 16.dp),
@@ -1050,7 +1094,7 @@ fun GenericDetailScreen(
     }
     if (showDeleteConfirmation) {
         DeleteConfirmationDialog(
-            title = "Delete ${title ?: "item"}?",
+            title = stringResource(R.string.device_detail_delete, title ?: "item"),
             noun = "item",
             isDeleting = isDeleting,
             onConfirm = viewModel::delete,
@@ -1275,7 +1319,7 @@ private fun DiagramViewToggle(
         FilterChip(
             selected = !showSvg,
             onClick = { onToggle(false) },
-            label = { Text("List") },
+            label = { Text(stringResource(R.string.generic_list)) },
             leadingIcon = {
                 Icon(
                     Icons.AutoMirrored.Filled.ViewList,
@@ -1287,7 +1331,7 @@ private fun DiagramViewToggle(
         FilterChip(
             selected = showSvg,
             onClick = { onToggle(true) },
-            label = { Text("Diagram") },
+            label = { Text(stringResource(R.string.generic_diagram)) },
             leadingIcon = {
                 Icon(
                     Icons.Default.Image,
@@ -1307,7 +1351,7 @@ private fun CableTraceSegmentCard(segment: CableTraceSegment, onNavigate: (Strin
             CableTraceCableRow(segment.cable)
             if (segment.farEnds.isEmpty()) {
                 Text(
-                    "Not connected further",
+                    stringResource(R.string.generic_not_connected_further),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     fontStyle = FontStyle.Italic,
@@ -1366,7 +1410,7 @@ private fun CableTraceCableRow(cable: CableTraceCableInfo?) {
         Spacer(Modifier.width(8.dp))
         if (cable == null) {
             Text(
-                "No cable",
+                stringResource(R.string.generic_no_cable),
                 style = MaterialTheme.typography.labelSmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 fontStyle = FontStyle.Italic,
@@ -1410,7 +1454,10 @@ private fun JournalEntryItem(entry: JournalEntryUi, onEdit: () -> Unit) {
             )
             Spacer(Modifier.weight(1f))
             IconButton(onClick = onEdit) {
-                Icon(Icons.Default.Edit, contentDescription = "Edit journal entry")
+                Icon(
+                    Icons.Default.Edit,
+                    contentDescription = stringResource(R.string.device_detail_edit_journal_entry),
+                )
             }
         }
         Spacer(Modifier.height(4.dp))

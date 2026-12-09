@@ -24,9 +24,11 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import dev.pschmitt.nyetbox.R
 import dev.pschmitt.nyetbox.data.repository.parseGlobalSearchQuery
 import dev.pschmitt.nyetbox.ui.common.AssetTagBadge
 import dev.pschmitt.nyetbox.ui.common.MissingAssetTagBadge
@@ -80,7 +82,10 @@ fun GenericListScreen(
                 },
                 navigationIcon = {
                     IconButton(onClick = onOpenDrawer) {
-                        Icon(Icons.Default.Menu, contentDescription = "Open navigation")
+                        Icon(
+                            Icons.Default.Menu,
+                            contentDescription = stringResource(R.string.dashboard_open_navigation),
+                        )
                     }
                 },
             )
@@ -92,12 +97,14 @@ fun GenericListScreen(
             itemKey = { it.id },
             query = query,
             onQueryChange = viewModel::onQueryChange,
-            searchPlaceholder = "Search ${viewModel.route.label.lowercase()}",
+            searchPlaceholder =
+                stringResource(R.string.generic_search, viewModel.route.label.lowercase()),
             onRefresh = viewModel::refresh,
             isRefreshing = isRefreshing,
             loadingText = "Loading…",
-            emptyText = "Nothing cached yet - pull to sync",
-            createContentDescription = "Create ${viewModel.route.label}",
+            emptyText = stringResource(R.string.generic_nothing_cached_yet_pull_to),
+            createContentDescription =
+                stringResource(R.string.generic_create, viewModel.route.label),
             onCreateClick = onCreateClick,
             modifier = Modifier.padding(padding),
         ) { obj ->

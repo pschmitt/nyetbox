@@ -36,10 +36,12 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.core.graphics.createBitmap
 import androidx.core.net.toUri
 import coil3.compose.AsyncImage
+import dev.pschmitt.nyetbox.R
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
@@ -65,10 +67,13 @@ fun SharedMediaUploadScreen(
             TopAppBar(
                 navigationIcon = {
                     IconButton(onClick = onBack) {
-                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
+                        Icon(
+                            Icons.AutoMirrored.Filled.ArrowBack,
+                            contentDescription = stringResource(R.string.common_back),
+                        )
                     }
                 },
-                title = { Text("Share to NetBox") },
+                title = { Text(stringResource(R.string.common_share_to_netbox)) },
             )
         }
     ) { padding: PaddingValues ->
@@ -144,14 +149,16 @@ internal fun SharedMediaPreview(uri: Uri, mimeType: String?, filename: String?) 
                 isImage ->
                     AsyncImage(
                         model = uri,
-                        contentDescription = "Preview of shared image",
+                        contentDescription =
+                            stringResource(R.string.common_preview_of_shared_image),
                         modifier = Modifier.fillMaxSize(),
                         contentScale = ContentScale.Fit,
                     )
                 pdfPreview != null ->
                     Image(
                         bitmap = pdfPreview!!.asImageBitmap(),
-                        contentDescription = "Preview of shared document",
+                        contentDescription =
+                            stringResource(R.string.common_preview_of_shared_document),
                         modifier = Modifier.fillMaxSize(),
                         contentScale = ContentScale.Fit,
                     )

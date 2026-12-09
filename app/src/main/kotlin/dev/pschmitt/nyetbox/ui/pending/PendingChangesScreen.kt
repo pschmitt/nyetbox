@@ -36,9 +36,11 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import dev.pschmitt.nyetbox.R
 import dev.pschmitt.nyetbox.data.db.PendingEditEntity
 import dev.pschmitt.nyetbox.ui.common.NyetboxCard
 import dev.pschmitt.nyetbox.ui.common.NyetboxListItem
@@ -66,10 +68,13 @@ fun PendingChangesScreen(
         snackbarHost = { SnackbarHost(snackbarHostState) },
         topBar = {
             TopAppBar(
-                title = { Text("Pending changes") },
+                title = { Text(stringResource(R.string.pending_pending_changes)) },
                 navigationIcon = {
                     IconButton(onClick = onBack) {
-                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
+                        Icon(
+                            Icons.AutoMirrored.Filled.ArrowBack,
+                            contentDescription = stringResource(R.string.common_back),
+                        )
                     }
                 },
                 actions = {
@@ -77,7 +82,8 @@ fun PendingChangesScreen(
                         IconButton(onClick = { confirmAll = true }) {
                             Icon(
                                 Icons.Default.DeleteSweep,
-                                contentDescription = "Revert all changes",
+                                contentDescription =
+                                    stringResource(R.string.pending_revert_all_changes),
                             )
                         }
                     }
@@ -91,7 +97,7 @@ fun PendingChangesScreen(
                 contentAlignment = Alignment.Center,
             ) {
                 Text(
-                    "No pending offline changes",
+                    stringResource(R.string.pending_no_pending_offline_changes),
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
@@ -103,7 +109,7 @@ fun PendingChangesScreen(
             ) {
                 item {
                     Text(
-                        "These changes are stored only on this device until sync is allowed. Reverting removes them locally and does not contact NetBox.",
+                        stringResource(R.string.pending_these_changes_are_stored_only),
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier.padding(bottom = 8.dp),
                     )
@@ -111,7 +117,10 @@ fun PendingChangesScreen(
                 item {
                     Button(onClick = { confirmAll = true }) {
                         Icon(Icons.Default.DeleteSweep, contentDescription = null)
-                        Text("Revert all", modifier = Modifier.padding(start = 8.dp))
+                        Text(
+                            stringResource(R.string.pending_revert_all),
+                            modifier = Modifier.padding(start = 8.dp),
+                        )
                     }
                 }
                 items(changes, key = { "${it.endpointPath}:${it.id}" }) { change ->
@@ -164,7 +173,7 @@ fun PendingChangesScreen(
         AlertDialog(
             onDismissRequest = { selected = null },
             icon = { Icon(Icons.AutoMirrored.Filled.Undo, contentDescription = null) },
-            title = { Text("Revert this change?") },
+            title = { Text(stringResource(R.string.pending_revert_this_change)) },
             text = { Text("${viewModel.kind(change)}: ${viewModel.display(change)}") },
             confirmButton = {
                 TextButton(
@@ -173,10 +182,14 @@ fun PendingChangesScreen(
                         selected = null
                     }
                 ) {
-                    Text("Revert")
+                    Text(stringResource(R.string.common_revert))
                 }
             },
-            dismissButton = { TextButton(onClick = { selected = null }) { Text("Cancel") } },
+            dismissButton = {
+                TextButton(onClick = { selected = null }) {
+                    Text(stringResource(R.string.common_cancel))
+                }
+            },
         )
     }
 
@@ -184,11 +197,9 @@ fun PendingChangesScreen(
         AlertDialog(
             onDismissRequest = { confirmAll = false },
             icon = { Icon(Icons.Default.DeleteSweep, contentDescription = null) },
-            title = { Text("Revert all changes?") },
+            title = { Text(stringResource(R.string.pending_revert_all_changes_2)) },
             text = {
-                Text(
-                    "This removes all pending offline creates, edits, and deletions from this device."
-                )
+                Text(stringResource(R.string.pending_this_removes_all_pending_offline))
             },
             confirmButton = {
                 TextButton(
@@ -197,10 +208,14 @@ fun PendingChangesScreen(
                         confirmAll = false
                     }
                 ) {
-                    Text("Revert all")
+                    Text(stringResource(R.string.pending_revert_all))
                 }
             },
-            dismissButton = { TextButton(onClick = { confirmAll = false }) { Text("Cancel") } },
+            dismissButton = {
+                TextButton(onClick = { confirmAll = false }) {
+                    Text(stringResource(R.string.common_cancel))
+                }
+            },
         )
     }
 }

@@ -6,12 +6,14 @@ import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import dev.pschmitt.nyetbox.R
 
 /**
  * App-wide "background sync in progress" indicator (NBC-23) - a thin indeterminate progress bar
@@ -27,11 +29,12 @@ fun SyncStatusIndicator(
     viewModel: SyncStatusViewModel = hiltViewModel(),
 ) {
     val isSyncing by viewModel.isSyncing.collectAsStateWithLifecycle()
+    val syncingDescription = stringResource(R.string.common_syncing_with_netbox)
     AnimatedVisibility(visible = isSyncing, modifier = modifier) {
         LinearProgressIndicator(
             modifier =
                 Modifier.fillMaxWidth().semantics {
-                    contentDescription = "Syncing with NetBox"
+                    contentDescription = syncingDescription
                     liveRegion = LiveRegionMode.Polite
                 }
         )

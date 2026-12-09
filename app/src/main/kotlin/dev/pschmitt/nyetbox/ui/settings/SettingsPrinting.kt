@@ -19,9 +19,11 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import androidx.core.content.getSystemService
+import dev.pschmitt.nyetbox.R
 import dev.pschmitt.nyetbox.data.repository.PrintSettings
 import dev.pschmitt.nyetbox.printing.BrotherLabelRenderer
 import dev.pschmitt.nyetbox.printing.BrotherPrinter
@@ -92,18 +94,18 @@ internal fun PrintingSettingsSection(
         onDispose { previewBitmap?.recycle() }
     }
     SettingsGroupCard(
-        title = "Printing",
+        title = stringResource(R.string.settings_printing),
         icon = Icons.Default.Print,
     ) {
         Text(
-            "Preview of the current label settings using example content. It works without a printer.",
+            stringResource(R.string.settings_preview_of_the_current_label),
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier.padding(horizontal = 16.dp),
         )
         if (previewBitmap == null) {
             Text(
-                "The label preview is unavailable.",
+                stringResource(R.string.settings_the_label_preview_is_unavailable),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.error,
                 modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
@@ -111,7 +113,7 @@ internal fun PrintingSettingsSection(
         } else {
             Image(
                 bitmap = previewBitmap.asImageBitmap(),
-                contentDescription = "Label preview",
+                contentDescription = stringResource(R.string.common_label_preview),
                 contentScale = ContentScale.Fit,
                 modifier = Modifier.fillMaxWidth().height(144.dp).padding(12.dp),
             )
@@ -119,7 +121,7 @@ internal fun PrintingSettingsSection(
         SettingsListItem(
             modifier = Modifier.clickable { printerMenuExpanded = true },
             leadingContent = { Icon(Icons.Default.Bluetooth, contentDescription = null) },
-            headlineContent = { Text("Default printer") },
+            headlineContent = { Text(stringResource(R.string.settings_default_printer)) },
             supportingContent = { Text(defaultPrinterLabel) },
             trailingContent = {
                 Box {
@@ -142,7 +144,9 @@ internal fun PrintingSettingsSection(
                         }
                         if (settings.defaultPrinterAddress != null) {
                             DropdownMenuItem(
-                                text = { Text("Clear default printer") },
+                                text = {
+                                    Text(stringResource(R.string.settings_clear_default_printer))
+                                },
                                 leadingIcon = {
                                     Icon(Icons.Default.Clear, contentDescription = null)
                                 },
@@ -163,11 +167,11 @@ internal fun PrintingSettingsSection(
             ) {
                 Icon(Icons.Default.Bluetooth, contentDescription = null)
                 Spacer(Modifier.width(8.dp))
-                Text("Allow Bluetooth to choose a printer")
+                Text(stringResource(R.string.settings_allow_bluetooth_to_choose_a))
             }
         } else if (pairedPrinters.isEmpty()) {
             Text(
-                "Pair a Brother P-touch printer in the print dialog before choosing it here.",
+                stringResource(R.string.settings_pair_a_brother_p_touch),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
@@ -177,22 +181,28 @@ internal fun PrintingSettingsSection(
             checked = settings.invertColors,
             onCheckedChange = { value -> onUpdate { it.copy(invertColors = value) } },
             leadingContent = { Icon(Icons.Default.InvertColors, contentDescription = null) },
-            headlineContent = { Text("Invert print colors") },
-            supportingContent = { Text("Disable if printing on black tape") },
+            headlineContent = { Text(stringResource(R.string.common_invert_print_colors)) },
+            supportingContent = {
+                Text(stringResource(R.string.common_disable_if_printing_on_black))
+            },
         )
         SettingsToggleItem(
             checked = settings.verticalText,
             onCheckedChange = { value -> onUpdate { it.copy(verticalText = value) } },
             leadingContent = { Icon(Icons.Default.TextFields, contentDescription = null) },
-            headlineContent = { Text("Vertical label text") },
-            supportingContent = { Text("Rotate text for narrow labels") },
+            headlineContent = { Text(stringResource(R.string.common_vertical_label_text)) },
+            supportingContent = {
+                Text(stringResource(R.string.settings_rotate_text_for_narrow_labels))
+            },
         )
         SettingsToggleItem(
             checked = settings.longLabel,
             onCheckedChange = { value -> onUpdate { it.copy(longLabel = value) } },
             leadingContent = { Icon(Icons.Default.FormatSize, contentDescription = null) },
-            headlineContent = { Text("Long label") },
-            supportingContent = { Text("Use the extended name, asset tag, and serial layout") },
+            headlineContent = { Text(stringResource(R.string.common_long_label)) },
+            supportingContent = {
+                Text(stringResource(R.string.settings_use_the_extended_name_asset))
+            },
         )
         Row(
             modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
@@ -207,7 +217,7 @@ internal fun PrintingSettingsSection(
                         ?.takeIf { it in 1..9 }
                         ?.let { copies -> onUpdate { it.copy(copies = copies) } }
                 },
-                label = { Text("Copies") },
+                label = { Text(stringResource(R.string.common_copies)) },
                 singleLine = true,
                 keyboardOptions =
                     KeyboardOptions(
@@ -220,7 +230,7 @@ internal fun PrintingSettingsSection(
                 OutlinedButton(onClick = { qrSizeMenuExpanded = true }) {
                     Icon(Icons.Default.Print, contentDescription = null)
                     Spacer(Modifier.width(8.dp))
-                    Text("QR ${settings.qrSize}px")
+                    Text(stringResource(R.string.common_qr_px, settings.qrSize))
                 }
                 DropdownMenu(
                     expanded = qrSizeMenuExpanded,
@@ -228,7 +238,7 @@ internal fun PrintingSettingsSection(
                 ) {
                     listOf(48, 56, 64).forEach { size ->
                         DropdownMenuItem(
-                            text = { Text("${size}px") },
+                            text = { Text(stringResource(R.string.common_px, size)) },
                             leadingIcon = { Icon(Icons.Default.Print, contentDescription = null) },
                             onClick = {
                                 onUpdate { it.copy(qrSize = size) }

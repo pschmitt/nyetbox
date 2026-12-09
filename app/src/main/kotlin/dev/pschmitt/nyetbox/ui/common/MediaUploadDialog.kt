@@ -39,11 +39,13 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import androidx.core.content.FileProvider
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import dev.pschmitt.nyetbox.R
 import dev.pschmitt.nyetbox.data.repository.MediaUploadRepository
 import java.io.File
 
@@ -239,7 +241,7 @@ fun MediaUploadDialog(
                         ) {
                             Icon(Icons.Default.CameraAlt, contentDescription = null)
                             Spacer(Modifier.width(4.dp))
-                            Text("Take photo")
+                            Text(stringResource(R.string.common_take_photo))
                         }
                     }
                 }
@@ -250,20 +252,22 @@ fun MediaUploadDialog(
                         filename = selectedFilename,
                     )
                 }
-                selectedFilename?.let { Text("Selected: $it") }
+                selectedFilename?.let { Text(stringResource(R.string.common_selected, it)) }
                 state.error?.let { Text(it) }
                 state.message?.let { Text(it) }
                 if (state.isUploading) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         CircularProgressIndicator(modifier = Modifier.padding(4.dp).width(18.dp))
                         Spacer(Modifier.width(8.dp))
-                        Text("Uploading…")
+                        Text(stringResource(R.string.common_uploading))
                     }
                 }
             }
         },
         dismissButton = {
-            TextButton(onClick = onDismiss, enabled = !state.isUploading) { Text("Close") }
+            TextButton(onClick = onDismiss, enabled = !state.isUploading) {
+                Text(stringResource(R.string.common_close))
+            }
         },
         confirmButton = {
             Button(

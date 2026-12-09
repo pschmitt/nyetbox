@@ -10,7 +10,9 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import dev.pschmitt.nyetbox.R
 
 @Composable
 fun FieldActionDialog(
@@ -29,14 +31,14 @@ fun FieldActionDialog(
         listOfNotNull(
             if (fieldValue != null && onCopy != null) {
                 ActionSheetAction(
-                    label = "Copy value",
+                    label = stringResource(R.string.common_copy_value),
                     icon = Icons.Default.ContentCopy,
                     onClick = onCopy,
                 )
             } else null,
             onChangelog?.let {
                 ActionSheetAction(
-                    label = "View changelog",
+                    label = stringResource(R.string.common_view_changelog),
                     icon = Icons.Default.History,
                     onClick = it,
                 )
@@ -49,7 +51,7 @@ fun FieldActionDialog(
             ),
             if (showHide) {
                 ActionSheetAction(
-                    label = "Hide by default",
+                    label = stringResource(R.string.common_hide_by_default),
                     icon = Icons.Default.VisibilityOff,
                     onClick = onHide,
                 )
@@ -61,12 +63,12 @@ fun FieldActionDialog(
         onDismiss = onDismiss,
     ) {
         Text(
-            "Choose what to do with this field.",
+            stringResource(R.string.common_choose_what_to_do_with),
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
         fieldValue?.let { value ->
             Text(
-                "Value",
+                stringResource(R.string.common_value),
                 style = MaterialTheme.typography.labelMedium,
                 modifier = Modifier.padding(top = 12.dp),
             )

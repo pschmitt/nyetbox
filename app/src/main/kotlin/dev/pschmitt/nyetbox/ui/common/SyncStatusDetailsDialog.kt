@@ -20,7 +20,9 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import dev.pschmitt.nyetbox.R
 import dev.pschmitt.nyetbox.data.repository.LastSyncSummary
 import dev.pschmitt.nyetbox.sync.SyncProgress
 import dev.pschmitt.nyetbox.ui.settings.formatBytes
@@ -90,7 +92,10 @@ fun SyncStatusDetailsDialog(
                     )
                 }
                 Spacer(Modifier.height(16.dp))
-                Text("Cached data", style = MaterialTheme.typography.titleSmall)
+                Text(
+                    stringResource(R.string.common_cached_data),
+                    style = MaterialTheme.typography.titleSmall,
+                )
                 Spacer(Modifier.height(8.dp))
                 if (cacheSummary == null) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
@@ -100,7 +105,7 @@ fun SyncStatusDetailsDialog(
                         )
                         Spacer(Modifier.width(8.dp))
                         Text(
-                            "Calculating…",
+                            stringResource(R.string.common_calculating),
                             style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
@@ -119,12 +124,14 @@ fun SyncStatusDetailsDialog(
                     TextButton(onClick = onShowDiagnostics) {
                         Icon(Icons.Default.Troubleshoot, contentDescription = null)
                         Spacer(Modifier.width(8.dp))
-                        Text("Sync history & diagnostics")
+                        Text(stringResource(R.string.common_sync_history_diagnostics))
                     }
                 }
             }
         },
-        confirmButton = { TextButton(onClick = onDismiss) { Text("Close") } },
+        confirmButton = {
+            TextButton(onClick = onDismiss) { Text(stringResource(R.string.common_close)) }
+        },
         dismissButton = {
             TextButton(onClick = onSyncNow, enabled = !isSyncing) {
                 Icon(Icons.Default.Sync, contentDescription = null)

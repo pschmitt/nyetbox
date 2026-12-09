@@ -23,7 +23,9 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import dev.pschmitt.nyetbox.R
 import dev.pschmitt.nyetbox.data.repository.SyncIssue
 
 @Composable
@@ -54,7 +56,10 @@ fun SyncIssueCard(
             )
             Spacer(Modifier.width(12.dp))
             Column(Modifier.weight(1f)) {
-                Text("Sync issue", style = MaterialTheme.typography.titleMedium)
+                Text(
+                    stringResource(R.string.common_sync_issue),
+                    style = MaterialTheme.typography.titleMedium,
+                )
                 Text(issue.message, style = MaterialTheme.typography.bodyMedium)
                 onRetry?.let { retry ->
                     Button(

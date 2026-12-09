@@ -40,6 +40,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
@@ -49,6 +50,7 @@ import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import dev.pschmitt.nyetbox.R
 import dev.pschmitt.nyetbox.ui.common.CommentCard
 import dev.pschmitt.nyetbox.ui.common.RemoteThumbnail
 import dev.pschmitt.nyetbox.ui.common.formatNetBoxDateTime
@@ -79,7 +81,10 @@ fun ObjectChangeDiffScreen(
                 title = { Text(diff?.objectRepr ?: "Change") },
                 navigationIcon = {
                     IconButton(onClick = onBack) {
-                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
+                        Icon(
+                            Icons.AutoMirrored.Filled.ArrowBack,
+                            contentDescription = stringResource(R.string.common_back),
+                        )
                     }
                 },
             )
@@ -101,7 +106,7 @@ fun ObjectChangeDiffScreen(
                     verticalArrangement = Arrangement.Center,
                 ) {
                     Text(
-                        "Couldn't load this change",
+                        stringResource(R.string.dashboard_couldn_t_load_this_change),
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
@@ -125,7 +130,7 @@ private fun DiffContent(
     LazyColumn(modifier = modifier, contentPadding = PaddingValues(16.dp)) {
         item {
             Text(
-                "${diff.actionLabel} by ${diff.userDisplay}",
+                stringResource(R.string.dashboard_by, diff.actionLabel, diff.userDisplay),
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
@@ -155,7 +160,7 @@ private fun DiffContent(
                                     style = MaterialTheme.typography.titleMedium,
                                 )
                                 Text(
-                                    "Open changed item",
+                                    stringResource(R.string.dashboard_open_changed_item),
                                     style = MaterialTheme.typography.bodySmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 )
@@ -171,7 +176,11 @@ private fun DiffContent(
                                         RemoteThumbnail(
                                             imageUrl = image.url,
                                             contentDescription =
-                                                "${diff.objectRepr} ${image.label.lowercase()} image",
+                                                stringResource(
+                                                    R.string.dashboard_image,
+                                                    diff.objectRepr,
+                                                    image.label.lowercase(),
+                                                ),
                                             modifier = Modifier.size(96.dp),
                                         )
                                         Text(
@@ -191,7 +200,7 @@ private fun DiffContent(
         if (diff.rows.isEmpty()) {
             item {
                 Text(
-                    "No field-level differences recorded for this change",
+                    stringResource(R.string.dashboard_no_field_level_differences_recorded),
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
@@ -244,13 +253,13 @@ private fun DiffDisplayModeSelector(
             selected = !showInlineDiff,
             onClick = { onShowInlineDiffChange(false) },
             leadingIcon = { Icon(Icons.AutoMirrored.Filled.ViewList, contentDescription = null) },
-            label = { Text("Fields") },
+            label = { Text(stringResource(R.string.dashboard_fields)) },
         )
         FilterChip(
             selected = showInlineDiff,
             onClick = { onShowInlineDiffChange(true) },
             leadingIcon = { Icon(Icons.AutoMirrored.Filled.WrapText, contentDescription = null) },
-            label = { Text("Inline diff") },
+            label = { Text(stringResource(R.string.dashboard_inline_diff)) },
         )
     }
 }
@@ -373,7 +382,7 @@ private fun InlineDiffSide(
             Spacer(Modifier.width(8.dp))
             Icon(
                 Icons.AutoMirrored.Filled.OpenInNew,
-                contentDescription = "Open linked item",
+                contentDescription = stringResource(R.string.dashboard_open_linked_item),
                 tint = color,
                 modifier = Modifier.size(18.dp),
             )
@@ -448,7 +457,8 @@ private fun DiffValue(
         if (reference != null) {
             Icon(
                 Icons.AutoMirrored.Filled.OpenInNew,
-                contentDescription = "Open ${value.ifBlank { "linked item" }}",
+                contentDescription =
+                    stringResource(R.string.common_open, value.ifBlank { "linked item" }),
                 tint = color,
                 modifier = Modifier.size(18.dp),
             )

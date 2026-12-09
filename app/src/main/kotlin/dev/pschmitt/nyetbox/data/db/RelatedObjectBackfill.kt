@@ -8,11 +8,11 @@ import kotlinx.serialization.json.JsonObject
 
 /**
  * Performance pass (NBC-477/480/483): the precomputed `relatedObjectId` column now also covers IP
- * addresses (the interface id) and Documents plugin documents (the assigned object id), and the
- * `OR relatedObjectId IS NULL` fallback of the relation queries was dropped, so every existing row
- * must be backfilled before the first read. There is no schema change (schema 21 is identical to
- * 20); the version bump exists so this one-off, offline-capable Kotlin backfill runs exactly once
- * per cache database - on the next open, with no network and without waiting for a full sync.
+ * addresses (the interface id) and Documents plugin documents (the assigned object id), and the `OR
+ * relatedObjectId IS NULL` fallback of the relation queries was dropped, so every existing row must
+ * be backfilled before the first read. There is no schema change (schema 21 is identical to 20);
+ * the version bump exists so this one-off, offline-capable Kotlin backfill runs exactly once per
+ * cache database - on the next open, with no network and without waiting for a full sync.
  */
 val MIGRATION_20_21 =
     object : Migration(20, 21) {

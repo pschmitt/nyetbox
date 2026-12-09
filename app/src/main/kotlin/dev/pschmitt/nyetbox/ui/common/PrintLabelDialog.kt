@@ -62,12 +62,14 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import androidx.core.content.IntentCompat
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import dev.pschmitt.nyetbox.R
 import dev.pschmitt.nyetbox.printing.BrotherLabelRenderer
 import dev.pschmitt.nyetbox.printing.BrotherPrinter
 import dev.pschmitt.nyetbox.printing.NearbyPrinter
@@ -303,7 +305,7 @@ fun PrintLabelDialog(
     AlertDialog(
         onDismissRequest = { if (!printState.isPrinting) onDismiss() },
         icon = { Icon(Icons.Default.Print, contentDescription = null) },
-        title = { Text("Print device label") },
+        title = { Text(stringResource(R.string.common_print_device_label)) },
         text = {
             Column(
                 modifier = Modifier.fillMaxWidth().verticalScroll(rememberScrollState()),
@@ -312,18 +314,18 @@ fun PrintLabelDialog(
                 LabelPreview(previewBitmap)
                 if (!hasPermission) {
                     Icon(Icons.Default.Security, contentDescription = null)
-                    Text("Bluetooth permission is needed to find paired Brother printers.")
+                    Text(stringResource(R.string.common_bluetooth_permission_is_needed_to))
                     OutlinedButton(
                         onClick = { permissionLauncher.launch(bluetoothPermissions()) },
                         modifier = Modifier.fillMaxWidth(),
                     ) {
                         Icon(Icons.Default.Security, contentDescription = null)
                         Spacer(Modifier.width(8.dp))
-                        Text("Allow Bluetooth")
+                        Text(stringResource(R.string.common_allow_bluetooth))
                     }
                 } else if (!bluetoothEnabled) {
                     Icon(Icons.Default.Bluetooth, contentDescription = null)
-                    Text("Bluetooth is turned off.")
+                    Text(stringResource(R.string.common_bluetooth_is_turned_off))
                     OutlinedButton(
                         onClick = {
                             context.startActivity(Intent(BluetoothAdapter.ACTION_REQUEST_ENABLE))
@@ -339,15 +341,15 @@ fun PrintLabelDialog(
                     ) {
                         Icon(Icons.Default.Bluetooth, contentDescription = null)
                         Spacer(Modifier.width(8.dp))
-                        Text("Turn on Bluetooth")
+                        Text(stringResource(R.string.common_turn_on_bluetooth))
                     }
                 } else {
                     if (printerOptions.isEmpty()) {
                         Icon(Icons.Default.Bluetooth, contentDescription = null)
-                        Text("No Brother P-touch printer was found yet.")
+                        Text(stringResource(R.string.common_no_brother_p_touch_printer))
                     } else {
                         Text(
-                            "Available Brother printers",
+                            stringResource(R.string.common_available_brother_printers),
                             style = MaterialTheme.typography.titleSmall,
                         )
                         LazyColumn(modifier = Modifier.height(180.dp)) {
@@ -424,27 +426,33 @@ fun PrintLabelDialog(
                                 )
                             }
                             Spacer(Modifier.width(8.dp))
-                            Text("Searching for nearby Brother printers…")
+                            Text(
+                                stringResource(
+                                    R.string.common_searching_for_nearby_brother_printers
+                                )
+                            )
                         }
                     }
                     TextButton(onClick = ::reloadPrinters) {
                         Icon(Icons.Default.Bluetooth, contentDescription = null)
                         Spacer(Modifier.width(8.dp))
-                        Text("Scan again")
+                        Text(stringResource(R.string.common_scan_again))
                     }
                     if (selectedPrinterNotVisible) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Icon(Icons.Default.Warning, contentDescription = null)
                             Spacer(Modifier.width(8.dp))
                             Text(
-                                "${selected?.name} is paired but is not currently visible. " +
-                                    "You can still try printing.",
+                                stringResource(
+                                    R.string.common_is_paired_but_is_not,
+                                    selected?.name.orEmpty(),
+                                ),
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
                         }
                     }
                     Text(
-                        "The label contains the cached device URL as a QR code and its asset tag.",
+                        stringResource(R.string.common_the_label_contains_the_cached),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
@@ -463,7 +471,7 @@ fun PrintLabelDialog(
                                         settingsViewModel.update { it.copy(copies = copies) }
                                     }
                             },
-                            label = { Text("Copies") },
+                            label = { Text(stringResource(R.string.common_copies)) },
                             singleLine = true,
                             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                             isError = copyCount == null,
@@ -472,7 +480,7 @@ fun PrintLabelDialog(
                         Spacer(Modifier.width(8.dp))
                         Box {
                             OutlinedButton(onClick = { qrSizeMenuExpanded = true }) {
-                                Text("QR ${qrSize}px")
+                                Text(stringResource(R.string.common_qr_px, qrSize))
                             }
                             DropdownMenu(
                                 expanded = qrSizeMenuExpanded,
@@ -480,7 +488,7 @@ fun PrintLabelDialog(
                             ) {
                                 listOf(48, 56, 64).forEach { size ->
                                     DropdownMenuItem(
-                                        text = { Text("${size}px") },
+                                        text = { Text(stringResource(R.string.common_px, size)) },
                                         onClick = {
                                             qrSize = size
                                             settingsViewModel.update { it.copy(qrSize = size) }
@@ -497,9 +505,9 @@ fun PrintLabelDialog(
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
                             Column(Modifier.weight(1f)) {
-                                Text("Long label")
+                                Text(stringResource(R.string.common_long_label))
                                 Text(
-                                    "Print name, asset tag, and serial like printlabel --long",
+                                    stringResource(R.string.common_print_name_asset_tag_and),
                                     style = MaterialTheme.typography.bodySmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 )
@@ -518,9 +526,9 @@ fun PrintLabelDialog(
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         Column(Modifier.weight(1f)) {
-                            Text("Invert print colors")
+                            Text(stringResource(R.string.common_invert_print_colors))
                             Text(
-                                "Disable if printing on black tape",
+                                stringResource(R.string.common_disable_if_printing_on_black),
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
@@ -538,9 +546,9 @@ fun PrintLabelDialog(
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         Column(Modifier.weight(1f)) {
-                            Text("Vertical label text")
+                            Text(stringResource(R.string.common_vertical_label_text))
                             Text(
-                                "Rotate the text for narrow labels",
+                                stringResource(R.string.common_rotate_the_text_for_narrow),
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
@@ -566,7 +574,7 @@ fun PrintLabelDialog(
                             )
                         }
                         Spacer(Modifier.width(8.dp))
-                        Text("Printing…")
+                        Text(stringResource(R.string.common_printing))
                     }
                 }
                 printState.message?.let { message ->
@@ -580,7 +588,9 @@ fun PrintLabelDialog(
             }
         },
         dismissButton = {
-            TextButton(onClick = onDismiss, enabled = !printState.isPrinting) { Text("Close") }
+            TextButton(onClick = onDismiss, enabled = !printState.isPrinting) {
+                Text(stringResource(R.string.common_close))
+            }
         },
         confirmButton = {
             Button(
@@ -628,7 +638,7 @@ fun PrintLabelDialog(
             ) {
                 Icon(Icons.Default.Print, contentDescription = null)
                 Spacer(Modifier.width(8.dp))
-                Text("Print")
+                Text(stringResource(R.string.common_print))
             }
         },
     )
@@ -637,10 +647,10 @@ fun PrintLabelDialog(
 @Composable
 private fun LabelPreview(bitmap: android.graphics.Bitmap?) {
     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-        Text("Preview", style = MaterialTheme.typography.titleSmall)
+        Text(stringResource(R.string.common_preview), style = MaterialTheme.typography.titleSmall)
         if (bitmap == null) {
             Text(
-                "The label preview is unavailable for this device URL.",
+                stringResource(R.string.common_the_label_preview_is_unavailable),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
@@ -648,7 +658,7 @@ private fun LabelPreview(bitmap: android.graphics.Bitmap?) {
             Card(modifier = Modifier.fillMaxWidth()) {
                 Image(
                     bitmap = bitmap.asImageBitmap(),
-                    contentDescription = "Label preview",
+                    contentDescription = stringResource(R.string.common_label_preview),
                     contentScale = ContentScale.Fit,
                     modifier = Modifier.fillMaxWidth().height(96.dp).padding(8.dp),
                 )

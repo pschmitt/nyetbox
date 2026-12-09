@@ -59,12 +59,14 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.unit.dp
 import androidx.core.content.getSystemService
 import androidx.core.net.toUri
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import dev.pschmitt.nyetbox.R
 import dev.pschmitt.nyetbox.data.db.ConnectedDeviceRow
 import dev.pschmitt.nyetbox.data.db.DeviceTypeEntity
 import dev.pschmitt.nyetbox.data.db.ImageAttachmentEntity
@@ -344,7 +346,11 @@ fun DeviceDetailScreen(
                 actions = {
                     Box {
                         IconButton(onClick = { actionMenuExpanded = true }) {
-                            Icon(Icons.Default.MoreVert, contentDescription = "More actions")
+                            Icon(
+                                Icons.Default.MoreVert,
+                                contentDescription =
+                                    stringResource(R.string.device_detail_more_actions),
+                            )
                         }
                         DropdownMenu(
                             expanded = actionMenuExpanded,
@@ -370,7 +376,7 @@ fun DeviceDetailScreen(
                                 },
                             )
                             DropdownMenuItem(
-                                text = { Text("Print label") },
+                                text = { Text(stringResource(R.string.device_detail_print_label)) },
                                 leadingIcon = {
                                     Icon(Icons.Default.Print, contentDescription = null)
                                 },
@@ -400,7 +406,7 @@ fun DeviceDetailScreen(
                             )
                             webUrl?.let { url ->
                                 DropdownMenuItem(
-                                    text = { Text("Share") },
+                                    text = { Text(stringResource(R.string.device_detail_share)) },
                                     leadingIcon = {
                                         Icon(Icons.Default.Share, contentDescription = null)
                                     },
@@ -410,7 +416,9 @@ fun DeviceDetailScreen(
                                     },
                                 )
                                 DropdownMenuItem(
-                                    text = { Text("Open in browser") },
+                                    text = {
+                                        Text(stringResource(R.string.device_detail_open_in_browser))
+                                    },
                                     leadingIcon = {
                                         Icon(Icons.Default.OpenInBrowser, contentDescription = null)
                                     },
@@ -424,7 +432,7 @@ fun DeviceDetailScreen(
                             }
                             HorizontalDivider()
                             DropdownMenuItem(
-                                text = { Text("Sync") },
+                                text = { Text(stringResource(R.string.device_detail_sync)) },
                                 leadingIcon = {
                                     Icon(Icons.Default.Refresh, contentDescription = null)
                                 },
@@ -435,7 +443,7 @@ fun DeviceDetailScreen(
                                 },
                             )
                             DropdownMenuItem(
-                                text = { Text("Edit") },
+                                text = { Text(stringResource(R.string.device_detail_edit)) },
                                 leadingIcon = {
                                     Icon(Icons.Default.Edit, contentDescription = null)
                                 },
@@ -446,7 +454,9 @@ fun DeviceDetailScreen(
                                 },
                             )
                             DropdownMenuItem(
-                                text = { Text("Add component") },
+                                text = {
+                                    Text(stringResource(R.string.device_detail_add_component))
+                                },
                                 leadingIcon = {
                                     Icon(Icons.Default.Cable, contentDescription = null)
                                 },
@@ -458,7 +468,9 @@ fun DeviceDetailScreen(
                             )
                             if (topologyPluginAvailable) {
                                 DropdownMenuItem(
-                                    text = { Text("Open topology") },
+                                    text = {
+                                        Text(stringResource(R.string.device_detail_open_topology))
+                                    },
                                     leadingIcon = {
                                         Icon(Icons.Default.Hub, contentDescription = null)
                                     },
@@ -470,7 +482,9 @@ fun DeviceDetailScreen(
                                 )
                             }
                             DropdownMenuItem(
-                                text = { Text("Add journal entry") },
+                                text = {
+                                    Text(stringResource(R.string.device_detail_add_journal_entry))
+                                },
                                 leadingIcon = {
                                     Icon(Icons.Default.History, contentDescription = null)
                                 },
@@ -484,7 +498,13 @@ fun DeviceDetailScreen(
                             HorizontalDivider()
                             if (hiddenFieldsForDevice.isNotEmpty()) {
                                 DropdownMenuItem(
-                                    text = { Text("Show hidden fields") },
+                                    text = {
+                                        Text(
+                                            stringResource(
+                                                R.string.device_detail_show_hidden_fields
+                                            )
+                                        )
+                                    },
                                     leadingIcon = {
                                         Icon(Icons.Default.Visibility, contentDescription = null)
                                     },
@@ -495,7 +515,7 @@ fun DeviceDetailScreen(
                                 )
                             }
                             DropdownMenuItem(
-                                text = { Text("Delete") },
+                                text = { Text(stringResource(R.string.common_delete)) },
                                 leadingIcon = {
                                     Icon(
                                         Icons.Default.Delete,
@@ -708,7 +728,8 @@ fun DeviceDetailScreen(
                                             ?.takeIf { isFieldVisible("site") && it.isNotBlank() }
                                             ?.let { value ->
                                                 DetailFieldContent(
-                                                    label = "Site",
+                                                    label =
+                                                        stringResource(R.string.device_detail_site),
                                                     value = value,
                                                     leadingIcon =
                                                         AppIcons.forEndpointPath("api/dcim/sites/"),
@@ -730,7 +751,8 @@ fun DeviceDetailScreen(
                                             ?.takeIf { isFieldVisible("rack") && it.isNotBlank() }
                                             ?.let { value ->
                                                 DetailFieldContent(
-                                                    label = "Rack",
+                                                    label =
+                                                        stringResource(R.string.device_detail_rack),
                                                     value = value,
                                                     leadingIcon =
                                                         AppIcons.forEndpointPath("api/dcim/racks/"),
@@ -755,7 +777,10 @@ fun DeviceDetailScreen(
                                             }
                                             ?.let { value ->
                                                 DetailFieldContent(
-                                                    label = "Position",
+                                                    label =
+                                                        stringResource(
+                                                            R.string.device_detail_position
+                                                        ),
                                                     value = value,
                                                     onClick =
                                                         current.rackId?.let { rackId ->
@@ -776,7 +801,8 @@ fun DeviceDetailScreen(
                                             ?.takeIf { isFieldVisible("role") && it.isNotBlank() }
                                             ?.let { value ->
                                                 DetailFieldContent(
-                                                    label = "Role",
+                                                    label =
+                                                        stringResource(R.string.device_detail_role),
                                                     value = value,
                                                     onFieldLongPress = { fieldActionLabel = it },
                                                     modifier = Modifier.padding(vertical = 8.dp),
@@ -788,7 +814,10 @@ fun DeviceDetailScreen(
                                             }
                                             ?.let { value ->
                                                 DetailFieldContent(
-                                                    label = "Manufacturer",
+                                                    label =
+                                                        stringResource(
+                                                            R.string.device_detail_manufacturer
+                                                        ),
                                                     value = value,
                                                     leadingIcon =
                                                         AppIcons.forEndpointPath(
@@ -816,7 +845,10 @@ fun DeviceDetailScreen(
                                             }
                                             ?.let { value ->
                                                 DetailFieldContent(
-                                                    label = "Device type",
+                                                    label =
+                                                        stringResource(
+                                                            R.string.device_detail_device_type
+                                                        ),
                                                     value = value,
                                                     leadingIcon =
                                                         AppIcons.forEndpointPath(
@@ -834,7 +866,10 @@ fun DeviceDetailScreen(
                                             ?.takeIf { isFieldVisible("serial") && it.isNotBlank() }
                                             ?.let { value ->
                                                 DetailFieldContent(
-                                                    label = "Serial",
+                                                    label =
+                                                        stringResource(
+                                                            R.string.device_detail_serial
+                                                        ),
                                                     value = value,
                                                     copyable = true,
                                                     onCopyValue = onCopyValue,
@@ -848,7 +883,10 @@ fun DeviceDetailScreen(
                                             }
                                             ?.let { value ->
                                                 DetailFieldContent(
-                                                    label = "Asset tag",
+                                                    label =
+                                                        stringResource(
+                                                            R.string.device_detail_asset_tag
+                                                        ),
                                                     value = value,
                                                     copyable = true,
                                                     onCopyValue = onCopyValue,
@@ -862,7 +900,10 @@ fun DeviceDetailScreen(
                                             }
                                             ?.let { value ->
                                                 DetailFieldContent(
-                                                    label = "Primary IP",
+                                                    label =
+                                                        stringResource(
+                                                            R.string.device_detail_primary_ip
+                                                        ),
                                                     value = value,
                                                     leadingIcon =
                                                         AppIcons.forEndpointPath(
@@ -890,7 +931,8 @@ fun DeviceDetailScreen(
                                             }
                                             ?.let { value ->
                                                 DetailMarkdownContent(
-                                                    label = "Comments",
+                                                    label =
+                                                        stringResource(R.string.common_comments),
                                                     value = value,
                                                     onFieldLongPress = { fieldActionLabel = it },
                                                     modifier = Modifier.padding(vertical = 8.dp),
@@ -919,7 +961,10 @@ fun DeviceDetailScreen(
                         item {
                             Spacer(Modifier.height(24.dp))
                             Text(
-                                "Last synced ${DateFormat.getDateTimeInstance().format(Date(current.syncedAt))}",
+                                stringResource(
+                                    R.string.device_detail_last_synced,
+                                    DateFormat.getDateTimeInstance().format(Date(current.syncedAt)),
+                                ),
                                 style = MaterialTheme.typography.labelSmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
@@ -928,7 +973,9 @@ fun DeviceDetailScreen(
                         if (changelog.isEmpty()) {
                             item {
                                 Text(
-                                    "No changelog entries found for this device.",
+                                    stringResource(
+                                        R.string.device_detail_no_changelog_entries_found_for
+                                    ),
                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                                     fontStyle = FontStyle.Italic,
                                     modifier = Modifier.padding(vertical = 16.dp),
@@ -1023,7 +1070,7 @@ fun DeviceDetailScreen(
     }
     if (showDeleteConfirmation) {
         DeleteConfirmationDialog(
-            title = "Delete ${device?.name ?: "device"}?",
+            title = stringResource(R.string.device_detail_delete, device?.name ?: "device"),
             noun = "device",
             isDeleting = isDeleting,
             onConfirm = viewModel::delete,
@@ -1194,7 +1241,7 @@ private fun LazyListScope.deviceConnectedDevicesItems(
     if (devices.isEmpty()) {
         item {
             Text(
-                "No connected devices in the cached topology.",
+                stringResource(R.string.device_detail_no_connected_devices_in_the),
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.padding(vertical = 16.dp),
             )
@@ -1251,7 +1298,10 @@ private fun LazyListScope.deviceRelatedObjectsItems(
     if (objects.isEmpty()) {
         item {
             Text(
-                "No cached ${tab.label.lowercase()} for this device. Refresh while online to load them.",
+                stringResource(
+                    R.string.device_detail_no_cached_for_this_device,
+                    tab.label.lowercase(),
+                ),
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.padding(vertical = 16.dp),
             )
@@ -1281,7 +1331,7 @@ private fun LazyListScope.deviceRelatedObjectsItems(
                                     modifier = Modifier.fillMaxWidth(),
                                 ) {
                                     Text(
-                                        "IP: ",
+                                        stringResource(R.string.device_detail_ip),
                                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                                     )
                                     Text(
@@ -1304,7 +1354,7 @@ private fun LazyListScope.deviceRelatedObjectsItems(
                                     modifier = Modifier.fillMaxWidth(),
                                 ) {
                                     Text(
-                                        "MAC: ",
+                                        stringResource(R.string.device_detail_mac),
                                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                                     )
                                     Text(macAddress, modifier = Modifier.weight(1f))
@@ -1338,7 +1388,7 @@ private fun LazyListScope.deviceJournalEntriesItems(
     if (entries.isEmpty()) {
         item {
             Text(
-                "No journal entries found for this device.",
+                stringResource(R.string.device_detail_no_journal_entries_found_for),
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 fontStyle = FontStyle.Italic,
                 modifier = Modifier.padding(vertical = 16.dp),
@@ -1364,7 +1414,11 @@ private fun LazyListScope.deviceJournalEntriesItems(
                 )
                 Spacer(Modifier.weight(1f))
                 IconButton(onClick = { onEdit(entry) }) {
-                    Icon(Icons.Default.Edit, contentDescription = "Edit journal entry")
+                    Icon(
+                        Icons.Default.Edit,
+                        contentDescription =
+                            stringResource(R.string.device_detail_edit_journal_entry),
+                    )
                 }
             }
             Spacer(Modifier.height(4.dp))
@@ -1374,6 +1428,7 @@ private fun LazyListScope.deviceJournalEntriesItems(
 }
 
 /** Device-type stock photos for the overview preview and its front/rear viewer pager. */
+@Composable
 private fun deviceTypePhotoItems(
     deviceType: DeviceTypeEntity?,
     manufacturerName: String?,
@@ -1389,7 +1444,7 @@ private fun deviceTypePhotoItems(
             ?.let {
                 ImageViewerItem(
                     url = it,
-                    title = "Front of $model",
+                    title = stringResource(R.string.device_detail_front_of, model),
                     metadata = deviceTypeImageMetadata(deviceType, "Front", manufacturerName),
                     sourceLabel = "Device type image",
                     metadataLinks =
@@ -1401,7 +1456,7 @@ private fun deviceTypePhotoItems(
             ?.let {
                 ImageViewerItem(
                     url = it,
-                    title = "Rear of $model",
+                    title = stringResource(R.string.device_detail_rear_of, model),
                     metadata = deviceTypeImageMetadata(deviceType, "Rear", manufacturerName),
                     sourceLabel = "Device type image",
                     metadataLinks =
@@ -1421,6 +1476,7 @@ private fun deviceTypeImageMetadata(
     add("View" to view)
 }
 
+@Composable
 private fun deviceTypeImageMetadataLinks(
     model: String,
     manufacturerName: String?,
@@ -1433,7 +1489,7 @@ private fun deviceTypeImageMetadataLinks(
             manufacturerId?.let { id ->
                 add(
                     ImageViewerMetadataLink(
-                        label = "Manufacturer",
+                        label = stringResource(R.string.device_detail_manufacturer),
                         endpointPath = "api/dcim/manufacturers/",
                         id = id,
                         breadcrumb = name,
@@ -1443,7 +1499,7 @@ private fun deviceTypeImageMetadataLinks(
         }
     add(
         ImageViewerMetadataLink(
-            label = "Device type",
+            label = stringResource(R.string.device_detail_device_type),
             endpointPath = "api/dcim/device-types/",
             id = deviceTypeId,
             breadcrumb = model,

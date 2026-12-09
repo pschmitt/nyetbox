@@ -51,6 +51,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.glance.appwidget.GlanceAppWidgetManager
 import androidx.glance.appwidget.state.getAppWidgetState
@@ -60,6 +61,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.AndroidEntryPoint
 import dagger.hilt.android.lifecycle.HiltViewModel
+import dev.pschmitt.nyetbox.R
 import dev.pschmitt.nyetbox.data.db.BookmarkEntity
 import dev.pschmitt.nyetbox.data.db.NetBoxModelEntity
 import dev.pschmitt.nyetbox.data.db.NetBoxObjectEntity
@@ -255,13 +257,13 @@ private fun WidgetConfigScreen(
     var addMenuExpanded by remember { mutableStateOf(false) }
 
     Scaffold(
-        topBar = { TopAppBar(title = { Text("Widget settings") }) },
+        topBar = { TopAppBar(title = { Text(stringResource(R.string.widget_widget_settings)) }) },
         bottomBar = {
             Button(
                 onClick = onSave,
                 modifier = Modifier.fillMaxWidth().padding(16.dp),
             ) {
-                Text("Save")
+                Text(stringResource(R.string.common_save))
             }
         },
     ) { padding ->
@@ -280,7 +282,12 @@ private fun WidgetConfigScreen(
                     modifier = Modifier.fillMaxWidth().padding(16.dp),
                 )
             }
-            item { Text("Content", modifier = Modifier.padding(16.dp, 8.dp)) }
+            item {
+                Text(
+                    stringResource(R.string.settings_content),
+                    modifier = Modifier.padding(16.dp, 8.dp),
+                )
+            }
             items(WidgetContent.entries) { option ->
                 ListItem(
                     modifier = Modifier.clickable { onContentChange(option) },
@@ -296,8 +303,10 @@ private fun WidgetConfigScreen(
             item {
                 ListItem(
                     modifier = Modifier.clickable { onCompactChange(!compact) },
-                    headlineContent = { Text("Compact mode") },
-                    supportingContent = { Text("Hide the title bar to fit more content") },
+                    headlineContent = { Text(stringResource(R.string.widget_compact_mode)) },
+                    supportingContent = {
+                        Text(stringResource(R.string.widget_hide_the_title_bar_to))
+                    },
                     trailingContent = {
                         Switch(checked = compact, onCheckedChange = onCompactChange)
                     },
@@ -305,7 +314,10 @@ private fun WidgetConfigScreen(
             }
             item {
                 Text(
-                    "Action buttons (up to $MAX_WIDGET_ACTIONS, optional)",
+                    stringResource(
+                        R.string.widget_action_buttons_up_to_optional,
+                        MAX_WIDGET_ACTIONS,
+                    ),
                     modifier = Modifier.padding(16.dp, 8.dp),
                 )
             }
@@ -314,8 +326,10 @@ private fun WidgetConfigScreen(
                     ListItem(
                         modifier =
                             Modifier.clickable { onShowActionLabelsChange(!showActionLabels) },
-                        headlineContent = { Text("Show labels") },
-                        supportingContent = { Text("Show each action's name under its button") },
+                        headlineContent = { Text(stringResource(R.string.widget_show_labels)) },
+                        supportingContent = {
+                            Text(stringResource(R.string.widget_show_each_action_s_name))
+                        },
                         trailingContent = {
                             Switch(
                                 checked = showActionLabels,
@@ -337,7 +351,10 @@ private fun WidgetConfigScreen(
                                 onActionsChange(actions.filterIndexed { i, _ -> i != index })
                             }
                         ) {
-                            Icon(Icons.Default.Close, contentDescription = "Remove")
+                            Icon(
+                                Icons.Default.Close,
+                                contentDescription = stringResource(R.string.settings_remove),
+                            )
                         }
                     },
                 )
@@ -348,7 +365,9 @@ private fun WidgetConfigScreen(
                         ListItem(
                             modifier = Modifier.clickable { addMenuExpanded = true },
                             leadingContent = { Icon(Icons.Default.Add, contentDescription = null) },
-                            headlineContent = { Text("Add action button") },
+                            headlineContent = {
+                                Text(stringResource(R.string.widget_add_action_button))
+                            },
                         )
                         DropdownMenu(
                             expanded = addMenuExpanded,
@@ -477,7 +496,7 @@ private fun WidgetPreviewCard(
                             bookmarks.take(4).map {
                                 PreviewRow(it.targetEndpointPath, it.display, it.objectType)
                             },
-                        emptyText = "No bookmarks yet",
+                        emptyText = stringResource(R.string.widget_no_bookmarks_yet),
                     )
                 WidgetContent.RecentChanges ->
                     PreviewObjectRows(
@@ -485,7 +504,7 @@ private fun WidgetPreviewCard(
                             changes.take(4).map {
                                 PreviewRow(it.targetEndpointPath, it.objectRepr, it.actionLabel)
                             },
-                        emptyText = "No recent changes",
+                        emptyText = stringResource(R.string.widget_no_recent_changes),
                     )
             }
             if (actions.isNotEmpty()) {
@@ -546,7 +565,10 @@ private fun PreviewStatsRow(offlineMode: Boolean, statusText: String, deviceCoun
         ) {
             Column(horizontalAlignment = Alignment.CenterHorizontally) {
                 Text(text = "$deviceCount", style = MaterialTheme.typography.titleLarge)
-                Text(text = "devices", style = MaterialTheme.typography.labelSmall)
+                Text(
+                    text = stringResource(R.string.widget_devices),
+                    style = MaterialTheme.typography.labelSmall,
+                )
             }
         }
     }

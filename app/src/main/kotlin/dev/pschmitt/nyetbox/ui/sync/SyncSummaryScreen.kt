@@ -20,7 +20,9 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import dev.pschmitt.nyetbox.R
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -29,10 +31,13 @@ fun SyncSummaryScreen(summary: String, onBack: () -> Unit) {
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text("Uploaded changes") },
+                title = { Text(stringResource(R.string.sync_uploaded_changes)) },
                 navigationIcon = {
                     IconButton(onClick = onBack) {
-                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
+                        Icon(
+                            Icons.AutoMirrored.Filled.ArrowBack,
+                            contentDescription = stringResource(R.string.common_back),
+                        )
                     }
                 },
             )
@@ -52,14 +57,14 @@ fun SyncSummaryScreen(summary: String, onBack: () -> Unit) {
                             tint = MaterialTheme.colorScheme.primary,
                         )
                     },
-                    headlineContent = { Text("NetBox is up to date") },
+                    headlineContent = { Text(stringResource(R.string.sync_netbox_is_up_to_date)) },
                     supportingContent = {
-                        Text("The following local changes were reconciled successfully.")
+                        Text(stringResource(R.string.sync_the_following_local_changes_were))
                     },
                 )
             }
             if (changes.isEmpty()) {
-                item { Text("No uploaded changes were recorded.") }
+                item { Text(stringResource(R.string.sync_no_uploaded_changes_were_recorded)) }
             } else {
                 items(changes) { change ->
                     ListItem(

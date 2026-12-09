@@ -29,7 +29,9 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import dev.pschmitt.nyetbox.R
 import dev.pschmitt.nyetbox.ui.generic.JournalEntryUi
 import dev.pschmitt.nyetbox.ui.generic.JournalMutationUiState
 import dev.pschmitt.nyetbox.ui.generic.MarkdownEditor
@@ -101,7 +103,7 @@ fun JournalEntryEditorDialog(
                 MarkdownEditor(
                     value = comments,
                     onValueChange = { comments = it },
-                    label = "Comments",
+                    label = stringResource(R.string.common_comments),
                     enabled = !state.isSaving,
                     modifier = Modifier.fillMaxWidth(),
                 )
@@ -116,7 +118,9 @@ fun JournalEntryEditorDialog(
             }
         },
         dismissButton = {
-            TextButton(onClick = onDismiss, enabled = !state.isSaving) { Text("Cancel") }
+            TextButton(onClick = onDismiss, enabled = !state.isSaving) {
+                Text(stringResource(R.string.common_cancel))
+            }
         },
         confirmButton = {
             Button(
@@ -124,7 +128,10 @@ fun JournalEntryEditorDialog(
                 enabled = !state.isSaving && comments.isNotBlank(),
             ) {
                 Icon(Icons.Default.Check, contentDescription = null)
-                Text("Save", modifier = Modifier.padding(start = 8.dp))
+                Text(
+                    stringResource(R.string.common_save),
+                    modifier = Modifier.padding(start = 8.dp),
+                )
             }
         },
     )

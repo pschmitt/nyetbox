@@ -14,7 +14,9 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import dev.pschmitt.nyetbox.R
 
 /**
  * The "Delete X?" confirmation shared by the device and generic detail screens.
@@ -40,10 +42,7 @@ fun DeleteConfirmationDialog(
         },
         title = { Text(title) },
         text = {
-            Text(
-                "This removes the $noun from NetBox. The cached copy will be removed now; " +
-                    "if you are offline, the deletion will be uploaded when sync resumes."
-            )
+            Text(stringResource(R.string.common_this_removes_the_from_netbox, noun))
         },
         confirmButton = {
             TextButton(
@@ -56,14 +55,20 @@ fun DeleteConfirmationDialog(
                     CircularProgressIndicator(modifier = Modifier.size(18.dp), strokeWidth = 2.dp)
                 } else {
                     Icon(Icons.Default.Delete, contentDescription = null)
-                    Text("Delete", modifier = Modifier.padding(start = 8.dp))
+                    Text(
+                        stringResource(R.string.common_delete),
+                        modifier = Modifier.padding(start = 8.dp),
+                    )
                 }
             }
         },
         dismissButton = {
             TextButton(onClick = onDismiss, enabled = !isDeleting) {
                 Icon(Icons.Default.Close, contentDescription = null)
-                Text("Cancel", modifier = Modifier.padding(start = 8.dp))
+                Text(
+                    stringResource(R.string.common_cancel),
+                    modifier = Modifier.padding(start = 8.dp),
+                )
             }
         },
     )

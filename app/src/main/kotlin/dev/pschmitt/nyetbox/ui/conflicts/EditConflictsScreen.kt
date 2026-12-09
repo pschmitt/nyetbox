@@ -34,9 +34,11 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import dev.pschmitt.nyetbox.R
 import dev.pschmitt.nyetbox.data.db.PendingEditEntity
 import dev.pschmitt.nyetbox.ui.common.NyetboxCard
 import dev.pschmitt.nyetbox.ui.common.NyetboxListItem
@@ -75,10 +77,13 @@ fun EditConflictsScreen(
         snackbarHost = { SnackbarHost(snackbarHostState) },
         topBar = {
             TopAppBar(
-                title = { Text("Edit conflicts") },
+                title = { Text(stringResource(R.string.conflicts_edit_conflicts)) },
                 navigationIcon = {
                     androidx.compose.material3.IconButton(onClick = onBack) {
-                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
+                        Icon(
+                            Icons.AutoMirrored.Filled.ArrowBack,
+                            contentDescription = stringResource(R.string.common_back),
+                        )
                     }
                 },
             )
@@ -87,7 +92,7 @@ fun EditConflictsScreen(
         if (conflicts.isEmpty()) {
             Box(Modifier.padding(padding).fillMaxSize(), contentAlignment = Alignment.Center) {
                 Text(
-                    "No unresolved edit conflicts",
+                    stringResource(R.string.conflicts_no_unresolved_edit_conflicts),
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
@@ -95,7 +100,7 @@ fun EditConflictsScreen(
             LazyColumn(Modifier.padding(padding).fillMaxSize()) {
                 item {
                     Text(
-                        "The app kept your local values and the newer server values. Open a conflict to choose field by field.",
+                        stringResource(R.string.conflicts_the_app_kept_your_local),
                         modifier = Modifier.padding(16.dp),
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
@@ -111,7 +116,11 @@ fun EditConflictsScreen(
                                 )
                             },
                             headlineContent = { Text("${conflict.endpointPath} #${conflict.id}") },
-                            supportingContent = { Text("Choose which changes to keep") },
+                            supportingContent = {
+                                Text(
+                                    stringResource(R.string.conflicts_choose_which_changes_to_keep)
+                                )
+                            },
                             modifier =
                                 Modifier.clickable {
                                     selected = conflict
@@ -129,7 +138,7 @@ fun EditConflictsScreen(
         AlertDialog(
             onDismissRequest = { if (!isResolving) selected = null },
             icon = { Icon(Icons.Default.Warning, contentDescription = null) },
-            title = { Text("Resolve #${conflict.id}") },
+            title = { Text(stringResource(R.string.conflicts_resolve, conflict.id)) },
             text = {
                 LazyColumn(
                     modifier = Modifier.height(420.dp),
@@ -137,7 +146,7 @@ fun EditConflictsScreen(
                 ) {
                     item {
                         Text(
-                            "Base is what was last synced. Local is your edit; server is the newer remote value.",
+                            stringResource(R.string.conflicts_base_is_what_was_last),
                             style = MaterialTheme.typography.bodySmall,
                         )
                     }
@@ -151,7 +160,9 @@ fun EditConflictsScreen(
                 }
             },
             dismissButton = {
-                TextButton(onClick = { selected = null }, enabled = !isResolving) { Text("Cancel") }
+                TextButton(onClick = { selected = null }, enabled = !isResolving) {
+                    Text(stringResource(R.string.common_cancel))
+                }
             },
             confirmButton = {
                 Button(onClick = { viewModel.resolve(conflict, choices) }, enabled = !isResolving) {
@@ -172,20 +183,29 @@ private fun ConflictFieldRow(
 ) {
     Column {
         Text(field.label, style = MaterialTheme.typography.titleSmall)
-        Text("Before: ${field.base}", style = MaterialTheme.typography.bodySmall)
-        Text("Local: ${field.local}", style = MaterialTheme.typography.bodySmall)
-        Text("Server: ${field.server}", style = MaterialTheme.typography.bodySmall)
+        Text(
+            stringResource(R.string.conflicts_before, field.base),
+            style = MaterialTheme.typography.bodySmall,
+        )
+        Text(
+            stringResource(R.string.conflicts_local, field.local),
+            style = MaterialTheme.typography.bodySmall,
+        )
+        Text(
+            stringResource(R.string.conflicts_server, field.server),
+            style = MaterialTheme.typography.bodySmall,
+        )
         Row(verticalAlignment = Alignment.CenterVertically) {
             RadioButton(
                 selected = choice == ConflictChoice.LOCAL,
                 onClick = { onChoice(ConflictChoice.LOCAL) },
             )
-            Text("Keep local")
+            Text(stringResource(R.string.conflicts_keep_local))
             RadioButton(
                 selected = choice == ConflictChoice.SERVER,
                 onClick = { onChoice(ConflictChoice.SERVER) },
             )
-            Text("Keep server")
+            Text(stringResource(R.string.conflicts_keep_server))
         }
     }
 }

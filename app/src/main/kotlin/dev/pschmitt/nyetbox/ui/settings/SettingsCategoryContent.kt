@@ -19,6 +19,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import androidx.core.graphics.drawable.toBitmap
@@ -244,13 +245,16 @@ private fun BackupSettingsContent(
 ) {
     var frequencyMenuExpanded by remember { mutableStateOf(false) }
     Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
-        SettingsGroupCard(title = "Settings backup", icon = Icons.Default.FolderSpecial) {
+        SettingsGroupCard(
+            title = stringResource(R.string.settings_settings_backup),
+            icon = Icons.Default.FolderSpecial,
+        ) {
             SettingsListItem(
                 modifier = Modifier.clickable(onClick = actions.onExportBackup),
                 leadingContent = { Icon(Icons.Default.Upload, contentDescription = null) },
-                headlineContent = { Text("Export settings") },
+                headlineContent = { Text(stringResource(R.string.settings_export_settings)) },
                 supportingContent = {
-                    Text("Create a portable backup without cached objects, images, or documents")
+                    Text(stringResource(R.string.settings_create_a_portable_backup_without))
                 },
                 trailingContent = {
                     Icon(Icons.AutoMirrored.Filled.ArrowForward, contentDescription = null)
@@ -259,19 +263,26 @@ private fun BackupSettingsContent(
             SettingsListItem(
                 modifier = Modifier.clickable(onClick = actions.onImportBackup),
                 leadingContent = { Icon(Icons.Default.Download, contentDescription = null) },
-                headlineContent = { Text("Restore settings") },
-                supportingContent = { Text("Import a backup created by Nyetbox") },
+                headlineContent = { Text(stringResource(R.string.settings_restore_settings)) },
+                supportingContent = {
+                    Text(stringResource(R.string.settings_import_a_backup_created_by))
+                },
                 trailingContent = {
                     Icon(Icons.AutoMirrored.Filled.ArrowForward, contentDescription = null)
                 },
             )
         }
-        SettingsGroupCard(title = "Scheduled backups", icon = Icons.Default.Schedule) {
+        SettingsGroupCard(
+            title = stringResource(R.string.settings_scheduled_backups),
+            icon = Icons.Default.Schedule,
+        ) {
             SettingsToggleItem(
                 checked = state.scheduledBackupEnabled,
                 onCheckedChange = actions.onSetScheduledBackupEnabled,
                 leadingContent = { Icon(Icons.Default.Autorenew, contentDescription = null) },
-                headlineContent = { Text("Create backups automatically") },
+                headlineContent = {
+                    Text(stringResource(R.string.settings_create_backups_automatically))
+                },
                 supportingContent = {
                     Text(
                         if (state.scheduledBackupFolderUri.isNullOrBlank()) {
@@ -289,11 +300,14 @@ private fun BackupSettingsContent(
                         onClick = { frequencyMenuExpanded = true },
                     ),
                 leadingContent = { Icon(Icons.Default.Repeat, contentDescription = null) },
-                headlineContent = { Text("Frequency") },
+                headlineContent = { Text(stringResource(R.string.settings_frequency)) },
                 supportingContent = { Text(state.scheduledBackupFrequency.label) },
                 trailingContent = {
                     Box {
-                        Icon(Icons.Default.ExpandMore, contentDescription = "Choose frequency")
+                        Icon(
+                            Icons.Default.ExpandMore,
+                            contentDescription = stringResource(R.string.settings_choose_frequency),
+                        )
                         DropdownMenu(
                             expanded = frequencyMenuExpanded,
                             onDismissRequest = { frequencyMenuExpanded = false },
@@ -317,7 +331,7 @@ private fun BackupSettingsContent(
             SettingsListItem(
                 modifier = Modifier.clickable(onClick = actions.onChooseBackupFolder),
                 leadingContent = { Icon(Icons.Default.FolderOpen, contentDescription = null) },
-                headlineContent = { Text("Backup directory") },
+                headlineContent = { Text(stringResource(R.string.settings_backup_directory)) },
                 supportingContent = {
                     Text(
                         state.scheduledBackupFolderUri?.let { "Directory selected" }
@@ -335,7 +349,7 @@ private fun BackupSettingsContent(
                         onClick = actions.onEditScheduledBackupPassword,
                     ),
                 leadingContent = { Icon(Icons.Default.Password, contentDescription = null) },
-                headlineContent = { Text("Backup password") },
+                headlineContent = { Text(stringResource(R.string.onboarding_backup_password)) },
                 supportingContent = {
                     Text(
                         if (state.scheduledBackupPasswordSet) {
@@ -352,7 +366,7 @@ private fun BackupSettingsContent(
             state.lastBackupAt?.let { timestamp ->
                 SettingsListItem(
                     leadingContent = { Icon(Icons.Default.CheckCircle, contentDescription = null) },
-                    headlineContent = { Text("Last backup") },
+                    headlineContent = { Text(stringResource(R.string.settings_last_backup)) },
                     supportingContent = { Text(formatBackupTimestamp(timestamp)) },
                 )
             }
@@ -377,11 +391,16 @@ private fun ConnectionSettingsContent(
     actions: SettingsCategoryActions,
 ) {
     Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
-        SettingsGroupCard(title = "Connection", icon = Icons.Default.Dns) {
+        SettingsGroupCard(
+            title = stringResource(R.string.settings_connection),
+            icon = Icons.Default.Dns,
+        ) {
             SettingsListItem(
                 modifier = Modifier.clickable(onClick = actions.onEditServer),
                 leadingContent = { Icon(Icons.Default.Cloud, contentDescription = null) },
-                headlineContent = { Text("Active NetBox instance") },
+                headlineContent = {
+                    Text(stringResource(R.string.settings_active_netbox_instance))
+                },
                 supportingContent = {
                     Text(
                         state.serverProfiles
@@ -397,7 +416,9 @@ private fun ConnectionSettingsContent(
             SettingsListItem(
                 modifier = Modifier.clickable(onClick = actions.onEditServer),
                 leadingContent = { Icon(Icons.Default.Dns, contentDescription = null) },
-                headlineContent = { Text("Manage server connections") },
+                headlineContent = {
+                    Text(stringResource(R.string.settings_manage_server_connections))
+                },
                 supportingContent = {
                     Text(
                         if (state.serverProfiles.size == 1) "1 saved instance"
@@ -410,7 +431,7 @@ private fun ConnectionSettingsContent(
             )
             SettingsListItem(
                 leadingContent = { Icon(Icons.Default.Person, contentDescription = null) },
-                headlineContent = { Text("Signed in as") },
+                headlineContent = { Text(stringResource(R.string.settings_signed_in_as)) },
                 supportingContent = {
                     Text(
                         when {
@@ -427,12 +448,12 @@ private fun ConnectionSettingsContent(
             )
             SettingsListItem(
                 leadingContent = { Icon(Icons.Default.Info, contentDescription = null) },
-                headlineContent = { Text("NetBox version") },
+                headlineContent = { Text(stringResource(R.string.settings_netbox_version)) },
                 supportingContent = { Text(state.serverVersion ?: "Not available yet") },
             )
             SettingsListItem(
                 leadingContent = { Icon(Icons.Default.Key, contentDescription = null) },
-                headlineContent = { Text("API token") },
+                headlineContent = { Text(stringResource(R.string.settings_api_token)) },
                 supportingContent = {
                     Text(
                         when {
@@ -461,7 +482,11 @@ private fun ConnectionSettingsContent(
                             onClick = actions.onCopyToken,
                             enabled = state.credentials.token.isNotBlank(),
                         ) {
-                            Icon(Icons.Default.ContentCopy, contentDescription = "Copy API token")
+                            Icon(
+                                Icons.Default.ContentCopy,
+                                contentDescription =
+                                    stringResource(R.string.settings_copy_api_token),
+                            )
                         }
                     }
                 },
@@ -473,8 +498,10 @@ private fun ConnectionSettingsContent(
                         onClick = actions.onShareSetup,
                     ),
                 leadingContent = { Icon(Icons.Default.QrCodeScanner, contentDescription = null) },
-                headlineContent = { Text("Share connection setup") },
-                supportingContent = { Text("Show a QR code with this server URL and API token") },
+                headlineContent = {
+                    Text(stringResource(R.string.settings_share_connection_setup))
+                },
+                supportingContent = { Text(stringResource(R.string.settings_show_a_qr_code_with)) },
                 trailingContent = {
                     Icon(Icons.AutoMirrored.Filled.ArrowForward, contentDescription = null)
                 },
@@ -553,29 +580,34 @@ private fun SyncSettingsContent(
             SettingsListItem(
                 modifier = Modifier.clickable(onClick = actions.onShowSyncDiagnostics),
                 leadingContent = { Icon(Icons.Default.Troubleshoot, contentDescription = null) },
-                headlineContent = { Text("Sync diagnostics") },
+                headlineContent = { Text(stringResource(R.string.settings_sync_diagnostics)) },
                 supportingContent = {
-                    Text("Sync history, scheduled syncs and why a sync is waiting")
+                    Text(stringResource(R.string.settings_sync_history_scheduled_syncs_and))
                 },
             )
         }
-        SettingsGroupCard(title = "Sync policy", icon = Icons.Default.Sync) {
+        SettingsGroupCard(
+            title = stringResource(R.string.settings_sync_policy),
+            icon = Icons.Default.Sync,
+        ) {
             SettingsToggleItem(
                 checked = state.syncAttachmentsToDisk,
                 onCheckedChange = actions.onSetSyncAttachmentsToDisk,
                 leadingContent = { Icon(Icons.Default.Download, contentDescription = null) },
-                headlineContent = { Text("Sync attachments to disk") },
+                headlineContent = {
+                    Text(stringResource(R.string.settings_sync_attachments_to_disk))
+                },
                 supportingContent = {
-                    Text("Download documents and images on sync for full offline access")
+                    Text(stringResource(R.string.settings_download_documents_and_images_on))
                 },
             )
             SettingsToggleItem(
                 checked = state.syncOnlyOnWifi,
                 onCheckedChange = actions.onSetSyncOnlyOnWifi,
                 leadingContent = { Icon(Icons.Default.Wifi, contentDescription = null) },
-                headlineContent = { Text("Sync only on Wi-Fi") },
+                headlineContent = { Text(stringResource(R.string.settings_sync_only_on_wi_fi)) },
                 supportingContent = {
-                    Text("Use an unmetered connection for background and manual sync")
+                    Text(stringResource(R.string.settings_use_an_unmetered_connection_for))
                 },
             )
             SettingsToggleItem(
@@ -585,7 +617,7 @@ private fun SyncSettingsContent(
                 leadingContent = {
                     Icon(Icons.Default.SignalCellularAlt, contentDescription = null)
                 },
-                headlineContent = { Text("Sync while roaming") },
+                headlineContent = { Text(stringResource(R.string.settings_sync_while_roaming)) },
                 supportingContent = {
                     Text(
                         if (state.syncOnlyOnWifi) {
@@ -600,9 +632,9 @@ private fun SyncSettingsContent(
                 checked = state.syncOnAppLaunch,
                 onCheckedChange = actions.onSetSyncOnAppLaunch,
                 leadingContent = { Icon(Icons.Default.PlayArrow, contentDescription = null) },
-                headlineContent = { Text("Sync on app launch") },
+                headlineContent = { Text(stringResource(R.string.settings_sync_on_app_launch)) },
                 supportingContent = {
-                    Text("Refresh NetBox in the background when the app starts")
+                    Text(stringResource(R.string.settings_refresh_netbox_in_the_background))
                 },
             )
             SettingsToggleItem(
@@ -611,17 +643,26 @@ private fun SyncSettingsContent(
                 leadingContent = {
                     Icon(Icons.Default.BatteryChargingFull, contentDescription = null)
                 },
-                headlineContent = { Text("Sync only while charging") },
+                headlineContent = {
+                    Text(stringResource(R.string.settings_sync_only_while_charging))
+                },
                 supportingContent = {
-                    Text("Restrict background and manual sync to while the device is charging")
+                    Text(stringResource(R.string.settings_restrict_background_and_manual_sync))
                 },
             )
             SettingsListItem(
                 modifier = Modifier.clickable { intervalMenuExpanded = true },
                 leadingContent = { Icon(Icons.Default.Schedule, contentDescription = null) },
-                headlineContent = { Text("Background sync interval") },
+                headlineContent = {
+                    Text(stringResource(R.string.settings_background_sync_interval))
+                },
                 supportingContent = {
-                    Text("Check for changes every ${state.syncIntervalHours} hour(s)")
+                    Text(
+                        stringResource(
+                            R.string.settings_check_for_changes_every_hour,
+                            state.syncIntervalHours,
+                        )
+                    )
                 },
                 trailingContent = {
                     Box {
@@ -632,7 +673,9 @@ private fun SyncSettingsContent(
                         ) {
                             SYNC_INTERVAL_HOUR_PRESETS.forEach { hours ->
                                 DropdownMenuItem(
-                                    text = { Text("$hours hour(s)") },
+                                    text = {
+                                        Text(stringResource(R.string.settings_hour_s, hours))
+                                    },
                                     leadingIcon = {
                                         Icon(Icons.Default.Schedule, contentDescription = null)
                                     },
@@ -649,11 +692,13 @@ private fun SyncSettingsContent(
             SettingsListItem(
                 modifier = Modifier.clickable { concurrencyMenuExpanded = true },
                 leadingContent = { Icon(Icons.Default.Speed, contentDescription = null) },
-                headlineContent = { Text("Sync concurrency") },
+                headlineContent = { Text(stringResource(R.string.settings_sync_concurrency)) },
                 supportingContent = {
                     Text(
-                        "${state.syncConcurrency} endpoint(s) at once - higher finishes sync " +
-                            "faster but may overload a small self-hosted NetBox instance"
+                        stringResource(
+                            R.string.settings_endpoint_s_at_once_higher,
+                            state.syncConcurrency,
+                        )
                     )
                 },
                 trailingContent = {
@@ -683,7 +728,7 @@ private fun SyncSettingsContent(
         SettingsSingleItemCard {
             SettingsListItem(
                 leadingContent = { Icon(Icons.Default.Storage, contentDescription = null) },
-                headlineContent = { Text("Cached data") },
+                headlineContent = { Text(stringResource(R.string.common_cached_data)) },
                 supportingContent = {
                     Text(
                         cachedDataSupportingText(
@@ -712,7 +757,7 @@ private fun SyncSettingsContent(
                     syncing = state.isSyncing,
                 )
                 Spacer(Modifier.width(8.dp))
-                Text("Sync now")
+                Text(stringResource(R.string.settings_sync_now))
             }
         }
     }
@@ -727,7 +772,7 @@ private fun DisplaySettingsContent(
     var themeAccentMenuExpanded by remember { mutableStateOf(false) }
     Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
         SettingsGroupCard(
-            title = "Appearance",
+            title = stringResource(R.string.settings_appearance),
             icon = Icons.Default.Palette,
         ) {
             SettingsListItem(
@@ -742,7 +787,7 @@ private fun DisplaySettingsContent(
                         contentDescription = null,
                     )
                 },
-                headlineContent = { Text("Color scheme") },
+                headlineContent = { Text(stringResource(R.string.settings_color_scheme)) },
                 supportingContent = { Text(state.themeMode.label) },
                 trailingContent = {
                     Box {
@@ -770,7 +815,7 @@ private fun DisplaySettingsContent(
             SettingsListItem(
                 modifier = Modifier.clickable { themeAccentMenuExpanded = true },
                 leadingContent = { Icon(Icons.Default.Colorize, contentDescription = null) },
-                headlineContent = { Text("Accent color") },
+                headlineContent = { Text(stringResource(R.string.settings_accent_color)) },
                 supportingContent = { Text(state.themeAccent.label) },
                 trailingContent = {
                     Box {
@@ -798,7 +843,7 @@ private fun DisplaySettingsContent(
             SettingsListItem(
                 modifier = Modifier.clickable(onClick = actions.onShowObjectTypeColors),
                 leadingContent = { Icon(Icons.Default.Storage, contentDescription = null) },
-                headlineContent = { Text("Object type colors") },
+                headlineContent = { Text(stringResource(R.string.settings_object_type_colors)) },
                 supportingContent = {
                     Text(
                         if (state.objectTypeAccents.isEmpty()) "Automatic colors"
@@ -810,11 +855,14 @@ private fun DisplaySettingsContent(
                 },
             )
         }
-        SettingsGroupCard(title = "Content", icon = Icons.Default.Visibility) {
+        SettingsGroupCard(
+            title = stringResource(R.string.settings_content),
+            icon = Icons.Default.Visibility,
+        ) {
             SettingsListItem(
                 modifier = Modifier.clickable(onClick = actions.onShowHiddenFields),
                 leadingContent = { Icon(Icons.Default.VisibilityOff, contentDescription = null) },
-                headlineContent = { Text("Hidden fields") },
+                headlineContent = { Text(stringResource(R.string.settings_hidden_fields)) },
                 supportingContent = {
                     Text(
                         if (state.hiddenFieldKeys.isEmpty()) {
@@ -831,7 +879,8 @@ private fun DisplaySettingsContent(
                         if (state.hiddenFieldKeys.isNotEmpty()) {
                             Icon(
                                 Icons.Default.CheckCircle,
-                                contentDescription = "Hidden fields configured",
+                                contentDescription =
+                                    stringResource(R.string.settings_hidden_fields_configured),
                                 tint = MaterialTheme.colorScheme.primary,
                             )
                         }
@@ -841,7 +890,7 @@ private fun DisplaySettingsContent(
             )
             SettingsListItem(
                 leadingContent = { Icon(Icons.Default.PushPin, contentDescription = null) },
-                headlineContent = { Text("Pinned item types") },
+                headlineContent = { Text(stringResource(R.string.settings_pinned_item_types)) },
                 supportingContent = {
                     Text(
                         if (state.pinnedModelPaths.isEmpty()) "No item types pinned"
@@ -854,9 +903,11 @@ private fun DisplaySettingsContent(
                 checked = state.showTopologyDeviceTypeImages,
                 onCheckedChange = actions.onSetShowTopologyDeviceTypeImages,
                 leadingContent = { Icon(Icons.Default.Hub, contentDescription = null) },
-                headlineContent = { Text("Topology device images") },
+                headlineContent = {
+                    Text(stringResource(R.string.settings_topology_device_images))
+                },
                 supportingContent = {
-                    Text("Use cached device-type front images for matching topology nodes")
+                    Text(stringResource(R.string.settings_use_cached_device_type_front))
                 },
             )
         }
@@ -871,12 +922,22 @@ private fun CameraSettingsContent(
     var scannerLensMenuExpanded by remember { mutableStateOf(false) }
     var scannerRearLensMenuExpanded by remember { mutableStateOf(false) }
     var scannerResolutionMenuExpanded by remember { mutableStateOf(false) }
-    SettingsGroupCard(title = "Scanner", icon = Icons.Default.Cameraswitch) {
+    SettingsGroupCard(
+        title = stringResource(R.string.settings_scanner),
+        icon = Icons.Default.Cameraswitch,
+    ) {
         SettingsListItem(
             modifier = Modifier.clickable { scannerLensMenuExpanded = true },
             leadingContent = { Icon(Icons.Default.PhotoCamera, contentDescription = null) },
-            headlineContent = { Text("Scanner default camera") },
-            supportingContent = { Text("${state.scannerLens.label}; falls back when unavailable") },
+            headlineContent = { Text(stringResource(R.string.settings_scanner_default_camera)) },
+            supportingContent = {
+                Text(
+                    stringResource(
+                        R.string.settings_falls_back_when_unavailable,
+                        state.scannerLens.label,
+                    )
+                )
+            },
             trailingContent = {
                 Box {
                     Icon(Icons.Default.ExpandMore, contentDescription = null)
@@ -903,10 +964,13 @@ private fun CameraSettingsContent(
         SettingsListItem(
             modifier = Modifier.clickable { scannerRearLensMenuExpanded = true },
             leadingContent = { Icon(Icons.Default.Cameraswitch, contentDescription = null) },
-            headlineContent = { Text("Default rear lens") },
+            headlineContent = { Text(stringResource(R.string.settings_default_rear_lens)) },
             supportingContent = {
                 Text(
-                    "${state.scannerRearLens.label}; uses the closest available lens when unavailable"
+                    stringResource(
+                        R.string.settings_uses_the_closest_available_lens,
+                        state.scannerRearLens.label,
+                    )
                 )
             },
             trailingContent = {
@@ -935,10 +999,13 @@ private fun CameraSettingsContent(
         SettingsListItem(
             modifier = Modifier.clickable { scannerResolutionMenuExpanded = true },
             leadingContent = { Icon(Icons.Default.HighQuality, contentDescription = null) },
-            headlineContent = { Text("Scan resolution") },
+            headlineContent = { Text(stringResource(R.string.settings_scan_resolution)) },
             supportingContent = {
                 Text(
-                    "${state.scannerResolution.label}; higher catches smaller or farther codes but decodes slower"
+                    stringResource(
+                        R.string.settings_higher_catches_smaller_or_farther,
+                        state.scannerResolution.label,
+                    )
                 )
             },
             trailingContent = {
@@ -974,7 +1041,7 @@ private fun GestureSettingsContent(
 ) {
     Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
         SettingsGroupCard(
-            title = "Two-finger gestures",
+            title = stringResource(R.string.settings_two_finger_gestures),
             icon = Icons.Default.TouchApp,
         ) {
             GestureShortcut.entries
@@ -997,7 +1064,7 @@ private fun GestureSettingsContent(
                 }
         }
         SettingsGroupCard(
-            title = "Three-finger gestures",
+            title = stringResource(R.string.settings_three_finger_gestures),
             icon = Icons.Default.TouchApp,
         ) {
             GestureShortcut.entries
@@ -1029,7 +1096,10 @@ private fun NavBarSettingsContent(state: SettingsCategoryState, actions: Setting
     val items = state.navBarItems
 
     Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
-        SettingsGroupCard(title = "Navigation bar buttons", icon = Icons.Default.ViewCarousel) {
+        SettingsGroupCard(
+            title = stringResource(R.string.settings_navigation_bar_buttons),
+            icon = Icons.Default.ViewCarousel,
+        ) {
             items.forEachIndexed { index, item ->
                 SettingsListItem(
                     leadingContent = {
@@ -1042,7 +1112,10 @@ private fun NavBarSettingsContent(state: SettingsCategoryState, actions: Setting
                                 onClick = { actions.onMoveNavBarItem(index, index - 1) },
                                 enabled = index > 0,
                             ) {
-                                Icon(Icons.Default.KeyboardArrowUp, contentDescription = "Move up")
+                                Icon(
+                                    Icons.Default.KeyboardArrowUp,
+                                    contentDescription = stringResource(R.string.settings_move_up),
+                                )
                             }
                             IconButton(
                                 onClick = { actions.onMoveNavBarItem(index, index + 1) },
@@ -1050,14 +1123,18 @@ private fun NavBarSettingsContent(state: SettingsCategoryState, actions: Setting
                             ) {
                                 Icon(
                                     Icons.Default.KeyboardArrowDown,
-                                    contentDescription = "Move down",
+                                    contentDescription =
+                                        stringResource(R.string.settings_move_down),
                                 )
                             }
                             IconButton(
                                 onClick = { actions.onRemoveNavBarItem(index) },
                                 enabled = items.size > 1,
                             ) {
-                                Icon(Icons.Default.Close, contentDescription = "Remove")
+                                Icon(
+                                    Icons.Default.Close,
+                                    contentDescription = stringResource(R.string.settings_remove),
+                                )
                             }
                         }
                     },
@@ -1068,7 +1145,7 @@ private fun NavBarSettingsContent(state: SettingsCategoryState, actions: Setting
                     SettingsListItem(
                         modifier = Modifier.clickable { addMenuExpanded = true },
                         leadingContent = { Icon(Icons.Default.Add, contentDescription = null) },
-                        headlineContent = { Text("Add button") },
+                        headlineContent = { Text(stringResource(R.string.settings_add_button)) },
                     )
                     DropdownMenu(
                         expanded = addMenuExpanded,
@@ -1099,7 +1176,7 @@ private fun NavBarSettingsContent(state: SettingsCategoryState, actions: Setting
             SettingsListItem(
                 modifier = Modifier.clickable { actions.onResetNavBarItems() },
                 leadingContent = { Icon(Icons.Default.RestartAlt, contentDescription = null) },
-                headlineContent = { Text("Reset to defaults") },
+                headlineContent = { Text(stringResource(R.string.settings_reset_to_defaults)) },
             )
         }
     }
@@ -1131,7 +1208,10 @@ private fun ShortcutSettingsContent(
     val items = state.shortcutItems
 
     Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
-        SettingsGroupCard(title = "Launcher shortcuts", icon = Icons.Default.AppShortcut) {
+        SettingsGroupCard(
+            title = stringResource(R.string.settings_launcher_shortcuts),
+            icon = Icons.Default.AppShortcut,
+        ) {
             items.forEachIndexed { index, item ->
                 SettingsListItem(
                     leadingContent = {
@@ -1144,7 +1224,10 @@ private fun ShortcutSettingsContent(
                                 onClick = { actions.onMoveShortcutItem(index, index - 1) },
                                 enabled = index > 0,
                             ) {
-                                Icon(Icons.Default.KeyboardArrowUp, contentDescription = "Move up")
+                                Icon(
+                                    Icons.Default.KeyboardArrowUp,
+                                    contentDescription = stringResource(R.string.settings_move_up),
+                                )
                             }
                             IconButton(
                                 onClick = { actions.onMoveShortcutItem(index, index + 1) },
@@ -1152,14 +1235,18 @@ private fun ShortcutSettingsContent(
                             ) {
                                 Icon(
                                     Icons.Default.KeyboardArrowDown,
-                                    contentDescription = "Move down",
+                                    contentDescription =
+                                        stringResource(R.string.settings_move_down),
                                 )
                             }
                             IconButton(
                                 onClick = { actions.onRemoveShortcutItem(index) },
                                 enabled = items.size > 1,
                             ) {
-                                Icon(Icons.Default.Close, contentDescription = "Remove")
+                                Icon(
+                                    Icons.Default.Close,
+                                    contentDescription = stringResource(R.string.settings_remove),
+                                )
                             }
                         }
                     },
@@ -1170,7 +1257,7 @@ private fun ShortcutSettingsContent(
                     SettingsListItem(
                         modifier = Modifier.clickable { addMenuExpanded = true },
                         leadingContent = { Icon(Icons.Default.Add, contentDescription = null) },
-                        headlineContent = { Text("Add shortcut") },
+                        headlineContent = { Text(stringResource(R.string.settings_add_shortcut)) },
                     )
                     DropdownMenu(
                         expanded = addMenuExpanded,
@@ -1201,7 +1288,7 @@ private fun ShortcutSettingsContent(
             SettingsListItem(
                 modifier = Modifier.clickable { actions.onResetShortcutItems() },
                 leadingContent = { Icon(Icons.Default.RestartAlt, contentDescription = null) },
-                headlineContent = { Text("Reset to defaults") },
+                headlineContent = { Text(stringResource(R.string.settings_reset_to_defaults)) },
             )
         }
     }
@@ -1233,7 +1320,9 @@ private fun NotificationSettingsContent(
             checked = state.changeNotificationsEnabled,
             onCheckedChange = actions.onSetChangeNotificationsEnabled,
             leadingContent = { Icon(Icons.Default.Notifications, contentDescription = null) },
-            headlineContent = { Text("NetBox change notifications") },
+            headlineContent = {
+                Text(stringResource(R.string.settings_netbox_change_notifications))
+            },
             supportingContent = {
                 Text(
                     if (state.changeNotificationsEnabled) {
@@ -1251,7 +1340,7 @@ private fun NotificationSettingsContent(
             ) {
                 Icon(Icons.Default.FilterList, contentDescription = null)
                 Spacer(Modifier.width(8.dp))
-                Text("Choose change types")
+                Text(stringResource(R.string.settings_choose_change_types))
             }
         }
     }
@@ -1266,19 +1355,19 @@ private fun AboutSettingsContent(serverVersion: String?, onShowLibraries: () -> 
     var buildTapCount by remember { mutableIntStateOf(0) }
     Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
         SettingsGroupCard(
-            title = "Nyetbox",
+            title = stringResource(R.string.app_name),
             icon = Icons.Default.Info,
             headerContent = {
                 if (appIconBitmap != null) {
                     Image(
                         bitmap = appIconBitmap,
-                        contentDescription = "Nyetbox app icon",
+                        contentDescription = stringResource(R.string.settings_nyetbox_app_icon),
                         modifier = Modifier.size(52.dp).clip(RoundedCornerShape(14.dp)),
                     )
                 } else {
                     Icon(
                         Icons.Default.Info,
-                        contentDescription = "Nyetbox app icon",
+                        contentDescription = stringResource(R.string.settings_nyetbox_app_icon),
                         tint = MaterialTheme.colorScheme.primary,
                     )
                 }
@@ -1286,18 +1375,18 @@ private fun AboutSettingsContent(serverVersion: String?, onShowLibraries: () -> 
         ) {
             SettingsListItem(
                 leadingContent = { Icon(Icons.Default.Apps, contentDescription = null) },
-                headlineContent = { Text("Version") },
+                headlineContent = { Text(stringResource(R.string.settings_version)) },
                 supportingContent = { Text(BuildConfig.VERSION_NAME) },
             )
             SettingsListItem(
                 leadingContent = { Icon(Icons.Default.Dns, contentDescription = null) },
-                headlineContent = { Text("NetBox version") },
+                headlineContent = { Text(stringResource(R.string.settings_netbox_version)) },
                 supportingContent = { Text(serverVersion ?: "Not available yet") },
             )
             SettingsListItem(
                 leadingContent = { Icon(Icons.Default.Description, contentDescription = null) },
-                headlineContent = { Text("License") },
-                supportingContent = { Text("GPLv3") },
+                headlineContent = { Text(stringResource(R.string.settings_license)) },
+                supportingContent = { Text(stringResource(R.string.settings_gplv3)) },
             )
             SettingsListItem(
                 modifier =
@@ -1313,47 +1402,52 @@ private fun AboutSettingsContent(serverVersion: String?, onShowLibraries: () -> 
                             .show()
                     },
                 leadingContent = { Icon(Icons.Default.Tag, contentDescription = null) },
-                headlineContent = { Text("Build") },
+                headlineContent = { Text(stringResource(R.string.settings_build)) },
                 supportingContent = { Text(BuildConfig.GIT_REVISION) },
             )
             SettingsListItem(
                 leadingContent = { Icon(Icons.Default.DateRange, contentDescription = null) },
-                headlineContent = { Text("Build date") },
+                headlineContent = { Text(stringResource(R.string.settings_build_date)) },
                 supportingContent = { Text(BuildConfig.BUILD_DATE) },
             )
             SettingsListItem(
                 leadingContent = { Icon(Icons.Default.Apps, contentDescription = null) },
-                headlineContent = { Text("Build type") },
+                headlineContent = { Text(stringResource(R.string.settings_build_type)) },
                 supportingContent = { Text(aboutBuildTypeLabel(BuildConfig.DEBUG)) },
             )
         }
-        SettingsGroupCard(title = "Project", icon = Icons.Default.Code) {
+        SettingsGroupCard(
+            title = stringResource(R.string.settings_project),
+            icon = Icons.Default.Code,
+        ) {
             ExternalLinkRow(
                 context = context,
                 url = "https://github.com/pschmitt/nyetbox",
                 icon = Icons.Default.Public,
-                title = "GitHub repository",
-                subtitle = "View the source code and report issues",
+                title = stringResource(R.string.settings_github_repository),
+                subtitle = stringResource(R.string.settings_view_the_source_code_and),
             )
             ExternalLinkRow(
                 context = context,
                 url = "https://github.com/sponsors/pschmitt",
                 icon = Icons.Default.Favorite,
-                title = "Sponsor the project",
-                subtitle = "Support development on GitHub Sponsors",
+                title = stringResource(R.string.settings_sponsor_the_project),
+                subtitle = stringResource(R.string.settings_support_development_on_github_sponsors),
             )
             ExternalLinkRow(
                 context = context,
                 url = "https://github.com/pschmitt/nyetbox/blob/main/PRIVACY.md",
                 icon = Icons.Default.PrivacyTip,
-                title = "Privacy policy",
-                subtitle = "How Nyetbox handles data and network access",
+                title = stringResource(R.string.settings_privacy_policy),
+                subtitle = stringResource(R.string.settings_how_nyetbox_handles_data_and),
             )
             SettingsListItem(
                 modifier = Modifier.clickable(onClick = onShowLibraries),
                 leadingContent = { Icon(Icons.Default.Inventory2, contentDescription = null) },
-                headlineContent = { Text("Libraries") },
-                supportingContent = { Text("Open-source dependencies and their licenses") },
+                headlineContent = { Text(stringResource(R.string.settings_libraries)) },
+                supportingContent = {
+                    Text(stringResource(R.string.settings_open_source_dependencies_and_their))
+                },
                 trailingContent = {
                     Icon(Icons.AutoMirrored.Filled.ArrowForward, contentDescription = null)
                 },
@@ -1380,7 +1474,10 @@ private fun ExternalLinkRow(
         headlineContent = { Text(title) },
         supportingContent = { Text(subtitle) },
         trailingContent = {
-            Icon(Icons.AutoMirrored.Filled.OpenInNew, contentDescription = "Open $title")
+            Icon(
+                Icons.AutoMirrored.Filled.OpenInNew,
+                contentDescription = stringResource(R.string.common_open, title),
+            )
         },
     )
 }

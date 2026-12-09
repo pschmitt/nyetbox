@@ -61,10 +61,12 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.positionChanged
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import coil3.compose.AsyncImage
+import dev.pschmitt.nyetbox.R
 import java.io.File
 import kotlin.math.abs
 import kotlinx.coroutines.Dispatchers
@@ -239,7 +241,7 @@ fun ImageViewerDialog(
                 ) {
                     Icon(
                         Icons.Default.ChevronLeft,
-                        contentDescription = "Previous image",
+                        contentDescription = stringResource(R.string.common_previous_image),
                         tint = Color.White.copy(alpha = if (previousPage == null) 0.35f else 1f),
                     )
                 }
@@ -260,7 +262,7 @@ fun ImageViewerDialog(
                 ) {
                     Icon(
                         Icons.Default.ChevronRight,
-                        contentDescription = "Next image",
+                        contentDescription = stringResource(R.string.common_next_image),
                         tint = Color.White.copy(alpha = if (nextPage == null) 0.35f else 1f),
                     )
                 }
@@ -269,7 +271,11 @@ fun ImageViewerDialog(
                 onClick = onDismiss,
                 modifier = Modifier.align(Alignment.TopEnd).padding(8.dp),
             ) {
-                Icon(Icons.Default.Close, contentDescription = "Close", tint = Color.White)
+                Icon(
+                    Icons.Default.Close,
+                    contentDescription = stringResource(R.string.common_close),
+                    tint = Color.White,
+                )
             }
         }
     }
@@ -428,14 +434,18 @@ private fun ImageMetadataPanel(
                 IconButton(onClick = { onOpenExternally(item) }) {
                     Icon(
                         Icons.AutoMirrored.Filled.OpenInNew,
-                        contentDescription = "Open externally",
+                        contentDescription = stringResource(R.string.common_open_externally),
                         tint = Color.White,
                     )
                 }
             }
             if (item.canEdit && onEdit != null) {
                 IconButton(onClick = { onEdit(item) }) {
-                    Icon(Icons.Default.Edit, contentDescription = "Edit image", tint = Color.White)
+                    Icon(
+                        Icons.Default.Edit,
+                        contentDescription = stringResource(R.string.common_edit_image),
+                        tint = Color.White,
+                    )
                 }
             }
         }

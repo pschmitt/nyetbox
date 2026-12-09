@@ -16,7 +16,9 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import dev.pschmitt.nyetbox.R
 import dev.pschmitt.nyetbox.data.repository.hiddenFieldPreferenceKey
 import dev.pschmitt.nyetbox.data.schema.Humanize
 import dev.pschmitt.nyetbox.ui.common.CollapsibleCommentCard
@@ -233,7 +235,8 @@ private fun PlainTextContent(
                 ) {
                     Icon(
                         Icons.Default.QrCodeScanner,
-                        contentDescription = "Show Matter pairing QR code",
+                        contentDescription =
+                            stringResource(R.string.generic_show_matter_pairing_qr_code),
                     )
                 }
             }
@@ -555,7 +558,10 @@ private fun FileAttachmentContent(
             if (isDownloading) {
                 CircularProgressIndicator(modifier = Modifier.size(20.dp), strokeWidth = 2.dp)
             } else {
-                Icon(Icons.Default.Download, contentDescription = "Download and open")
+                Icon(
+                    Icons.Default.Download,
+                    contentDescription = stringResource(R.string.generic_download_and_open),
+                )
             }
         }
     }

@@ -16,7 +16,9 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import dev.pschmitt.nyetbox.R
 import dev.pschmitt.nyetbox.data.repository.choiceSearchMatches
 import dev.pschmitt.nyetbox.ui.common.RemoteThumbnail
 
@@ -35,7 +37,10 @@ internal fun EditOptionSearchField(
         trailingIcon = {
             if (query.isNotEmpty()) {
                 IconButton(onClick = { onQueryChange("") }) {
-                    Icon(Icons.Default.Clear, contentDescription = "Clear search")
+                    Icon(
+                        Icons.Default.Clear,
+                        contentDescription = stringResource(R.string.common_clear_search),
+                    )
                 }
             }
         },
@@ -66,14 +71,14 @@ internal fun EditOptionPreview(option: EditOption) {
         option.frontImageUrl?.let {
             RemoteThumbnail(
                 imageUrl = it,
-                contentDescription = "Front image",
+                contentDescription = stringResource(R.string.generic_front_image),
                 modifier = Modifier.size(34.dp),
             )
         }
         option.rearImageUrl?.let {
             RemoteThumbnail(
                 imageUrl = it,
-                contentDescription = "Rear image",
+                contentDescription = stringResource(R.string.generic_rear_image),
                 modifier = Modifier.size(34.dp),
             )
         }

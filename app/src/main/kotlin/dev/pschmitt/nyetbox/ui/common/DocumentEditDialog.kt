@@ -26,9 +26,11 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import dev.pschmitt.nyetbox.R
 import dev.pschmitt.nyetbox.data.repository.CachedDocument
 import dev.pschmitt.nyetbox.ui.generic.DiffValueRow
 
@@ -63,11 +65,14 @@ fun DocumentEditDialog(
         AlertDialog(
             onDismissRequest = onDismiss,
             icon = { Icon(Icons.Default.Edit, contentDescription = null) },
-            title = { Text("Review changes") },
+            title = { Text(stringResource(R.string.common_review_changes)) },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     if (typeChanged) {
-                        Text("Type", style = MaterialTheme.typography.titleSmall)
+                        Text(
+                            stringResource(R.string.common_type),
+                            style = MaterialTheme.typography.titleSmall,
+                        )
                         DiffValueRow(
                             prefix = "− Before",
                             value = typeLabel(document.documentTypeValue),
@@ -82,7 +87,10 @@ fun DocumentEditDialog(
                         )
                     }
                     if (commentsChanged) {
-                        Text("Comments", style = MaterialTheme.typography.titleSmall)
+                        Text(
+                            stringResource(R.string.common_comments),
+                            style = MaterialTheme.typography.titleSmall,
+                        )
                         DiffValueRow(
                             prefix = "− Before",
                             value = document.comments?.takeIf(String::isNotBlank) ?: "—",
@@ -102,7 +110,7 @@ fun DocumentEditDialog(
                 TextButton(onClick = onDismiss) {
                     Icon(Icons.Default.Close, contentDescription = null)
                     Spacer(Modifier.width(6.dp))
-                    Text("Revert")
+                    Text(stringResource(R.string.common_revert))
                 }
             },
             confirmButton = {
@@ -114,7 +122,7 @@ fun DocumentEditDialog(
                 ) {
                     Icon(Icons.Default.Check, contentDescription = null)
                     Spacer(Modifier.width(6.dp))
-                    Text("Confirm changes")
+                    Text(stringResource(R.string.common_confirm_changes))
                 }
             },
         )
@@ -124,7 +132,7 @@ fun DocumentEditDialog(
     AlertDialog(
         onDismissRequest = { if (!state.isUploading) onDismiss() },
         icon = { Icon(Icons.Default.Edit, contentDescription = null) },
-        title = { Text("Edit document") },
+        title = { Text(stringResource(R.string.common_edit_document)) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Box(Modifier.fillMaxWidth()) {
@@ -155,7 +163,7 @@ fun DocumentEditDialog(
                 OutlinedTextField(
                     value = comments,
                     onValueChange = { comments = it },
-                    label = { Text("Comments") },
+                    label = { Text(stringResource(R.string.common_comments)) },
                     enabled = !state.isUploading,
                     modifier = Modifier.fillMaxWidth(),
                 )
@@ -163,14 +171,16 @@ fun DocumentEditDialog(
             }
         },
         dismissButton = {
-            TextButton(onClick = onDismiss, enabled = !state.isUploading) { Text("Cancel") }
+            TextButton(onClick = onDismiss, enabled = !state.isUploading) {
+                Text(stringResource(R.string.common_cancel))
+            }
         },
         confirmButton = {
             TextButton(
                 onClick = { showReview = true },
                 enabled = hasChanges && !state.isUploading,
             ) {
-                Text("Review changes")
+                Text(stringResource(R.string.common_review_changes))
             }
         },
     )

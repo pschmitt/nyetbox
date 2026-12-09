@@ -46,6 +46,7 @@ import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -177,7 +178,7 @@ fun Sidebar(
                         }
                         Spacer(Modifier.width(12.dp))
                         Text(
-                            "Nyetbox",
+                            stringResource(R.string.app_name),
                             style = MaterialTheme.typography.titleLarge,
                             modifier = Modifier.weight(1f),
                         )
@@ -185,13 +186,17 @@ fun Sidebar(
                             IconButton(onClick = { showSidebarVisibilityDialog = true }) {
                                 Icon(
                                     Icons.Default.Visibility,
-                                    contentDescription = "Show or hide sidebar groups",
+                                    contentDescription =
+                                        stringResource(
+                                            R.string.sidebar_show_or_hide_sidebar_groups
+                                        ),
                                 )
                             }
                             IconButton(onClick = { reorderMode = false }) {
                                 Icon(
                                     Icons.Default.Done,
-                                    contentDescription = "Finish organizing sidebar",
+                                    contentDescription =
+                                        stringResource(R.string.sidebar_finish_organizing_sidebar),
                                 )
                             }
                         }
@@ -201,7 +206,7 @@ fun Sidebar(
                     ModernSearchField(
                         value = searchQuery,
                         onValueChange = { searchQuery = it },
-                        placeholder = "Search sections",
+                        placeholder = stringResource(R.string.sidebar_search_sections),
                         modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
                     )
                     Spacer(Modifier.height(8.dp))
@@ -209,7 +214,7 @@ fun Sidebar(
                 if (searchQuery.isBlank()) {
                     item {
                         NavigationDrawerItem(
-                            label = { Text("Devices") },
+                            label = { Text(stringResource(R.string.device_list_devices)) },
                             icon = {
                                 Icon(
                                     AppIcons.forEndpointPath(DEVICES_PATH),
@@ -268,7 +273,8 @@ fun Sidebar(
                                     ) {
                                         Icon(
                                             Icons.Filled.PushPin,
-                                            contentDescription = "Unpin",
+                                            contentDescription =
+                                                stringResource(R.string.sidebar_unpin),
                                             modifier = Modifier.size(18.dp),
                                             tint = MaterialTheme.colorScheme.onPrimaryContainer,
                                         )
@@ -356,7 +362,8 @@ fun Sidebar(
                                 ) {
                                     Icon(
                                         Icons.Default.VisibilityOff,
-                                        contentDescription = "Hide $appLabel",
+                                        contentDescription =
+                                            stringResource(R.string.dashboard_hide, appLabel),
                                     )
                                 }
                             }
@@ -376,7 +383,7 @@ fun Sidebar(
                         ) {
                             item {
                                 NavigationDrawerItem(
-                                    label = { Text("Topology") },
+                                    label = { Text(stringResource(R.string.sidebar_topology)) },
                                     icon = { Icon(Icons.Default.Hub, contentDescription = null) },
                                     selected = false,
                                     onClick = onTopologyClick,
@@ -419,7 +426,11 @@ fun Sidebar(
                                     ) {
                                         Icon(
                                             Icons.Default.ArrowUpward,
-                                            contentDescription = "Move ${model.modelLabel} up",
+                                            contentDescription =
+                                                stringResource(
+                                                    R.string.sidebar_move_up,
+                                                    model.modelLabel,
+                                                ),
                                         )
                                     }
                                     IconButton(
@@ -432,7 +443,11 @@ fun Sidebar(
                                     ) {
                                         Icon(
                                             Icons.Default.ArrowDownward,
-                                            contentDescription = "Move ${model.modelLabel} down",
+                                            contentDescription =
+                                                stringResource(
+                                                    R.string.sidebar_move_down,
+                                                    model.modelLabel,
+                                                ),
                                         )
                                     }
                                 }
@@ -478,7 +493,7 @@ fun Sidebar(
             // footer rather than the last, easy-to-miss item in the scrolling model list.
             ListItem(
                 leadingContent = { Icon(Icons.Default.CloudOff, contentDescription = null) },
-                headlineContent = { Text("Offline mode") },
+                headlineContent = { Text(stringResource(R.string.dashboard_offline_mode)) },
                 supportingContent = {
                     Text(if (offlineMode) "Cached data only" else "Allow network sync")
                 },
@@ -522,7 +537,7 @@ private fun SidebarVisibilityDialog(
     AlertDialog(
         onDismissRequest = onDismiss,
         icon = { Icon(Icons.Default.Visibility, contentDescription = null) },
-        title = { Text("Sidebar groups") },
+        title = { Text(stringResource(R.string.sidebar_sidebar_groups)) },
         text = {
             Column {
                 appKeys.forEach { appKey ->
@@ -539,7 +554,9 @@ private fun SidebarVisibilityDialog(
                 }
             }
         },
-        confirmButton = { TextButton(onClick = onDismiss) { Text("Done") } },
+        confirmButton = {
+            TextButton(onClick = onDismiss) { Text(stringResource(R.string.dashboard_done)) }
+        },
     )
 }
 
@@ -557,7 +574,7 @@ private fun SidebarFooter(
     ) {
         Column(Modifier.weight(1f).clickable(onClick = onAboutClick)) {
             Text(
-                "version $appVersion",
+                stringResource(R.string.sidebar_version, appVersion),
                 style = MaterialTheme.typography.labelMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
@@ -575,7 +592,10 @@ private fun SidebarFooter(
             modifier = Modifier.testTag("e2e-settings-action"),
             onClick = onSettingsClick,
         ) {
-            Icon(Icons.Default.Settings, contentDescription = "Settings")
+            Icon(
+                Icons.Default.Settings,
+                contentDescription = stringResource(R.string.sidebar_settings),
+            )
         }
     }
 }

@@ -55,12 +55,14 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import dev.pschmitt.nyetbox.R
 import dev.pschmitt.nyetbox.data.repository.CreateChoice
 import dev.pschmitt.nyetbox.data.repository.CreateFieldDefinition
 import dev.pschmitt.nyetbox.data.repository.choiceSearchFieldLabel
@@ -110,10 +112,13 @@ fun GenericCreateScreen(
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text("Create ${viewModel.route.label}") },
+                title = { Text(stringResource(R.string.generic_create, viewModel.route.label)) },
                 navigationIcon = {
                     IconButton(onClick = requestBack) {
-                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
+                        Icon(
+                            Icons.AutoMirrored.Filled.ArrowBack,
+                            contentDescription = stringResource(R.string.common_back),
+                        )
                     }
                 },
             )
@@ -155,7 +160,7 @@ fun GenericCreateScreen(
                     }
                     item {
                         NyetboxSectionCard(
-                            title = "${viewModel.route.label} details",
+                            title = stringResource(R.string.generic_details, viewModel.route.label),
                             icon = AppIcons.forEndpointPath(viewModel.route.endpointPath),
                         ) {
                             Column(
@@ -250,7 +255,9 @@ private fun CreateFieldInput(
                 value = value,
                 onValueChange = { onValueChange(field.key, it) },
                 label = { Text(label) },
-                supportingText = { Text("Enter comma-separated values or a JSON array") },
+                supportingText = {
+                    Text(stringResource(R.string.generic_enter_comma_separated_values_or))
+                },
                 modifier = Modifier.fillMaxWidth(),
             )
         } else if (field.type in setOf("multiple-object", "multiple_object", "multiobject")) {
@@ -258,7 +265,9 @@ private fun CreateFieldInput(
                 value = value,
                 onValueChange = { onValueChange(field.key, it) },
                 label = { Text(label) },
-                supportingText = { Text("Enter related object IDs separated by commas") },
+                supportingText = {
+                    Text(stringResource(R.string.generic_enter_related_object_ids_separated))
+                },
                 modifier = Modifier.fillMaxWidth(),
             )
         } else {
@@ -277,8 +286,12 @@ private fun CreateFieldInput(
         minLines = if (field.type == "json") 3 else 1,
         supportingText =
             when {
-                field.type == "json" -> ({ Text("Enter a valid JSON value") })
-                field.type == "nested object" -> ({ Text("Enter the related object ID") })
+                field.type == "json" -> ({
+                        Text(stringResource(R.string.generic_enter_a_valid_json_value))
+                    })
+                field.type == "nested object" -> ({
+                        Text(stringResource(R.string.generic_enter_the_related_object_id))
+                    })
                 else -> null
             },
         keyboardOptions =
@@ -319,7 +332,10 @@ internal fun CreateMultiChoiceInput(
             label = { Text(if (field.required) "${field.label} *" else field.label) },
             trailingIcon = {
                 IconButton(onClick = { expanded = true }) {
-                    Icon(Icons.Default.ArrowDropDown, contentDescription = "Choose ${field.label}")
+                    Icon(
+                        Icons.Default.ArrowDropDown,
+                        contentDescription = stringResource(R.string.generic_choose, field.label),
+                    )
                 }
             },
             modifier =
@@ -333,7 +349,7 @@ internal fun CreateMultiChoiceInput(
             modifier = Modifier.fillMaxWidth(0.9f),
         ) {
             DropdownMenuItem(
-                text = { Text("Clear all") },
+                text = { Text(stringResource(R.string.generic_clear_all)) },
                 leadingIcon = { Icon(Icons.Default.Clear, contentDescription = null) },
                 onClick = {
                     onValueChange(field.key, selectedValuesToJson(emptyList()))
@@ -384,7 +400,10 @@ internal fun CreateChoiceInput(
                         expanded = true
                     }
                 ) {
-                    Icon(Icons.Default.ArrowDropDown, contentDescription = "Choose ${field.label}")
+                    Icon(
+                        Icons.Default.ArrowDropDown,
+                        contentDescription = stringResource(R.string.generic_choose, field.label),
+                    )
                 }
             },
             modifier =
@@ -405,13 +424,13 @@ internal fun CreateChoiceInput(
                     CreateChoiceSearchField(
                         value = queryValue,
                         onValueChange = { queryValue = it },
-                        label = "Search ${field.label}",
+                        label = stringResource(R.string.generic_search, field.label),
                     )
                     val fieldSuggestions = createChoiceFieldSuggestions(options, query)
                     if (fieldSuggestions.isNotEmpty()) {
                         Column(Modifier.fillMaxWidth()) {
                             Text(
-                                "Filter by related field",
+                                stringResource(R.string.generic_filter_by_related_field),
                                 style = MaterialTheme.typography.labelLarge,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
@@ -422,7 +441,12 @@ internal fun CreateChoiceInput(
                                     },
                                     headlineContent = { Text(suggestion.label) },
                                     supportingContent = {
-                                        Text("Type ${suggestion.key} followed by a value")
+                                        Text(
+                                            stringResource(
+                                                R.string.generic_type_followed_by_a_value,
+                                                suggestion.key,
+                                            )
+                                        )
                                     },
                                     modifier =
                                         Modifier.clickable {
@@ -439,7 +463,7 @@ internal fun CreateChoiceInput(
                     }
                     if (!field.required) {
                         DropdownMenuItem(
-                            text = { Text("Clear") },
+                            text = { Text(stringResource(R.string.generic_clear)) },
                             leadingIcon = { Icon(Icons.Default.Clear, contentDescription = null) },
                             onClick = {
                                 onValueChange(field.key, "")
@@ -463,7 +487,7 @@ internal fun CreateChoiceInput(
                                     matchHint?.let { hint ->
                                         {
                                             Text(
-                                                "Matched $hint",
+                                                stringResource(R.string.generic_matched, hint),
                                                 color = MaterialTheme.colorScheme.primary,
                                             )
                                         }
@@ -511,7 +535,10 @@ private fun CreateChoiceSearchField(
         trailingIcon = {
             if (value.text.isNotEmpty()) {
                 IconButton(onClick = { onValueChange(TextFieldValue()) }) {
-                    Icon(Icons.Default.Clear, contentDescription = "Clear search")
+                    Icon(
+                        Icons.Default.Clear,
+                        contentDescription = stringResource(R.string.common_clear_search),
+                    )
                 }
             }
         },
@@ -568,7 +595,7 @@ private fun CreateChoicePreview(option: CreateChoice) {
         option.frontImageUrl?.let { url ->
             RemoteThumbnail(
                 imageUrl = url,
-                contentDescription = "Front image",
+                contentDescription = stringResource(R.string.generic_front_image),
                 modifier = Modifier.size(34.dp),
                 contentScale = ContentScale.Crop,
             )
@@ -576,7 +603,7 @@ private fun CreateChoicePreview(option: CreateChoice) {
         option.rearImageUrl?.let { url ->
             RemoteThumbnail(
                 imageUrl = url,
-                contentDescription = "Rear image",
+                contentDescription = stringResource(R.string.generic_rear_image),
                 modifier = Modifier.size(34.dp),
                 contentScale = ContentScale.Crop,
             )

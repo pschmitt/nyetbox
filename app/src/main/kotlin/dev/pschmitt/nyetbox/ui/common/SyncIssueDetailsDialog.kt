@@ -23,8 +23,10 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import dev.pschmitt.nyetbox.BuildConfig
+import dev.pschmitt.nyetbox.R
 import dev.pschmitt.nyetbox.data.repository.ServerProfile
 import dev.pschmitt.nyetbox.data.repository.SyncIssue
 import dev.pschmitt.nyetbox.data.repository.syncIssueReasons
@@ -84,7 +86,7 @@ fun SyncIssueDetailsDialog(issue: SyncIssue, onDismiss: () -> Unit, onCopyLogs: 
                 tint = MaterialTheme.colorScheme.error,
             )
         },
-        title = { Text("Sync issue details") },
+        title = { Text(stringResource(R.string.common_sync_issue_details)) },
         text = {
             Column {
                 Text(
@@ -110,7 +112,9 @@ fun SyncIssueDetailsDialog(issue: SyncIssue, onDismiss: () -> Unit, onCopyLogs: 
                 }
             }
         },
-        confirmButton = { TextButton(onClick = onDismiss) { Text("Close") } },
+        confirmButton = {
+            TextButton(onClick = onDismiss) { Text(stringResource(R.string.common_close)) }
+        },
         dismissButton = {
             TextButton(onClick = onCopyLogs) {
                 Icon(
@@ -119,7 +123,7 @@ fun SyncIssueDetailsDialog(issue: SyncIssue, onDismiss: () -> Unit, onCopyLogs: 
                     modifier = Modifier.size(18.dp),
                 )
                 Spacer(Modifier.width(8.dp))
-                Text("Copy logs")
+                Text(stringResource(R.string.common_copy_logs))
             }
         },
     )

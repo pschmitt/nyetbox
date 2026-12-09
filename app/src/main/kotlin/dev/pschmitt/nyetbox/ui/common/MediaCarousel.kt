@@ -58,9 +58,11 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import coil3.compose.AsyncImage
+import dev.pschmitt.nyetbox.R
 import dev.pschmitt.nyetbox.data.db.ImageAttachmentEntity
 import dev.pschmitt.nyetbox.data.repository.CachedDocument
 import dev.pschmitt.nyetbox.data.schema.documentTypePresentation
@@ -122,7 +124,7 @@ fun MediaCarousel(
         }
 
     NyetboxSectionCard(
-        title = "Media",
+        title = stringResource(R.string.common_media),
         icon = Icons.Default.PermMedia,
         modifier = modifier.fillMaxWidth().padding(vertical = 4.dp),
         trailingContent = {
@@ -176,7 +178,7 @@ fun MediaCarousel(
             }
             Box(Modifier.fillMaxWidth().padding(top = 8.dp)) {
                 MediaAddButton(
-                    label = "Add media",
+                    label = stringResource(R.string.common_add_media),
                     onClick = { addMenuExpanded = true },
                     icon = Icons.Default.Add,
                 )
@@ -185,7 +187,7 @@ fun MediaCarousel(
                     onDismissRequest = { addMenuExpanded = false },
                 ) {
                     DropdownMenuItem(
-                        text = { Text("Take photo") },
+                        text = { Text(stringResource(R.string.common_take_photo)) },
                         leadingIcon = { Icon(Icons.Default.CameraAlt, contentDescription = null) },
                         onClick = {
                             addMenuExpanded = false
@@ -193,7 +195,7 @@ fun MediaCarousel(
                         },
                     )
                     DropdownMenuItem(
-                        text = { Text("Upload file") },
+                        text = { Text(stringResource(R.string.common_upload_file)) },
                         leadingIcon = { Icon(Icons.Default.UploadFile, contentDescription = null) },
                         onClick = {
                             addMenuExpanded = false
@@ -214,7 +216,7 @@ fun MediaCarousel(
                 listOfNotNull(
                     if (canOpen) {
                         ActionSheetAction(
-                            label = "Open document",
+                            label = stringResource(R.string.common_open_document),
                             icon = Icons.AutoMirrored.Filled.OpenInNew,
                             onClick = {
                                 actionDocument = null
@@ -223,7 +225,7 @@ fun MediaCarousel(
                         )
                     } else null,
                     ActionSheetAction(
-                        label = "Edit document",
+                        label = stringResource(R.string.common_edit_document),
                         icon = Icons.Default.Edit,
                         onClick = {
                             actionDocument = null
@@ -231,7 +233,7 @@ fun MediaCarousel(
                         },
                     ),
                     ActionSheetAction(
-                        label = "Delete document",
+                        label = stringResource(R.string.common_delete_document),
                         icon = Icons.Default.Delete,
                         destructive = true,
                         onClick = {
@@ -259,12 +261,9 @@ fun MediaCarousel(
                     tint = MaterialTheme.colorScheme.error,
                 )
             },
-            title = { Text("Delete document?") },
+            title = { Text(stringResource(R.string.common_delete_document_2)) },
             text = {
-                Text(
-                    "Delete ${document.name} from NetBox? The cached copy is removed immediately; " +
-                        "offline deletions are uploaded when sync resumes."
-                )
+                Text(stringResource(R.string.common_delete_from_netbox_the_cached, document.name))
             },
             confirmButton = {
                 TextButton(
@@ -278,10 +277,17 @@ fun MediaCarousel(
                         ),
                 ) {
                     Icon(Icons.Default.Delete, contentDescription = null)
-                    Text("Delete", modifier = Modifier.padding(start = 8.dp))
+                    Text(
+                        stringResource(R.string.common_delete),
+                        modifier = Modifier.padding(start = 8.dp),
+                    )
                 }
             },
-            dismissButton = { TextButton(onClick = { deleteDocument = null }) { Text("Cancel") } },
+            dismissButton = {
+                TextButton(onClick = { deleteDocument = null }) {
+                    Text(stringResource(R.string.common_cancel))
+                }
+            },
         )
     }
 }
@@ -345,14 +351,14 @@ private fun DocumentCarouselTile(
             pdfPreview != null ->
                 Image(
                     bitmap = pdfPreview!!.asImageBitmap(),
-                    contentDescription = "Preview of ${document.name}",
+                    contentDescription = stringResource(R.string.common_preview_of, document.name),
                     modifier = Modifier.fillMaxSize(),
                     contentScale = ContentScale.Crop,
                 )
             isImage && localFile != null ->
                 AsyncImage(
                     model = localFile,
-                    contentDescription = "Preview of ${document.name}",
+                    contentDescription = stringResource(R.string.common_preview_of, document.name),
                     modifier = Modifier.fillMaxSize(),
                     contentScale = ContentScale.Crop,
                 )
@@ -450,7 +456,10 @@ private fun CachedDocumentBadge() {
             horizontalArrangement = Arrangement.spacedBy(3.dp),
         ) {
             Icon(Icons.Default.Download, contentDescription = null, modifier = Modifier.size(12.dp))
-            Text("Cached", style = MaterialTheme.typography.labelSmall)
+            Text(
+                stringResource(R.string.common_cached),
+                style = MaterialTheme.typography.labelSmall,
+            )
         }
     }
 }

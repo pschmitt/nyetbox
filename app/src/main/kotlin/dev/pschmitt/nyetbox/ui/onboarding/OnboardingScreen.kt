@@ -44,6 +44,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
@@ -139,14 +140,14 @@ fun OnboardingScreen(
                 restorePassword = ""
                 viewModel.consumeRestoredBackup()
             },
-            title = { Text("Password required") },
+            title = { Text(stringResource(R.string.onboarding_password_required)) },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text("This settings backup is password-protected.")
+                    Text(stringResource(R.string.onboarding_this_settings_backup_is_password))
                     OutlinedTextField(
                         value = restorePassword,
                         onValueChange = { restorePassword = it },
-                        label = { Text("Backup password") },
+                        label = { Text(stringResource(R.string.onboarding_backup_password)) },
                         visualTransformation = PasswordVisualTransformation(),
                         singleLine = true,
                     )
@@ -159,7 +160,7 @@ fun OnboardingScreen(
                         restorePassword = ""
                     }
                 ) {
-                    Text("Restore")
+                    Text(stringResource(R.string.onboarding_restore))
                 }
             },
             dismissButton = {
@@ -169,7 +170,7 @@ fun OnboardingScreen(
                         viewModel.consumeRestoredBackup()
                     }
                 ) {
-                    Text("Cancel")
+                    Text(stringResource(R.string.common_cancel))
                 }
             },
         )
@@ -230,14 +231,13 @@ fun OnboardingScreen(
             }
             Spacer(Modifier.height(16.dp))
             Text(
-                "Connect to NetBox",
+                stringResource(R.string.onboarding_connect_to_netbox),
                 style = MaterialTheme.typography.headlineMedium,
                 modifier = Modifier.align(Alignment.CenterHorizontally),
             )
             Spacer(Modifier.height(8.dp))
             Text(
-                "Enter your NetBox instance URL and an API token. Generate a token under your " +
-                    "NetBox profile → API Tokens.",
+                stringResource(R.string.onboarding_enter_your_netbox_instance_url),
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
@@ -245,8 +245,10 @@ fun OnboardingScreen(
             OutlinedTextField(
                 value = baseUrl,
                 onValueChange = { baseUrl = it },
-                label = { Text("NetBox URL") },
-                placeholder = { Text("https://netbox.example.com") },
+                label = { Text(stringResource(R.string.onboarding_netbox_url)) },
+                placeholder = {
+                    Text(stringResource(R.string.onboarding_https_netbox_example_com))
+                },
                 singleLine = true,
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri),
                 trailingIcon = {
@@ -259,14 +261,18 @@ fun OnboardingScreen(
                     ) {
                         Icon(
                             Icons.AutoMirrored.Filled.OpenInNew,
-                            contentDescription = "Open API tokens page",
+                            contentDescription =
+                                stringResource(R.string.onboarding_open_api_tokens_page),
                         )
                     }
                 },
                 modifier = Modifier.fillMaxWidth().testTag("e2e-onboarding-url"),
             )
             Spacer(Modifier.height(12.dp))
-            Text("Token format", style = MaterialTheme.typography.labelLarge)
+            Text(
+                stringResource(R.string.onboarding_token_format),
+                style = MaterialTheme.typography.labelLarge,
+            )
             Spacer(Modifier.height(6.dp))
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -282,7 +288,7 @@ fun OnboardingScreen(
                         }
                     },
                     leadingIcon = { Icon(Icons.Default.Key, contentDescription = null) },
-                    label = { Text("Split fields") },
+                    label = { Text(stringResource(R.string.onboarding_split_fields)) },
                 )
                 FilterChip(
                     selected = tokenMode == TokenEntryMode.Full,
@@ -291,7 +297,7 @@ fun OnboardingScreen(
                         tokenMode = TokenEntryMode.Full
                     },
                     leadingIcon = { Icon(Icons.Default.ContentPaste, contentDescription = null) },
-                    label = { Text("Full token") },
+                    label = { Text(stringResource(R.string.onboarding_full_token)) },
                 )
             }
             Spacer(Modifier.height(4.dp))
@@ -310,8 +316,8 @@ fun OnboardingScreen(
                 OutlinedTextField(
                     value = tokenName,
                     onValueChange = { tokenName = it },
-                    label = { Text("Token name") },
-                    placeholder = { Text("home-phone") },
+                    label = { Text(stringResource(R.string.onboarding_token_name)) },
+                    placeholder = { Text(stringResource(R.string.onboarding_home_phone)) },
                     leadingIcon = { Icon(Icons.Default.Key, contentDescription = null) },
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth(),
@@ -320,8 +326,10 @@ fun OnboardingScreen(
                 OutlinedTextField(
                     value = tokenValue,
                     onValueChange = ::acceptTokenInput,
-                    label = { Text("Token") },
-                    placeholder = { Text("Paste the token secret") },
+                    label = { Text(stringResource(R.string.onboarding_token)) },
+                    placeholder = {
+                        Text(stringResource(R.string.onboarding_paste_the_token_secret))
+                    },
                     leadingIcon = { Icon(Icons.Default.Key, contentDescription = null) },
                     singleLine = true,
                     visualTransformation =
@@ -347,7 +355,11 @@ fun OnboardingScreen(
                 )
                 Spacer(Modifier.height(6.dp))
                 Text(
-                    "Uses: nbt_${tokenName.ifBlank { "<name>" }}.${if (tokenValue.isBlank()) "<token>" else "••••••••"}",
+                    stringResource(
+                        R.string.onboarding_uses_nbt,
+                        tokenName.ifBlank { "<name>" },
+                        if (tokenValue.isBlank()) "<token>" else "••••••••",
+                    ),
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     style = MaterialTheme.typography.bodySmall,
                 )
@@ -355,8 +367,10 @@ fun OnboardingScreen(
                 OutlinedTextField(
                     value = tokenValue,
                     onValueChange = { tokenValue = it },
-                    label = { Text("Full API token") },
-                    placeholder = { Text("nbt_token-name.secret") },
+                    label = { Text(stringResource(R.string.onboarding_full_api_token)) },
+                    placeholder = {
+                        Text(stringResource(R.string.onboarding_nbt_token_name_secret))
+                    },
                     leadingIcon = { Icon(Icons.Default.Key, contentDescription = null) },
                     singleLine = true,
                     visualTransformation =
@@ -405,7 +419,7 @@ fun OnboardingScreen(
                         modifier = Modifier.size(18.dp),
                     )
                     Spacer(Modifier.width(8.dp))
-                    Text("Connect")
+                    Text(stringResource(R.string.onboarding_connect))
                 }
             }
             Spacer(Modifier.height(10.dp))
@@ -415,7 +429,7 @@ fun OnboardingScreen(
             ) {
                 Icon(Icons.Default.QrCodeScanner, contentDescription = null)
                 Spacer(Modifier.width(8.dp))
-                Text("Scan connection setup QR code")
+                Text(stringResource(R.string.onboarding_scan_connection_setup_qr_code))
             }
             Spacer(Modifier.height(10.dp))
             androidx.compose.material3.OutlinedButton(
@@ -428,11 +442,11 @@ fun OnboardingScreen(
             ) {
                 Icon(Icons.Default.Download, contentDescription = null)
                 Spacer(Modifier.width(8.dp))
-                Text("Restore settings backup")
+                Text(stringResource(R.string.onboarding_restore_settings_backup))
             }
             Spacer(Modifier.height(24.dp))
             Text(
-                "Nyetbox is an independent project and is not affiliated with NetBox Labs in any way, shape, or form.",
+                stringResource(R.string.onboarding_nyetbox_is_an_independent_project),
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 style = MaterialTheme.typography.bodySmall,
                 fontStyle = FontStyle.Italic,
@@ -457,7 +471,10 @@ private fun TokenTrailingActions(
             )
         }
         IconButton(onClick = onPaste) {
-            Icon(Icons.Default.ContentPaste, contentDescription = "Paste from clipboard")
+            Icon(
+                Icons.Default.ContentPaste,
+                contentDescription = stringResource(R.string.onboarding_paste_from_clipboard),
+            )
         }
     }
 }

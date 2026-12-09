@@ -13,8 +13,10 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
+import dev.pschmitt.nyetbox.R
 import dev.pschmitt.nyetbox.data.db.NetBoxModelEntity
 import dev.pschmitt.nyetbox.data.repository.ChangeNotificationFilter
 import dev.pschmitt.nyetbox.data.repository.ServerProfile
@@ -45,11 +47,11 @@ internal fun ChangeNotificationsDialog(
 ) {
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("NetBox change notifications") },
+        title = { Text(stringResource(R.string.settings_netbox_change_notifications)) },
         text = {
             Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState())) {
                 Text(
-                    "Choose which new changes should appear as a silent notification when the app is in the background.",
+                    stringResource(R.string.settings_choose_which_new_changes_should),
                     style = MaterialTheme.typography.bodyMedium,
                 )
                 Spacer(Modifier.height(8.dp))
@@ -75,7 +77,9 @@ internal fun ChangeNotificationsDialog(
                 }
             }
         },
-        confirmButton = { TextButton(onClick = onDismiss) { Text("Done") } },
+        confirmButton = {
+            TextButton(onClick = onDismiss) { Text(stringResource(R.string.dashboard_done)) }
+        },
     )
 }
 
@@ -90,11 +94,11 @@ internal fun HiddenFieldsDialog(
     val normalizedKey = normalizeHiddenFieldPreferenceKey(newKey)
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Hidden fields") },
+        title = { Text(stringResource(R.string.settings_hidden_fields)) },
         text = {
             Column(Modifier.fillMaxWidth()) {
                 Text(
-                    "Use object/field keys such as device/model. Long-press a field to add it here.",
+                    stringResource(R.string.settings_use_object_field_keys_such),
                     style = MaterialTheme.typography.bodyMedium,
                 )
                 Spacer(Modifier.height(12.dp))
@@ -105,13 +109,16 @@ internal fun HiddenFieldsDialog(
                     ) {
                         Text(key, modifier = Modifier.weight(1f))
                         IconButton(onClick = { onRemove(key) }) {
-                            Icon(Icons.Default.Clear, contentDescription = "Remove $key")
+                            Icon(
+                                Icons.Default.Clear,
+                                contentDescription = stringResource(R.string.settings_remove_2, key),
+                            )
                         }
                     }
                 }
                 if (keys.isEmpty()) {
                     Text(
-                        "No fields are hidden by default.",
+                        stringResource(R.string.settings_no_fields_are_hidden_by),
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
@@ -119,8 +126,8 @@ internal fun HiddenFieldsDialog(
                 OutlinedTextField(
                     value = newKey,
                     onValueChange = { newKey = it },
-                    label = { Text("Object/field key") },
-                    placeholder = { Text("device/model") },
+                    label = { Text(stringResource(R.string.settings_object_field_key)) },
+                    placeholder = { Text(stringResource(R.string.settings_device_model)) },
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth(),
                 )
@@ -137,11 +144,13 @@ internal fun HiddenFieldsDialog(
                 ) {
                     Icon(Icons.Default.Add, contentDescription = null)
                     Spacer(Modifier.width(8.dp))
-                    Text("Hide field by default")
+                    Text(stringResource(R.string.settings_hide_field_by_default))
                 }
             }
         },
-        confirmButton = { TextButton(onClick = onDismiss) { Text("Done") } },
+        confirmButton = {
+            TextButton(onClick = onDismiss) { Text(stringResource(R.string.dashboard_done)) }
+        },
     )
 }
 
@@ -162,12 +171,12 @@ internal fun EditServerDialog(
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Change NetBox server") },
+        title = { Text(stringResource(R.string.settings_change_netbox_server)) },
         text = {
             OutlinedTextField(
                 value = text,
                 onValueChange = { text = it },
-                label = { Text("NetBox URL") },
+                label = { Text(stringResource(R.string.onboarding_netbox_url)) },
                 singleLine = true,
                 enabled = !isUpdating,
                 modifier = Modifier.fillMaxWidth(),
@@ -175,11 +184,13 @@ internal fun EditServerDialog(
         },
         confirmButton = {
             TextButton(onClick = { onSave(text) }, enabled = !isUpdating && text.isNotBlank()) {
-                Text("Save")
+                Text(stringResource(R.string.common_save))
             }
         },
         dismissButton = {
-            TextButton(onClick = onDismiss, enabled = !isUpdating) { Text("Cancel") }
+            TextButton(onClick = onDismiss, enabled = !isUpdating) {
+                Text(stringResource(R.string.common_cancel))
+            }
         },
     )
 }
@@ -218,7 +229,7 @@ internal fun ServerProfilesDialog(
                     OutlinedTextField(
                         value = name,
                         onValueChange = { name = it },
-                        label = { Text("Name (optional)") },
+                        label = { Text(stringResource(R.string.settings_name_optional)) },
                         leadingIcon = {
                             Icon(Icons.AutoMirrored.Filled.Label, contentDescription = null)
                         },
@@ -229,7 +240,7 @@ internal fun ServerProfilesDialog(
                     OutlinedTextField(
                         value = url,
                         onValueChange = { url = it },
-                        label = { Text("NetBox URL") },
+                        label = { Text(stringResource(R.string.onboarding_netbox_url)) },
                         leadingIcon = { Icon(Icons.Default.Dns, contentDescription = null) },
                         singleLine = true,
                         modifier = Modifier.fillMaxWidth(),
@@ -238,7 +249,7 @@ internal fun ServerProfilesDialog(
                     OutlinedTextField(
                         value = token,
                         onValueChange = { token = it },
-                        label = { Text("API token") },
+                        label = { Text(stringResource(R.string.settings_api_token)) },
                         leadingIcon = { Icon(Icons.Default.Key, contentDescription = null) },
                         singleLine = true,
                         visualTransformation = PasswordVisualTransformation(),
@@ -248,7 +259,7 @@ internal fun ServerProfilesDialog(
             } else {
                 Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState())) {
                     if (profiles.isEmpty()) {
-                        Text("No saved NetBox instances.")
+                        Text(stringResource(R.string.settings_no_saved_netbox_instances))
                     }
                     profiles.forEach { profile ->
                         SettingsListItem(
@@ -284,13 +295,21 @@ internal fun ServerProfilesDialog(
                                     ) {
                                         Icon(
                                             Icons.Default.Edit,
-                                            contentDescription = "Edit ${profile.displayName}",
+                                            contentDescription =
+                                                stringResource(
+                                                    R.string.generic_edit,
+                                                    profile.displayName,
+                                                ),
                                         )
                                     }
                                     IconButton(onClick = { pendingRemoval = profile }) {
                                         Icon(
                                             Icons.Default.DeleteOutline,
-                                            contentDescription = "Remove ${profile.displayName}",
+                                            contentDescription =
+                                                stringResource(
+                                                    R.string.settings_remove_2,
+                                                    profile.displayName,
+                                                ),
                                         )
                                     }
                                 }
@@ -310,7 +329,7 @@ internal fun ServerProfilesDialog(
                     ) {
                         Icon(Icons.Default.Add, contentDescription = null)
                         Spacer(Modifier.width(8.dp))
-                        Text("Add server")
+                        Text(stringResource(R.string.settings_add_server))
                     }
                 }
             }
@@ -330,10 +349,10 @@ internal fun ServerProfilesDialog(
                     },
                     enabled = url.isNotBlank() && token.isNotBlank(),
                 ) {
-                    Text("Add")
+                    Text(stringResource(R.string.settings_add))
                 }
             } else {
-                TextButton(onClick = onDismiss) { Text("Done") }
+                TextButton(onClick = onDismiss) { Text(stringResource(R.string.dashboard_done)) }
             }
         },
         dismissButton =
@@ -345,7 +364,7 @@ internal fun ServerProfilesDialog(
                             editingProfile = null
                         }
                     ) {
-                        Text("Cancel")
+                        Text(stringResource(R.string.common_cancel))
                     }
                 }
             } else null,
@@ -355,11 +374,9 @@ internal fun ServerProfilesDialog(
         AlertDialog(
             onDismissRequest = { pendingRemoval = null },
             icon = { Icon(Icons.Default.DeleteOutline, contentDescription = null) },
-            title = { Text("Remove ${profile.displayName}?") },
+            title = { Text(stringResource(R.string.settings_remove_3, profile.displayName)) },
             text = {
-                Text(
-                    "This removes the saved connection and permanently deletes its offline cache. Other server caches are kept."
-                )
+                Text(stringResource(R.string.settings_this_removes_the_saved_connection))
             },
             confirmButton = {
                 TextButton(
@@ -372,10 +389,14 @@ internal fun ServerProfilesDialog(
                             contentColor = MaterialTheme.colorScheme.error
                         ),
                 ) {
-                    Text("Remove and delete cache")
+                    Text(stringResource(R.string.settings_remove_and_delete_cache))
                 }
             },
-            dismissButton = { TextButton(onClick = { pendingRemoval = null }) { Text("Cancel") } },
+            dismissButton = {
+                TextButton(onClick = { pendingRemoval = null }) {
+                    Text(stringResource(R.string.common_cancel))
+                }
+            },
         )
     }
 }
@@ -384,23 +405,25 @@ internal fun ServerProfilesDialog(
 internal fun SetupQrDialog(bitmap: Bitmap, onDismiss: () -> Unit) {
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Share NetBox setup") },
+        title = { Text(stringResource(R.string.settings_share_netbox_setup)) },
         text = {
             Column(horizontalAlignment = androidx.compose.ui.Alignment.CenterHorizontally) {
                 Image(
                     bitmap = bitmap.asImageBitmap(),
-                    contentDescription = "NetBox setup QR code",
+                    contentDescription = stringResource(R.string.settings_netbox_setup_qr_code),
                     modifier = Modifier.size(280.dp),
                 )
                 Spacer(Modifier.height(12.dp))
                 Text(
-                    "This QR code contains the NetBox server URL and API token. Scan it from the login screen on a trusted device.",
+                    stringResource(R.string.settings_this_qr_code_contains_the),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.error,
                 )
             }
         },
-        confirmButton = { TextButton(onClick = onDismiss) { Text("Close") } },
+        confirmButton = {
+            TextButton(onClick = onDismiss) { Text(stringResource(R.string.common_close)) }
+        },
     )
 }
 
@@ -415,10 +438,10 @@ internal fun ObjectTypeColorsDialog(
         models.distinctBy { it.endpointPath }.sortedBy { it.modelLabel.lowercase() }
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Object type colors") },
+        title = { Text(stringResource(R.string.settings_object_type_colors)) },
         text = {
             if (distinctModels.isEmpty()) {
-                Text("Object types will appear here after the directory has been synced.")
+                Text(stringResource(R.string.settings_object_types_will_appear_here))
             } else {
                 Column(
                     Modifier.fillMaxWidth()
@@ -426,7 +449,7 @@ internal fun ObjectTypeColorsDialog(
                         .verticalScroll(rememberScrollState())
                 ) {
                     Text(
-                        "Choose a color for each cached object type. Automatic uses the built-in palette.",
+                        stringResource(R.string.settings_choose_a_color_for_each),
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                     distinctModels.forEach { model ->
@@ -509,6 +532,8 @@ internal fun ObjectTypeColorsDialog(
                 }
             }
         },
-        confirmButton = { TextButton(onClick = onDismiss) { Text("Done") } },
+        confirmButton = {
+            TextButton(onClick = onDismiss) { Text(stringResource(R.string.dashboard_done)) }
+        },
     )
 }

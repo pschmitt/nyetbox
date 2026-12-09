@@ -81,6 +81,7 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Constraints
@@ -90,6 +91,7 @@ import androidx.compose.ui.unit.dp
 import androidx.core.graphics.toColorInt
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import dev.pschmitt.nyetbox.R
 import dev.pschmitt.nyetbox.data.topology.TopologyGraph
 import dev.pschmitt.nyetbox.data.topology.TopologyNode
 import dev.pschmitt.nyetbox.data.topology.TopologyPosition
@@ -135,18 +137,28 @@ fun TopologyScreen(
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text("Topology") },
+                title = { Text(stringResource(R.string.sidebar_topology)) },
                 navigationIcon = {
                     IconButton(onClick = onBack) {
-                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
+                        Icon(
+                            Icons.AutoMirrored.Filled.ArrowBack,
+                            contentDescription = stringResource(R.string.common_back),
+                        )
                     }
                 },
                 actions = {
                     IconButton(onClick = { searchOpen = true }) {
-                        Icon(Icons.Default.Search, contentDescription = "Search topology devices")
+                        Icon(
+                            Icons.Default.Search,
+                            contentDescription =
+                                stringResource(R.string.topology_search_topology_devices),
+                        )
                     }
                     IconButton(onClick = viewModel::refresh, enabled = !state.isRefreshing) {
-                        Icon(Icons.Default.Refresh, contentDescription = "Refresh topology")
+                        Icon(
+                            Icons.Default.Refresh,
+                            contentDescription = stringResource(R.string.topology_refresh_topology),
+                        )
                     }
                 },
             )
@@ -167,7 +179,11 @@ fun TopologyScreen(
                         tint = MaterialTheme.colorScheme.primary,
                     )
                     Text(
-                        "${graph.nodes.size} nodes · ${graph.edges.size} connections",
+                        stringResource(
+                            R.string.topology_nodes_connections,
+                            graph.nodes.size,
+                            graph.edges.size,
+                        ),
                         modifier = Modifier.padding(start = 8.dp),
                         style = MaterialTheme.typography.titleMedium,
                     )
@@ -194,7 +210,7 @@ fun TopologyScreen(
                     )
                 }
                 Text(
-                    "Pinch, Ctrl+scroll, or use the controls to zoom. Long-press a node to move it; tap one for details. This graph is cached for offline use.",
+                    stringResource(R.string.topology_pinch_ctrl_scroll_or_use),
                     modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     style = MaterialTheme.typography.bodySmall,
@@ -208,7 +224,10 @@ fun TopologyScreen(
                         if (state.isRefreshing || state.isLoading) {
                             Column(horizontalAlignment = Alignment.CenterHorizontally) {
                                 CircularProgressIndicator()
-                                Text("Loading topology…", modifier = Modifier.padding(top = 12.dp))
+                                Text(
+                                    stringResource(R.string.topology_loading_topology),
+                                    modifier = Modifier.padding(top = 12.dp),
+                                )
                             }
                         } else {
                             Column(horizontalAlignment = Alignment.CenterHorizontally) {
@@ -226,7 +245,10 @@ fun TopologyScreen(
                                 IconButton(onClick = viewModel::refresh) {
                                     Icon(
                                         Icons.Default.Refresh,
-                                        contentDescription = "Retry topology refresh",
+                                        contentDescription =
+                                            stringResource(
+                                                R.string.topology_retry_topology_refresh
+                                            ),
                                     )
                                 }
                             }
@@ -377,6 +399,12 @@ private fun TopologyGraphCanvas(
             }
         }
 
+    val graphDescription =
+        stringResource(
+            R.string.topology_topology_graph_with_nodes_and,
+            graph.nodes.size,
+            graph.edges.size,
+        )
     Box(
         modifier =
             modifier
@@ -405,8 +433,7 @@ private fun TopologyGraphCanvas(
                     }
                 }
                 .semantics {
-                    contentDescription =
-                        "Topology graph with ${graph.nodes.size} nodes and ${graph.edges.size} connections"
+                    contentDescription = graphDescription
                 }
     ) {
         Canvas(
@@ -562,6 +589,11 @@ private fun TopologyGraphCanvas(
             val renderNode = renderNodesById[nodeId] ?: return@forEach
             val info = nodeInfo[nodeId]
             key(nodeId) {
+                val nodeDescription =
+                    stringResource(
+                        R.string.topology_topology_node,
+                        info?.displayName ?: renderNode.node.label,
+                    )
                 Box(
                     modifier =
                         Modifier.topologyNodePlacement {
@@ -575,8 +607,7 @@ private fun TopologyGraphCanvas(
                                 )
                             }
                             .semantics {
-                                contentDescription =
-                                    "Topology node ${info?.displayName ?: renderNode.node.label}"
+                                contentDescription = nodeDescription
                             }
                 ) {
                     if (showDeviceTypeImages && info?.localImageFile != null) {
@@ -605,7 +636,10 @@ private fun TopologyGraphCanvas(
                 onClick = { updateZoom(zoom / ZOOM_STEP) },
                 modifier = Modifier.size(44.dp),
             ) {
-                Icon(Icons.Default.ZoomOut, contentDescription = "Zoom out")
+                Icon(
+                    Icons.Default.ZoomOut,
+                    contentDescription = stringResource(R.string.topology_zoom_out),
+                )
             }
             // Its own composable so a pinch only recomposes the label, not the whole canvas.
             ZoomPercentLabel(zoomProvider = { zoom })
@@ -621,13 +655,19 @@ private fun TopologyGraphCanvas(
                 },
                 modifier = Modifier.size(44.dp),
             ) {
-                Icon(Icons.Default.RestartAlt, contentDescription = "Reset topology view")
+                Icon(
+                    Icons.Default.RestartAlt,
+                    contentDescription = stringResource(R.string.topology_reset_topology_view),
+                )
             }
             IconButton(
                 onClick = { updateZoom(zoom * ZOOM_STEP) },
                 modifier = Modifier.size(44.dp),
             ) {
-                Icon(Icons.Default.ZoomIn, contentDescription = "Zoom in")
+                Icon(
+                    Icons.Default.ZoomIn,
+                    contentDescription = stringResource(R.string.topology_zoom_in),
+                )
             }
         }
     }
@@ -676,11 +716,17 @@ private fun TopologyNodeSheet(
         info.deviceId?.let { deviceId ->
             Button(onClick = { onOpenDevice(deviceId) }, modifier = Modifier.fillMaxWidth()) {
                 Icon(Icons.AutoMirrored.Filled.OpenInNew, contentDescription = null)
-                Text("Open device", modifier = Modifier.padding(start = 8.dp))
+                Text(
+                    stringResource(R.string.topology_open_device),
+                    modifier = Modifier.padding(start = 8.dp),
+                )
             }
         }
         if (connectedDevices.isNotEmpty()) {
-            Text("Connected devices", style = MaterialTheme.typography.titleMedium)
+            Text(
+                stringResource(R.string.topology_connected_devices),
+                style = MaterialTheme.typography.titleMedium,
+            )
             connectedDevices.forEach { connected ->
                 ListItem(
                     leadingContent = {
@@ -702,13 +748,13 @@ private fun TopologyNodeSheet(
             }
         } else {
             Text(
-                "No connected devices in the cached topology",
+                stringResource(R.string.topology_no_connected_devices_in_the),
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
         graphNode?.let { node ->
             Text(
-                "Node ${node.id}",
+                stringResource(R.string.topology_node, node.id),
                 style = MaterialTheme.typography.labelSmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.padding(bottom = 24.dp),
@@ -728,9 +774,12 @@ private fun TopologyDeviceSearchSheet(
     var query by remember { mutableStateOf("") }
     ModalBottomSheet(onDismissRequest = onDismiss) {
         Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp)) {
-            Text("Find a device", style = MaterialTheme.typography.titleLarge)
             Text(
-                "Search the cached topology devices. Try name:, manufacturer:, ip:, or mac:.",
+                stringResource(R.string.topology_find_a_device),
+                style = MaterialTheme.typography.titleLarge,
+            )
+            Text(
+                stringResource(R.string.topology_search_the_cached_topology_devices),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.padding(top = 4.dp, bottom = 12.dp),
@@ -746,7 +795,7 @@ private fun TopologyDeviceSearchSheet(
                 visualTransformation =
                     SearchQueryVisualTransformation(MaterialTheme.colorScheme.primary),
                 leadingIcon = { Icon(Icons.Default.Search, contentDescription = null) },
-                placeholder = { Text("Search devices") },
+                placeholder = { Text(stringResource(R.string.device_list_search_devices)) },
             )
             LazyColumn(modifier = Modifier.fillMaxWidth().weight(1f, fill = false)) {
                 if (devices.isEmpty()) {
@@ -780,7 +829,7 @@ private fun TopologyDeviceSearchSheet(
                                     info.deviceTypeModel?.let { Text(it) }
                                     info.matchHint?.let {
                                         Text(
-                                            "Matched $it",
+                                            stringResource(R.string.generic_matched, it),
                                             color = MaterialTheme.colorScheme.primary,
                                             style = MaterialTheme.typography.labelMedium,
                                             maxLines = 1,
@@ -793,7 +842,9 @@ private fun TopologyDeviceSearchSheet(
                     }
                 }
             }
-            TextButton(onClick = onDismiss, modifier = Modifier.fillMaxWidth()) { Text("Close") }
+            TextButton(onClick = onDismiss, modifier = Modifier.fillMaxWidth()) {
+                Text(stringResource(R.string.common_close))
+            }
         }
     }
 }

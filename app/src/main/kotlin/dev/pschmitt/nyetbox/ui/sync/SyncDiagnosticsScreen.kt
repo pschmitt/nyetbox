@@ -50,10 +50,12 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.pschmitt.nyetbox.BuildConfig
+import dev.pschmitt.nyetbox.R
 import dev.pschmitt.nyetbox.sync.ScheduledSync
 import dev.pschmitt.nyetbox.sync.SyncRunPolicy
 import dev.pschmitt.nyetbox.sync.SyncRunRecord
@@ -102,10 +104,13 @@ fun SyncDiagnosticsScreen(
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text("Sync diagnostics") },
+                title = { Text(stringResource(R.string.settings_sync_diagnostics)) },
                 navigationIcon = {
                     IconButton(onClick = onBack) {
-                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
+                        Icon(
+                            Icons.AutoMirrored.Filled.ArrowBack,
+                            contentDescription = stringResource(R.string.common_back),
+                        )
                     }
                 },
                 actions = {
@@ -115,10 +120,16 @@ fun SyncDiagnosticsScreen(
                             snackbarMessage = "Sync report copied"
                         }
                     ) {
-                        Icon(Icons.Default.ContentCopy, contentDescription = "Copy report")
+                        Icon(
+                            Icons.Default.ContentCopy,
+                            contentDescription = stringResource(R.string.common_copy_report),
+                        )
                     }
                     IconButton(onClick = { shareReport(context, report()) }) {
-                        Icon(Icons.Default.Share, contentDescription = "Share report")
+                        Icon(
+                            Icons.Default.Share,
+                            contentDescription = stringResource(R.string.sync_share_report),
+                        )
                     }
                 },
             )
@@ -158,7 +169,7 @@ fun SyncDiagnosticsScreen(
                     ) {
                         Icon(Icons.Default.DeleteSweep, contentDescription = null)
                         Spacer(Modifier.width(8.dp))
-                        Text("Clear history")
+                        Text(stringResource(R.string.sync_clear_history))
                     }
                 }
             }
@@ -167,7 +178,7 @@ fun SyncDiagnosticsScreen(
             item {
                 SectionHeader(
                     icon = { Icon(Icons.Default.History, contentDescription = null) },
-                    title = "History",
+                    title = stringResource(R.string.sync_history),
                     subtitle =
                         if (overview.history.isEmpty()) "No sync has been recorded yet"
                         else "Last ${overview.history.size} runs, newest first",
@@ -193,7 +204,7 @@ private fun PolicyCard() {
         Column(Modifier.padding(vertical = 8.dp)) {
             SectionHeader(
                 icon = { Icon(Icons.Default.Policy, contentDescription = null) },
-                title = "When sync runs",
+                title = stringResource(R.string.sync_when_sync_runs),
             )
             SyncRunPolicy.summary.forEach { line ->
                 Text(
@@ -212,7 +223,7 @@ private fun ScheduledSyncsCard(scheduled: List<ScheduledSync>, nowMillis: Long) 
         Column(Modifier.padding(vertical = 8.dp)) {
             SectionHeader(
                 icon = { Icon(Icons.Default.Schedule, contentDescription = null) },
-                title = "Scheduled syncs",
+                title = stringResource(R.string.sync_scheduled_syncs),
                 subtitle = if (scheduled.isEmpty()) "Nothing is scheduled" else null,
             )
             scheduled.forEachIndexed { index, sync ->
@@ -232,14 +243,14 @@ private fun ScheduledSyncsCard(scheduled: List<ScheduledSync>, nowMillis: Long) 
                     )
                     if (sync.requirements.isNotEmpty()) {
                         Text(
-                            "Needs: ${sync.requirements.joinToString()}",
+                            stringResource(R.string.sync_needs, sync.requirements.joinToString()),
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                     }
                     sync.lastStopReason?.let {
                         Text(
-                            "Last stop: $it",
+                            stringResource(R.string.sync_last_stop, it),
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
@@ -312,7 +323,7 @@ private fun SyncRunRow(run: SyncRunRecord, nowMillis: Long) {
                         }
                     } else {
                         Text(
-                            "Tap to show ${run.warnings.size} warning(s)",
+                            stringResource(R.string.sync_tap_to_show_warning_s, run.warnings.size),
                             style = MaterialTheme.typography.labelMedium,
                             color = MaterialTheme.colorScheme.primary,
                         )

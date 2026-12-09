@@ -13,7 +13,9 @@ import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import dev.pschmitt.nyetbox.R
 import dev.pschmitt.nyetbox.data.db.NetBoxModelEntity
 import dev.pschmitt.nyetbox.data.db.NetBoxObjectEntity
 import dev.pschmitt.nyetbox.data.repository.GestureAction
@@ -166,7 +168,7 @@ internal fun ActionTargetPickerDialog(
                 if (action == GestureAction.DetailSpecific && detailModel != null) {
                     if (filteredObjects.isEmpty()) {
                         Text(
-                            "No matching cached items",
+                            stringResource(R.string.settings_no_matching_cached_items),
                             modifier = Modifier.padding(top = 16.dp),
                             style = MaterialTheme.typography.bodyMedium,
                         )
@@ -208,6 +210,8 @@ internal fun ActionTargetPickerDialog(
                 }
             }
         },
-        confirmButton = { TextButton(onClick = onDismiss) { Text("Cancel") } },
+        confirmButton = {
+            TextButton(onClick = onDismiss) { Text(stringResource(R.string.common_cancel)) }
+        },
     )
 }

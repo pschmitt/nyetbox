@@ -47,6 +47,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.glance.appwidget.GlanceAppWidgetManager
 import androidx.glance.appwidget.state.getAppWidgetState
@@ -56,6 +57,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.AndroidEntryPoint
 import dagger.hilt.android.lifecycle.HiltViewModel
+import dev.pschmitt.nyetbox.R
 import dev.pschmitt.nyetbox.data.db.NetBoxObjectEntity
 import dev.pschmitt.nyetbox.data.db.RackElevationEntity
 import dev.pschmitt.nyetbox.data.repository.GenericObjectRepository
@@ -218,14 +220,14 @@ private fun RackViewConfigScreen(
     LaunchedEffect(rackId, face) { rackId?.let { viewModel.requestPreview(it, face) } }
 
     Scaffold(
-        topBar = { TopAppBar(title = { Text("Rack view widget") }) },
+        topBar = { TopAppBar(title = { Text(stringResource(R.string.widget_rack_view_widget)) }) },
         bottomBar = {
             Button(
                 onClick = onSave,
                 enabled = rackId != null,
                 modifier = Modifier.fillMaxWidth().padding(16.dp),
             ) {
-                Text("Save")
+                Text(stringResource(R.string.common_save))
             }
         },
     ) { padding ->
@@ -238,7 +240,12 @@ private fun RackViewConfigScreen(
                     modifier = Modifier.fillMaxWidth().padding(16.dp),
                 )
             }
-            item { Text("Rack", modifier = Modifier.padding(16.dp, 8.dp)) }
+            item {
+                Text(
+                    stringResource(R.string.device_detail_rack),
+                    modifier = Modifier.padding(16.dp, 8.dp),
+                )
+            }
             item {
                 ListItem(
                     modifier = Modifier.clickable { pickerOpen = true },
@@ -246,7 +253,9 @@ private fun RackViewConfigScreen(
                     headlineContent = { Text(rackLabel.ifBlank { "Choose a rack" }) },
                 )
             }
-            item { Text("Face", modifier = Modifier.padding(16.dp, 8.dp)) }
+            item {
+                Text(stringResource(R.string.widget_face), modifier = Modifier.padding(16.dp, 8.dp))
+            }
             items(RackFace.entries) { option ->
                 ListItem(
                     modifier = Modifier.clickable { onFaceChange(option) },
@@ -259,8 +268,10 @@ private fun RackViewConfigScreen(
             item {
                 ListItem(
                     modifier = Modifier.clickable { onCompactChange(!compact) },
-                    headlineContent = { Text("Compact mode") },
-                    supportingContent = { Text("Hide the title bar to fit more content") },
+                    headlineContent = { Text(stringResource(R.string.widget_compact_mode)) },
+                    supportingContent = {
+                        Text(stringResource(R.string.widget_hide_the_title_bar_to))
+                    },
                     trailingContent = {
                         Switch(checked = compact, onCheckedChange = onCompactChange)
                     },
@@ -295,20 +306,20 @@ private fun RackPickerDialog(
     }
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Choose a rack") },
+        title = { Text(stringResource(R.string.widget_choose_a_rack)) },
         text = {
             Column {
                 OutlinedTextField(
                     value = query,
                     onValueChange = { query = it },
-                    label = { Text("Search racks") },
+                    label = { Text(stringResource(R.string.widget_search_racks)) },
                     leadingIcon = { Icon(Icons.Default.Search, contentDescription = null) },
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth(),
                 )
                 if (filtered.isEmpty()) {
                     Text(
-                        "No matching cached racks",
+                        stringResource(R.string.widget_no_matching_cached_racks),
                         modifier = Modifier.padding(top = 16.dp),
                         style = MaterialTheme.typography.bodyMedium,
                     )
@@ -327,7 +338,9 @@ private fun RackPickerDialog(
                 }
             }
         },
-        confirmButton = { Button(onClick = onDismiss) { Text("Close") } },
+        confirmButton = {
+            Button(onClick = onDismiss) { Text(stringResource(R.string.common_close)) }
+        },
     )
 }
 
@@ -377,7 +390,10 @@ private fun RackViewPreviewCard(
                 Spacer(modifier = Modifier.height(12.dp))
             }
             if (slots.isEmpty()) {
-                Text("No elevation data yet", style = MaterialTheme.typography.bodyMedium)
+                Text(
+                    stringResource(R.string.widget_no_elevation_data_yet),
+                    style = MaterialTheme.typography.bodyMedium,
+                )
                 return@Card
             }
             mergePreviewSlots(slots).take(8).forEach { block ->

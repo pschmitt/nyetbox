@@ -20,8 +20,10 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
+import dev.pschmitt.nyetbox.R
 
 @Composable
 fun CrashReportDialog(
@@ -33,11 +35,11 @@ fun CrashReportDialog(
     AlertDialog(
         onDismissRequest = onDismiss,
         icon = { Icon(Icons.Default.Warning, contentDescription = null) },
-        title = { Text("The app recovered from a crash") },
+        title = { Text(stringResource(R.string.common_the_app_recovered_from_a)) },
         text = {
             Column {
                 Text(
-                    "A diagnostic report was saved from the previous run. It contains no API token.",
+                    stringResource(R.string.common_a_diagnostic_report_was_saved),
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
                 SelectionContainer {
@@ -57,17 +59,25 @@ fun CrashReportDialog(
             Column(Modifier.fillMaxWidth()) {
                 OutlinedButton(onClick = onCopy, modifier = Modifier.fillMaxWidth()) {
                     Icon(Icons.Default.ContentCopy, contentDescription = null)
-                    Text("Copy report", modifier = Modifier.padding(start = 8.dp))
+                    Text(
+                        stringResource(R.string.common_copy_report),
+                        modifier = Modifier.padding(start = 8.dp),
+                    )
                 }
                 Button(
                     onClick = onRestart,
                     modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
                 ) {
                     Icon(Icons.Default.RestartAlt, contentDescription = null)
-                    Text("Restart app", modifier = Modifier.padding(start = 8.dp))
+                    Text(
+                        stringResource(R.string.common_restart_app),
+                        modifier = Modifier.padding(start = 8.dp),
+                    )
                 }
             }
         },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("Dismiss") } },
+        dismissButton = {
+            TextButton(onClick = onDismiss) { Text(stringResource(R.string.common_dismiss)) }
+        },
     )
 }

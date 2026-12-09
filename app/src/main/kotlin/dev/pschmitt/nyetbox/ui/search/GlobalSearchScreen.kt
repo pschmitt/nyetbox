@@ -61,12 +61,14 @@ import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import dev.pschmitt.nyetbox.R
 import dev.pschmitt.nyetbox.data.db.DeviceLookup
 import dev.pschmitt.nyetbox.data.db.NetBoxModelEntity
 import dev.pschmitt.nyetbox.data.repository.GlobalSearchRepository
@@ -146,7 +148,10 @@ fun GlobalSearchScreen(
                 },
                 navigationIcon = {
                     IconButton(onClick = onBack) {
-                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
+                        Icon(
+                            Icons.AutoMirrored.Filled.ArrowBack,
+                            contentDescription = stringResource(R.string.common_back),
+                        )
                     }
                 },
             )
@@ -168,8 +173,8 @@ fun GlobalSearchScreen(
                     )
                 typeFilter == null && query.isBlank() ->
                     SearchEmptyState(
-                        title = "Search your NetBox",
-                        message = "Find devices, IP addresses, racks, circuits, and more",
+                        title = stringResource(R.string.search_search_your_netbox),
+                        message = stringResource(R.string.search_find_devices_ip_addresses_racks),
                     )
                 typeSuggestions.isNotEmpty() || results.isNotEmpty() || typeFilter != null ->
                     SearchResultsContent(
@@ -220,8 +225,8 @@ private fun RecentSearchList(
         item(key = "recent-heading") {
             SearchSectionHeader(
                 icon = Icons.Default.History,
-                title = "Recently visited",
-                subtitle = "Pick up where you left off",
+                title = stringResource(R.string.search_recently_visited),
+                subtitle = stringResource(R.string.search_pick_up_where_you_left),
                 count = recentResults.size,
             )
         }
@@ -285,7 +290,10 @@ private fun SearchResultsContent(
         }
         if (typeSuggestions.isNotEmpty()) {
             item(key = "type-filter-heading") {
-                SearchSectionHeader(icon = Icons.Default.FilterAlt, title = "Filter by type")
+                SearchSectionHeader(
+                    icon = Icons.Default.FilterAlt,
+                    title = stringResource(R.string.search_filter_by_type),
+                )
             }
             item(key = "type-suggestions") {
                 LazyRow(
@@ -328,9 +336,12 @@ private fun SearchResultsContent(
         } else if (!isRefreshing && typeFilter != null) {
             item(key = "no-filtered-results") {
                 SearchEmptyState(
-                    title = "No matches",
+                    title = stringResource(R.string.search_no_matches),
                     message =
-                        "Try another query or remove the ${typeFilter.modelLabel.lowercase()} filter",
+                        stringResource(
+                            R.string.search_try_another_query_or_remove,
+                            typeFilter.modelLabel.lowercase(),
+                        ),
                     modifier = Modifier.fillMaxWidth().heightIn(min = 220.dp),
                 )
             }
@@ -355,7 +366,11 @@ private fun ActiveTypeFilter(
             tint = accent,
             modifier = Modifier.size(20.dp),
         )
-        Text("Scope", style = MaterialTheme.typography.labelLarge, color = accent)
+        Text(
+            stringResource(R.string.search_scope),
+            style = MaterialTheme.typography.labelLarge,
+            color = accent,
+        )
         FilterChip(
             selected = true,
             onClick = onClear,
@@ -364,7 +379,10 @@ private fun ActiveTypeFilter(
                 Icon(AppIcons.forEndpointPath(model.endpointPath), contentDescription = null)
             },
             trailingIcon = {
-                Icon(Icons.Default.Clear, contentDescription = "Clear object type filter")
+                Icon(
+                    Icons.Default.Clear,
+                    contentDescription = stringResource(R.string.search_clear_object_type_filter),
+                )
             },
             modifier = Modifier.weight(1f),
         )
@@ -575,7 +593,8 @@ private fun SearchResultRow(
                         Box(contentAlignment = Alignment.Center) {
                             Icon(
                                 Icons.Default.History,
-                                contentDescription = "Recently viewed",
+                                contentDescription =
+                                    stringResource(R.string.search_recently_viewed),
                                 modifier = Modifier.size(14.dp),
                             )
                         }
@@ -637,11 +656,14 @@ private fun SearchResultRow(
                             highlightQuery = highlightQuery,
                         )
                     } else if (hasAssetTagField) {
-                        AssetTagSearchBadge(label = "No asset tag", missing = true)
+                        AssetTagSearchBadge(
+                            label = stringResource(R.string.search_no_asset_tag),
+                            missing = true,
+                        )
                     }
                     matchedHint?.let {
                         CompactSearchBadge(
-                            label = "Matched $it",
+                            label = stringResource(R.string.generic_matched, it),
                             icon = Icons.Default.FilterAlt,
                             containerColor = MaterialTheme.colorScheme.primaryContainer,
                             contentColor = MaterialTheme.colorScheme.onPrimaryContainer,

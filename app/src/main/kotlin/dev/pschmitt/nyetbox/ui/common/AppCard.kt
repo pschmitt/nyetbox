@@ -20,8 +20,10 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import dev.pschmitt.nyetbox.R
 
 /** The shared rounded surface used for grouped content outside Settings. */
 @Composable
@@ -118,7 +120,7 @@ fun NyetboxDetailsCard(
     content: @Composable ColumnScope.() -> Unit,
 ) {
     NyetboxSectionCard(
-        title = "Details",
+        title = stringResource(R.string.common_details),
         icon = Icons.Default.Info,
         modifier = modifier,
         content = content,
@@ -132,7 +134,7 @@ fun NyetboxLinkedItemsCard(
     content: @Composable ColumnScope.() -> Unit,
 ) {
     NyetboxSectionCard(
-        title = "Linked items",
+        title = stringResource(R.string.common_linked_items),
         icon = Icons.Default.Link,
         modifier = modifier,
         content = content,

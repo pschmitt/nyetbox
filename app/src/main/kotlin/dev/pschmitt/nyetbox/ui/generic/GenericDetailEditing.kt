@@ -52,10 +52,12 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.DialogProperties
+import dev.pschmitt.nyetbox.R
 import dev.pschmitt.nyetbox.data.repository.choiceSearchHint
 import dev.pschmitt.nyetbox.ui.common.DiscardChangesDialog
 import dev.pschmitt.nyetbox.ui.common.NyetboxCard
@@ -75,7 +77,7 @@ internal fun EditDiffDialog(
         onDismissRequest = onDismiss,
         properties = DialogProperties(dismissOnClickOutside = false),
         icon = { Icon(Icons.Default.Edit, contentDescription = null) },
-        title = { Text("Review changes") },
+        title = { Text(stringResource(R.string.common_review_changes)) },
         text = {
             Column(
                 modifier = Modifier.verticalScroll(rememberScrollState()),
@@ -131,14 +133,14 @@ internal fun EditDiffDialog(
             TextButton(onClick = onDismiss) {
                 Icon(Icons.Default.Close, contentDescription = null)
                 Spacer(Modifier.width(6.dp))
-                Text("Revert")
+                Text(stringResource(R.string.common_revert))
             }
         },
         confirmButton = {
             TextButton(onClick = onConfirm) {
                 Icon(Icons.Default.Check, contentDescription = null)
                 Spacer(Modifier.width(6.dp))
-                Text("Confirm changes")
+                Text(stringResource(R.string.common_confirm_changes))
             }
         },
     )
@@ -453,7 +455,9 @@ internal fun EditFieldControl(
                 label = { Text(field.label) },
                 minLines = 3,
                 maxLines = 8,
-                supportingText = { Text("Enter a valid JSON value") },
+                supportingText = {
+                    Text(stringResource(R.string.generic_enter_a_valid_json_value))
+                },
                 modifier = Modifier.fillMaxWidth(),
             )
         EditFieldKind.STRING ->
@@ -495,7 +499,9 @@ internal fun EditFieldControl(
                     onValueChange = onValueChange,
                     label = { Text(field.label) },
                     minLines = 2,
-                    supportingText = { Text("Enter comma-separated values or a JSON array") },
+                    supportingText = {
+                        Text(stringResource(R.string.generic_enter_comma_separated_values_or))
+                    },
                     modifier = Modifier.fillMaxWidth(),
                 )
             } else {
@@ -546,7 +552,7 @@ internal fun FocusedEditFieldDialog(
         // A stray tap outside must never throw away typed input.
         properties = DialogProperties(dismissOnClickOutside = false),
         icon = { Icon(Icons.Default.Edit, contentDescription = null) },
-        title = { Text("Edit ${field.label}") },
+        title = { Text(stringResource(R.string.generic_edit, field.label)) },
         text = {
             EditFieldControl(
                 field = field,
@@ -563,14 +569,14 @@ internal fun FocusedEditFieldDialog(
             TextButton(onClick = requestDismiss) {
                 Icon(Icons.Default.Close, contentDescription = null)
                 Spacer(Modifier.width(6.dp))
-                Text("Cancel")
+                Text(stringResource(R.string.common_cancel))
             }
         },
         confirmButton = {
             TextButton(onClick = { onReview(value) }) {
                 Icon(Icons.Default.Check, contentDescription = null)
                 Spacer(Modifier.width(6.dp))
-                Text("Review")
+                Text(stringResource(R.string.generic_review))
             }
         },
     )
@@ -609,7 +615,7 @@ internal fun EditMultiPickerField(
             Box(
                 modifier =
                     Modifier.matchParentSize().clickable(
-                        onClickLabel = "Choose ${field.label}",
+                        onClickLabel = stringResource(R.string.generic_choose, field.label),
                         role = Role.Button,
                     ) {
                         query = ""
@@ -629,11 +635,13 @@ internal fun EditMultiPickerField(
                     EditOptionSearchField(
                         query = query,
                         onQueryChange = { query = it },
-                        label = "Search ${field.label}",
+                        label = stringResource(R.string.generic_search, field.label),
                     )
                     onCreateLinkedItem?.let { createLinkedItem ->
                         ListItem(
-                            headlineContent = { Text("Create new ${field.label}") },
+                            headlineContent = {
+                                Text(stringResource(R.string.generic_create_new, field.label))
+                            },
                             leadingContent = { Icon(Icons.Default.Add, contentDescription = null) },
                             modifier =
                                 Modifier.clickable {
@@ -644,7 +652,7 @@ internal fun EditMultiPickerField(
                         )
                     }
                     ListItem(
-                        headlineContent = { Text("Clear all") },
+                        headlineContent = { Text(stringResource(R.string.generic_clear_all)) },
                         leadingContent = { Icon(Icons.Default.Clear, contentDescription = null) },
                         modifier =
                             Modifier.clickable {
@@ -666,7 +674,7 @@ internal fun EditMultiPickerField(
                                     matchHint?.let { hint ->
                                         {
                                             Text(
-                                                "Matched $hint",
+                                                stringResource(R.string.generic_matched, hint),
                                                 color = MaterialTheme.colorScheme.primary,
                                             )
                                         }
@@ -733,7 +741,7 @@ internal fun EditPickerField(
             Box(
                 modifier =
                     Modifier.matchParentSize().clickable(
-                        onClickLabel = "Choose ${field.label}",
+                        onClickLabel = stringResource(R.string.generic_choose, field.label),
                         role = Role.Button,
                     ) {
                         query = ""
@@ -754,11 +762,13 @@ internal fun EditPickerField(
                     EditOptionSearchField(
                         query = query,
                         onQueryChange = { query = it },
-                        label = "Search ${field.label}",
+                        label = stringResource(R.string.generic_search, field.label),
                     )
                     onCreateLinkedItem?.let { createLinkedItem ->
                         ListItem(
-                            headlineContent = { Text("Create new ${field.label}") },
+                            headlineContent = {
+                                Text(stringResource(R.string.generic_create_new, field.label))
+                            },
                             leadingContent = { Icon(Icons.Default.Add, contentDescription = null) },
                             modifier =
                                 Modifier.clickable {
@@ -770,7 +780,7 @@ internal fun EditPickerField(
                     }
                     if (allowClear) {
                         ListItem(
-                            headlineContent = { Text("None") },
+                            headlineContent = { Text(stringResource(R.string.generic_none)) },
                             leadingContent = {
                                 Icon(Icons.Default.Clear, contentDescription = null)
                             },
@@ -796,7 +806,7 @@ internal fun EditPickerField(
                                     matchHint?.let { hint ->
                                         {
                                             Text(
-                                                "Matched $hint",
+                                                stringResource(R.string.generic_matched, hint),
                                                 color = MaterialTheme.colorScheme.primary,
                                             )
                                         }

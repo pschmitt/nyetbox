@@ -46,6 +46,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
@@ -53,6 +54,7 @@ import androidx.core.content.getSystemService
 import androidx.fragment.app.FragmentActivity
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import dev.pschmitt.nyetbox.R
 import dev.pschmitt.nyetbox.data.backup.settingsBackupFileName
 import dev.pschmitt.nyetbox.qrsetup.QrBitmap
 import dev.pschmitt.nyetbox.qrsetup.QrConfigCodec
@@ -73,10 +75,13 @@ fun SettingsScreen(
         modifier = Modifier.testTag("e2e-settings-screen"),
         topBar = {
             TopAppBar(
-                title = { Text("Settings") },
+                title = { Text(stringResource(R.string.sidebar_settings)) },
                 navigationIcon = {
                     IconButton(onClick = onBack) {
-                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
+                        Icon(
+                            Icons.AutoMirrored.Filled.ArrowBack,
+                            contentDescription = stringResource(R.string.common_back),
+                        )
                     }
                 },
             )
@@ -90,12 +95,15 @@ fun SettingsScreen(
                 .padding(horizontal = 16.dp, vertical = 16.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp),
         ) {
-            SettingsGroupCard(title = "Account & Sync", icon = Icons.Default.Sync) {
+            SettingsGroupCard(
+                title = stringResource(R.string.settings_account_sync),
+                icon = Icons.Default.Sync,
+            ) {
                 SettingsToggleItem(
                     checked = offlineMode,
                     onCheckedChange = viewModel::setOfflineMode,
                     leadingContent = { Icon(Icons.Default.CloudOff, contentDescription = null) },
-                    headlineContent = { Text("Offline mode") },
+                    headlineContent = { Text(stringResource(R.string.dashboard_offline_mode)) },
                     supportingContent = {
                         Text(
                             if (offlineMode) "Network access is paused"
@@ -106,23 +114,34 @@ fun SettingsScreen(
                 listOf(SettingsCategory.Connection, SettingsCategory.Sync, SettingsCategory.Backup)
                     .forEach { category -> SettingsCategoryRow(category, onCategoryClick) }
             }
-            SettingsGroupCard(title = "Hardware", icon = Icons.Default.Devices) {
+            SettingsGroupCard(
+                title = stringResource(R.string.settings_hardware),
+                icon = Icons.Default.Devices,
+            ) {
                 listOf(SettingsCategory.Camera, SettingsCategory.Printing).forEach { category ->
                     SettingsCategoryRow(category, onCategoryClick)
                 }
             }
-            SettingsGroupCard(title = "Diagnostics", icon = Icons.Default.BugReport) {
+            SettingsGroupCard(
+                title = stringResource(R.string.settings_diagnostics),
+                icon = Icons.Default.BugReport,
+            ) {
                 SettingsToggleItem(
                     checked = errorReportingEnabled,
                     onCheckedChange = viewModel.errorReporting::setEnabled,
                     leadingContent = { Icon(Icons.Default.BugReport, contentDescription = null) },
-                    headlineContent = { Text("Send error reports") },
+                    headlineContent = {
+                        Text(stringResource(R.string.settings_send_error_reports))
+                    },
                     supportingContent = {
-                        Text("Send crash diagnostics to Sentry. Paused in offline mode.")
+                        Text(stringResource(R.string.settings_send_crash_diagnostics_to_sentry))
                     },
                 )
             }
-            SettingsGroupCard(title = "Appearance & Interaction", icon = Icons.Default.Palette) {
+            SettingsGroupCard(
+                title = stringResource(R.string.settings_appearance_interaction),
+                icon = Icons.Default.Palette,
+            ) {
                 listOf(
                         SettingsCategory.Display,
                         SettingsCategory.Gestures,
@@ -385,10 +404,10 @@ fun SettingsCategoryScreen(
 
     if (exportPasswordDialogVisible) {
         BackupPasswordDialog(
-            title = "Export settings",
+            title = stringResource(R.string.settings_export_settings),
             password = exportPassword,
-            confirmLabel = "Choose file",
-            supportingText = "Leave blank to create an unencrypted backup.",
+            confirmLabel = stringResource(R.string.settings_choose_file),
+            supportingText = stringResource(R.string.settings_leave_blank_to_create_an),
             onPasswordChanged = { exportPassword = it },
             onDismiss = {
                 exportPassword = ""
@@ -403,9 +422,9 @@ fun SettingsCategoryScreen(
 
     if (scheduledPasswordDialogVisible) {
         BackupPasswordDialog(
-            title = "Scheduled backup password",
+            title = stringResource(R.string.settings_scheduled_backup_password),
             password = scheduledPassword,
-            confirmLabel = "Save",
+            confirmLabel = stringResource(R.string.common_save),
             supportingText =
                 if (scheduledBackupPasswordSet) {
                     "Enter a new password, or leave blank to remove protection."
@@ -427,10 +446,10 @@ fun SettingsCategoryScreen(
 
     if (importPasswordDialogVisible && pendingImportUri != null) {
         BackupPasswordDialog(
-            title = "Password required",
+            title = stringResource(R.string.onboarding_password_required),
             password = importPassword,
-            confirmLabel = "Restore",
-            supportingText = "This settings backup is password-protected.",
+            confirmLabel = stringResource(R.string.onboarding_restore),
+            supportingText = stringResource(R.string.onboarding_this_settings_backup_is_password),
             onPasswordChanged = { importPassword = it },
             onDismiss = {
                 importPassword = ""
@@ -493,7 +512,10 @@ fun SettingsCategoryScreen(
                 title = { Text(category.title) },
                 navigationIcon = {
                     IconButton(onClick = onBack) {
-                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
+                        Icon(
+                            Icons.AutoMirrored.Filled.ArrowBack,
+                            contentDescription = stringResource(R.string.common_back),
+                        )
                     }
                 },
             )
@@ -681,13 +703,15 @@ private fun BackupPasswordDialog(
                 OutlinedTextField(
                     value = password,
                     onValueChange = onPasswordChanged,
-                    label = { Text("Password (optional)") },
+                    label = { Text(stringResource(R.string.settings_password_optional)) },
                     visualTransformation = PasswordVisualTransformation(),
                     singleLine = true,
                 )
             }
         },
         confirmButton = { TextButton(onClick = onConfirm) { Text(confirmLabel) } },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } },
+        dismissButton = {
+            TextButton(onClick = onDismiss) { Text(stringResource(R.string.common_cancel)) }
+        },
     )
 }

@@ -16,7 +16,9 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import dev.pschmitt.nyetbox.R
 import dev.pschmitt.nyetbox.data.db.ObjectChangeEntity
 import dev.pschmitt.nyetbox.ui.common.NyetboxCard
 import dev.pschmitt.nyetbox.ui.common.NyetboxListItem
@@ -39,14 +41,17 @@ internal fun GenericDetailChangelogRow(
             headlineContent = { Text(change.objectRepr) },
             supportingContent = {
                 Text(
-                    "${change.actionLabel.ifBlank { "Changed" }} by ${change.userDisplay}\n" +
-                        formatNetBoxDateTime(change.time)
+                    stringResource(
+                        R.string.generic_by,
+                        change.actionLabel.ifBlank { "Changed" },
+                        change.userDisplay,
+                    ) + formatNetBoxDateTime(change.time)
                 )
             },
             trailingContent = {
                 Icon(
                     Icons.AutoMirrored.Filled.OpenInNew,
-                    contentDescription = "View change diff",
+                    contentDescription = stringResource(R.string.dashboard_view_change_diff),
                 )
             },
             modifier =

@@ -1,8 +1,12 @@
 package dev.pschmitt.nyetbox.ui.generic
 
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.res.stringResource
+import dev.pschmitt.nyetbox.R
 import dev.pschmitt.nyetbox.ui.common.ImageViewerItem
 import dev.pschmitt.nyetbox.ui.common.MediaUploadKind
 
+@Composable
 internal fun deviceTypePhotoItems(
     rows: List<FieldRow.Image>,
     title: String?,
@@ -13,7 +17,7 @@ internal fun deviceTypePhotoItems(
         .map { row ->
             ImageViewerItem(
                 url = row.url,
-                title = "${row.label} of $itemTitle",
+                title = stringResource(R.string.generic_of, row.label, itemTitle),
                 metadata = listOf("View" to row.label),
                 canEdit = true,
             )

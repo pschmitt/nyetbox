@@ -82,6 +82,7 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -89,6 +90,7 @@ import androidx.core.content.getSystemService
 import androidx.core.net.toUri
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import dev.pschmitt.nyetbox.R
 import dev.pschmitt.nyetbox.data.db.BookmarkEntity
 import dev.pschmitt.nyetbox.data.db.DashboardStatEntity
 import dev.pschmitt.nyetbox.data.db.NewsItemEntity
@@ -240,12 +242,19 @@ fun DashboardScreen(
                     title = {
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Icon(Icons.Default.Dashboard, contentDescription = null)
-                            Text("Dashboard", modifier = Modifier.padding(start = 8.dp))
+                            Text(
+                                stringResource(R.string.dashboard_dashboard),
+                                modifier = Modifier.padding(start = 8.dp),
+                            )
                         }
                     },
                     navigationIcon = {
                         IconButton(onClick = onOpenDrawer) {
-                            Icon(Icons.Default.Menu, contentDescription = "Open navigation")
+                            Icon(
+                                Icons.Default.Menu,
+                                contentDescription =
+                                    stringResource(R.string.dashboard_open_navigation),
+                            )
                         }
                     },
                     actions = {
@@ -253,13 +262,19 @@ fun DashboardScreen(
                             IconButton(onClick = { showDashboardVisibilityDialog = true }) {
                                 Icon(
                                     Icons.Default.Visibility,
-                                    contentDescription = "Show or hide dashboard sections",
+                                    contentDescription =
+                                        stringResource(
+                                            R.string.dashboard_show_or_hide_dashboard_sections
+                                        ),
                                 )
                             }
                             IconButton(onClick = { dashboardReorderMode = false }) {
                                 Icon(
                                     Icons.Default.Done,
-                                    contentDescription = "Finish organizing dashboard",
+                                    contentDescription =
+                                        stringResource(
+                                            R.string.dashboard_finish_organizing_dashboard
+                                        ),
                                 )
                             }
                         }
@@ -338,11 +353,13 @@ fun DashboardScreen(
                                     Spacer(Modifier.width(12.dp))
                                     Column {
                                         Text(
-                                            "Offline mode",
+                                            stringResource(R.string.dashboard_offline_mode),
                                             style = MaterialTheme.typography.titleMedium,
                                         )
                                         Text(
-                                            "Showing cached data; network sync is paused",
+                                            stringResource(
+                                                R.string.dashboard_showing_cached_data_network_sync
+                                            ),
                                             style = MaterialTheme.typography.bodySmall,
                                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                                         )
@@ -386,11 +403,17 @@ fun DashboardScreen(
                                     Spacer(Modifier.width(12.dp))
                                     Column(Modifier.weight(1f)) {
                                         Text(
-                                            "$conflictCount edit conflict${if (conflictCount == 1) "" else "s"}",
+                                            stringResource(
+                                                R.string.dashboard_edit_conflict,
+                                                conflictCount,
+                                                if (conflictCount == 1) "" else "s",
+                                            ),
                                             style = MaterialTheme.typography.titleMedium,
                                         )
                                         Text(
-                                            "Review local and server values",
+                                            stringResource(
+                                                R.string.dashboard_review_local_and_server_values
+                                            ),
                                             style = MaterialTheme.typography.bodySmall,
                                         )
                                     }
@@ -762,12 +785,18 @@ private fun DashboardSectionHeader(
         )
         if (reorderMode && onCustomize != null) {
             IconButton(onClick = onCustomize) {
-                Icon(Icons.Default.Tune, contentDescription = "Customize ${section.title}")
+                Icon(
+                    Icons.Default.Tune,
+                    contentDescription = stringResource(R.string.dashboard_customize, section.title),
+                )
             }
         }
         if (reorderMode) {
             IconButton(onClick = onHide) {
-                Icon(Icons.Default.VisibilityOff, contentDescription = "Hide ${section.title}")
+                Icon(
+                    Icons.Default.VisibilityOff,
+                    contentDescription = stringResource(R.string.dashboard_hide, section.title),
+                )
             }
         }
     }
@@ -804,7 +833,7 @@ private fun InitialSyncOverlay(syncProgress: SyncProgress?) {
                 CircularProgressIndicator()
                 Spacer(Modifier.height(20.dp))
                 Text(
-                    "Setting up your NetBox instance",
+                    stringResource(R.string.dashboard_setting_up_your_netbox_instance),
                     style = MaterialTheme.typography.titleMedium,
                     textAlign = TextAlign.Center,
                 )
@@ -853,7 +882,7 @@ private fun StatsCustomizeDialog(
     AlertDialog(
         onDismissRequest = onDismiss,
         icon = { Icon(Icons.Default.Tune, contentDescription = null) },
-        title = { Text("Customize stats") },
+        title = { Text(stringResource(R.string.dashboard_customize_stats)) },
         text = {
             LazyColumn(state = listState, modifier = Modifier.heightIn(max = 400.dp)) {
                 items(candidates, key = { it.endpointPath }) { candidate ->
@@ -865,7 +894,8 @@ private fun StatsCustomizeDialog(
                     ) {
                         Icon(
                             Icons.Default.DragHandle,
-                            contentDescription = "Drag to reorder ${candidate.label}",
+                            contentDescription =
+                                stringResource(R.string.dashboard_drag_to_reorder, candidate.label),
                             modifier =
                                 Modifier.padding(end = 12.dp)
                                     .sectionReorderGesture(
@@ -887,7 +917,9 @@ private fun StatsCustomizeDialog(
                 }
             }
         },
-        confirmButton = { TextButton(onClick = onDismiss) { Text("Done") } },
+        confirmButton = {
+            TextButton(onClick = onDismiss) { Text(stringResource(R.string.dashboard_done)) }
+        },
     )
 }
 
@@ -900,7 +932,7 @@ private fun DashboardVisibilityDialog(
     AlertDialog(
         onDismissRequest = onDismiss,
         icon = { Icon(Icons.Default.Visibility, contentDescription = null) },
-        title = { Text("Dashboard sections") },
+        title = { Text(stringResource(R.string.dashboard_dashboard_sections)) },
         text = {
             Column {
                 DashboardSection.entries.forEach { section ->
@@ -917,7 +949,9 @@ private fun DashboardVisibilityDialog(
                 }
             }
         },
-        confirmButton = { TextButton(onClick = onDismiss) { Text("Done") } },
+        confirmButton = {
+            TextButton(onClick = onDismiss) { Text(stringResource(R.string.dashboard_done)) }
+        },
     )
 }
 
@@ -958,7 +992,10 @@ private fun NewsRow(item: NewsItemEntity, onClick: () -> Unit) {
                 }
             },
             trailingContent = {
-                Icon(Icons.AutoMirrored.Filled.OpenInNew, contentDescription = "Open news article")
+                Icon(
+                    Icons.AutoMirrored.Filled.OpenInNew,
+                    contentDescription = stringResource(R.string.dashboard_open_news_article),
+                )
             },
             modifier = Modifier.clickable(onClick = onClick),
         )
@@ -1031,7 +1068,7 @@ private fun StatsRow(
             ) {
                 Icon(
                     Icons.AutoMirrored.Filled.KeyboardArrowRight,
-                    contentDescription = "More stats - scroll right",
+                    contentDescription = stringResource(R.string.dashboard_more_stats_scroll_right),
                     tint = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
@@ -1133,15 +1170,21 @@ private fun GlobalSearchCard(
                 )
             },
             headlineContent = {
-                Text("Search NetBox", style = MaterialTheme.typography.titleMedium)
+                Text(
+                    stringResource(R.string.dashboard_search_netbox),
+                    style = MaterialTheme.typography.titleMedium,
+                )
             },
-            supportingContent = { Text("Find devices, IPs, sites, racks, and more") },
+            supportingContent = {
+                Text(stringResource(R.string.dashboard_find_devices_ips_sites_racks))
+            },
             trailingContent = {
                 if (reorderMode) {
                     IconButton(onClick = onHide) {
                         Icon(
                             Icons.Default.VisibilityOff,
-                            contentDescription = "Hide Search NetBox",
+                            contentDescription =
+                                stringResource(R.string.dashboard_hide_search_netbox),
                             tint = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                     }
@@ -1242,7 +1285,12 @@ private fun RecentVisitRow(
                         modifier = Modifier.padding(top = 4.dp),
                     )
                     Text(
-                        "Viewed ${formatTimestamp(java.time.Instant.ofEpochMilli(visit.visitedAt).toString())}",
+                        stringResource(
+                            R.string.dashboard_viewed,
+                            formatTimestamp(
+                                java.time.Instant.ofEpochMilli(visit.visitedAt).toString()
+                            ),
+                        ),
                         style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
@@ -1299,7 +1347,13 @@ private fun ChangeRow(
                         )
                         Spacer(Modifier.height(4.dp))
                     }
-                    Text("${change.actionLabel} by ${change.userDisplay}")
+                    Text(
+                        stringResource(
+                            R.string.dashboard_by,
+                            change.actionLabel,
+                            change.userDisplay,
+                        )
+                    )
                     Text(
                         formatTimestamp(change.time),
                         style = MaterialTheme.typography.bodySmall,
@@ -1312,7 +1366,10 @@ private fun ChangeRow(
             // explicitly asked for as its own destination rather than folded into the object page.
             trailingContent = {
                 IconButton(onClick = onDiffClick) {
-                    Icon(Icons.Default.Difference, contentDescription = "View change diff")
+                    Icon(
+                        Icons.Default.Difference,
+                        contentDescription = stringResource(R.string.dashboard_view_change_diff),
+                    )
                 }
             },
             modifier = Modifier.clickable(enabled = hasTarget, onClick = onClick),

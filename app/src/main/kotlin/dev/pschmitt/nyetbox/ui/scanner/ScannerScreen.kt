@@ -86,6 +86,7 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -97,6 +98,7 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import dev.pschmitt.nyetbox.R
 import dev.pschmitt.nyetbox.data.repository.ScannerLens
 import dev.pschmitt.nyetbox.data.repository.ScannerRearLens
 import dev.pschmitt.nyetbox.data.repository.ScannerResolution
@@ -202,10 +204,13 @@ fun ScannerScreen(
         },
         topBar = {
             TopAppBar(
-                title = { Text("Scan device sticker") },
+                title = { Text(stringResource(R.string.scanner_scan_device_sticker)) },
                 navigationIcon = {
                     IconButton(onClick = onBack) {
-                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
+                        Icon(
+                            Icons.AutoMirrored.Filled.ArrowBack,
+                            contentDescription = stringResource(R.string.common_back),
+                        )
                     }
                 },
             )
@@ -248,13 +253,13 @@ fun ScannerScreen(
                         modifier = Modifier.size(48.dp),
                     )
                     Text(
-                        "Camera permission is required to scan device stickers",
+                        stringResource(R.string.scanner_camera_permission_is_required_to),
                         textAlign = TextAlign.Center,
                     )
                     Button(onClick = { permissionLauncher.launch(Manifest.permission.CAMERA) }) {
                         Icon(Icons.Default.CameraAlt, contentDescription = null)
                         Spacer(Modifier.width(8.dp))
-                        Text("Grant permission")
+                        Text(stringResource(R.string.scanner_grant_permission))
                     }
                     OutlinedButton(
                         onClick = {
@@ -268,7 +273,7 @@ fun ScannerScreen(
                     ) {
                         Icon(Icons.Default.Settings, contentDescription = null)
                         Spacer(Modifier.width(8.dp))
-                        Text("Open app settings")
+                        Text(stringResource(R.string.scanner_open_app_settings))
                     }
                 }
             }
@@ -356,7 +361,7 @@ fun ScannerScreen(
                         Button(onClick = { viewModel.switchToServerAndResolve(current) }) {
                             Icon(Icons.Default.SwapHoriz, contentDescription = null)
                             Spacer(Modifier.width(8.dp))
-                            Text("Switch to ${current.serverName}")
+                            Text(stringResource(R.string.scanner_switch_to, current.serverName))
                         }
                         OutlinedButton(
                             onClick = viewModel::reset,
@@ -365,7 +370,7 @@ fun ScannerScreen(
                         ) {
                             Icon(Icons.Default.Close, contentDescription = null)
                             Spacer(Modifier.width(8.dp))
-                            Text("Dismiss")
+                            Text(stringResource(R.string.common_dismiss))
                         }
                     }
                 }
