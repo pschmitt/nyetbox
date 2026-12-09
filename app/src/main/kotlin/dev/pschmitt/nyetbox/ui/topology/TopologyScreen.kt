@@ -71,8 +71,6 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
-import androidx.compose.ui.graphics.drawscope.withTransform
-import androidx.compose.ui.graphics.layer.drawLayer
 import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.input.key.Key
@@ -102,7 +100,6 @@ import dev.pschmitt.nyetbox.data.topology.TopologyPosition
 import dev.pschmitt.nyetbox.ui.common.RemoteThumbnail
 import dev.pschmitt.nyetbox.ui.common.SearchQueryVisualTransformation
 import kotlin.math.abs
-import kotlin.math.ceil
 import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.roundToInt
@@ -535,116 +532,31 @@ private fun TopologyGraphCanvas(
                             topologyFitScale(graphBounds, availableWidth, availableHeight)
                         val graphCenter = graphBounds.center
                         val screenOrigin = Offset(size.width / 2f, size.height / 2f)
-                        val edgeCount = renderData.edges.size
-                        // Undragged world-space edge endpoints: sx, sy, tx, ty per edge.
-                        val edgeEnds = FloatArray(edgeCount * 4)
-                        renderData.edges.forEachIndexed { index, edge ->
-                            val source = renderData.nodes[edge.sourceIndex].node
-                            val target = renderData.nodes[edge.targetIndex].node
-                            edgeEnds[index * 4] = source.x + source.width / 2f
-                            edgeEnds[index * 4 + 1] = source.y + source.height / 2f
-                            edgeEnds[index * 4 + 2] = target.x + target.width / 2f
-                            edgeEnds[index * 4 + 3] = target.y + target.height / 2f
-                        }
-                        val fill = colorScheme.surfaceContainerHighest
                         val border = colorScheme.primary
-                        val focusedBorder = colorScheme.tertiary
+                        val palette =
+                            TopologyPalette(
+                                fill = colorScheme.surfaceContainerHighest,
+                                border = border,
+                                focusedBorder = colorScheme.tertiary,
+                            )
 
                         // The scale the layer is recorded at; a change re-records (re-runs this
                         // block), the per-frame zoom only ever scales the recording by a ratio.
-                        val recordedZoom = recordZoom
-                        val recordScale = fitScale * recordedZoom
-                        val safeRecordScale = recordScale.coerceAtLeast(0.0001f)
                         val layer = obtainGraphicsLayer()
-                        var layerLeft = 0f
-                        var layerTop = 0f
-                        var layerRecorded = false
-                        if (size.width > 0f && size.height > 0f && renderData.nodes.isNotEmpty()) {
-                            // World bounds of the boxes as drawn now (drag offsets included).
-                            var minX = Float.MAX_VALUE
-                            var minY = Float.MAX_VALUE
-                            var maxX = -Float.MAX_VALUE
-                            var maxY = -Float.MAX_VALUE
-                            renderData.nodes.forEach { renderNode ->
-                                val node = renderNode.node
-                                val offset = dragOffsets[node.id] ?: Offset.Zero
-                                minX = min(minX, node.x + offset.x)
-                                minY = min(minY, node.y + offset.y)
-                                maxX = max(maxX, node.x + node.width + offset.x)
-                                maxY = max(maxY, node.y + node.height + offset.y)
-                            }
-                            val pad = TOPOLOGY_LAYER_PADDING
-                            layerLeft = screenOrigin.x + (minX - graphCenter.x) * recordScale - pad
-                            layerTop = screenOrigin.y + (minY - graphCenter.y) * recordScale - pad
-                            val layerWidth =
-                                ceil((maxX - minX) * recordScale + 2f * pad)
-                                    .toInt()
-                                    .coerceAtLeast(1)
-                            val layerHeight =
-                                ceil((maxY - minY) * recordScale + 2f * pad)
-                                    .toInt()
-                                    .coerceAtLeast(1)
-                            layer.record(
+                        val recording =
+                            recordTopologyLayer(
                                 density = this,
                                 layoutDirection = layoutDirection,
-                                size = IntSize(layerWidth, layerHeight),
-                            ) {
-                                val corner = 8f * recordScale.coerceAtLeast(0.5f) / safeRecordScale
-                                withTransform({
-                                    translate(screenOrigin.x - layerLeft, screenOrigin.y - layerTop)
-                                    scale(recordScale, recordScale, pivot = Offset.Zero)
-                                    translate(-graphCenter.x, -graphCenter.y)
-                                }) {
-                                    val noDrags = dragOffsets.isEmpty()
-                                    val edgeStroke = max(1.5f, 2.5f * recordScale) / safeRecordScale
-                                    renderData.edges.forEachIndexed { index, edge ->
-                                        var start =
-                                            Offset(edgeEnds[index * 4], edgeEnds[index * 4 + 1])
-                                        var end =
-                                            Offset(edgeEnds[index * 4 + 2], edgeEnds[index * 4 + 3])
-                                        if (!noDrags) {
-                                            dragOffsets[renderData.nodes[edge.sourceIndex].node.id]
-                                                ?.let { start += it }
-                                            dragOffsets[renderData.nodes[edge.targetIndex].node.id]
-                                                ?.let { end += it }
-                                        }
-                                        drawLine(
-                                            color = edge.color,
-                                            start = start,
-                                            end = end,
-                                            strokeWidth = edgeStroke,
-                                        )
-                                    }
-                                    val boxStroke = max(1f, 1.5f * recordScale) / safeRecordScale
-                                    renderData.nodes.forEach { renderNode ->
-                                        val node = renderNode.node
-                                        val offset = if (noDrags) null else dragOffsets[node.id]
-                                        val topLeft =
-                                            Offset(
-                                                node.x + (offset?.x ?: 0f),
-                                                node.y + (offset?.y ?: 0f),
-                                            )
-                                        val nodeSize = Size(node.width, node.height)
-                                        drawRoundRect(
-                                            color = fill,
-                                            topLeft = topLeft,
-                                            size = nodeSize,
-                                            cornerRadius = CornerRadius(corner),
-                                        )
-                                        drawRoundRect(
-                                            color =
-                                                if (node.id == focusedNodeId) focusedBorder
-                                                else border,
-                                            topLeft = topLeft,
-                                            size = nodeSize,
-                                            cornerRadius = CornerRadius(corner),
-                                            style = Stroke(width = boxStroke),
-                                        )
-                                    }
-                                }
-                            }
-                            layerRecorded = true
-                        }
+                                size = size,
+                                layer = layer,
+                                renderData = renderData,
+                                edgeEnds = topologyEdgeEnds(renderData),
+                                dragOffsets = dragOffsets,
+                                palette = palette,
+                                focusedNodeId = focusedNodeId,
+                                fitScale = fitScale,
+                                recordedZoom = recordZoom,
+                            )
 
                         onDrawBehind {
                             val totalScale = fitScale * zoom
@@ -653,15 +565,8 @@ private fun TopologyGraphCanvas(
                             fun map(x: Float, y: Float): Offset =
                                 screenCenter + (Offset(x, y) - graphCenter) * totalScale
 
-                            if (layerRecorded) {
-                                val ratio = zoom / recordedZoom
-                                withTransform({
-                                    translate(screenCenter.x, screenCenter.y)
-                                    scale(ratio, ratio, pivot = Offset.Zero)
-                                    translate(layerLeft - screenOrigin.x, layerTop - screenOrigin.y)
-                                }) {
-                                    drawLayer(layer)
-                                }
+                            if (recording != null) {
+                                replayTopologyLayer(layer, recording, zoom, pan)
                             }
 
                             // Icons and labels keep their screen-space sizing rules, so they are
@@ -1171,7 +1076,7 @@ internal fun topologyZoomForScroll(
         )
     }
 
-private const val TOPOLOGY_LAYER_PADDING = 24f
+internal const val TOPOLOGY_LAYER_PADDING = 24f
 private const val TOPOLOGY_RERECORD_TOLERANCE = 0.05f
 private const val TOPOLOGY_OVERLAY_MARGIN = 300f
 private const val MIN_TOPOLOGY_ZOOM = 0.35f
