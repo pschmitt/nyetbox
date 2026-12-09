@@ -34,6 +34,12 @@ Follow-up to NBC-493's last unchecked limit: nothing can write one server's data
 - [x] Unit tests: `PendingEditSyncSwitchTest` (switch mid-pass: in-flight item lands in A's outbox and cache, pins all A, second item never sent, nothing in B, next pass on B proceeds; stale captured pass sends nothing; removed server keeps the row queued), `DirectoryRepositoryTest` (tagged requests and write to the original database after a switch, removed server keeps the old directory, closed database dropped, `createFieldDefinitions` pinned), `FileDownloadRevalidationTest` (HEAD and GET tagged). Existing fakes gained the new `server` parameters.
 - [ ] Not unit tested: `OfflineSyncRepository` itself (needs the concrete `CacheDatabaseManager` and a `Context`; its pass-level guard is the same `requireStillActive` / `staleOrNull` the tested repositories use), `SvgDiagramRepository`, `MediaUploadRepository`, `ChangeNotificationRepository` and `FileDownloadRepository`'s directory resolution (all need a `Context` / `SettingsRepository`; no mocking library in the project).
 
+- [x] Verified on the Zenfone 10 (release build of 49629ec): started a full sync on server A
+      (netbox.brkn.lol, step 5/10), switched to server B (unreachable 127.0.0.1:8080) mid-sync.
+      B's dashboard stayed empty (no stats, no recently viewed - nothing of A leaked), its own sync
+      failed with "Failed to connect"; switching back showed A intact (406 devices, 254 device
+      types, recently viewed) and a fresh sync on A succeeded. No crashes.
+
 Status: done, 2026-12-09 - compiled, unit tested and linted on the remote build host; not exercised on a physical device.
 
 ## NBC-496: settings out of the Keystore on the startup path
