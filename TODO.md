@@ -3,6 +3,21 @@
 Running backlog/changelog for Nyetbox. One `## NBC-N:` entry per feature or fix,
 numbered sequentially (never reuse or renumber an id). See `AGENTS.md` for the full convention.
 
+## NBC-496: settings out of the Keystore on the startup path
+
+Follow-up to NBC-491: the first frame still waited for the Keystore (`MasterKey` + AES-SIV/GCM key derivation) and a decrypt of every setting, because all of them lived in one `EncryptedSharedPreferences` file.
+
+- [x] Storage split (`data/repository/SettingsStorage.kt`): everything non-secret - theme mode/accent, per-object accents, gestures, nav bar and shortcut items, scanner prefs, offline mode, sync prefs and bookkeeping (timestamps, issues, summaries, change-notification cursor), print/backup/UI prefs, dashboard and sidebar layout, topology positions, the active profile id and the server profile metadata (id, name, base URL, cache names, a `hasToken` marker) - lives in a plain `SharedPreferences` file (`netbox_settings_plain`), read synchronously on the first frame. Only secrets stay in the existing `netbox_settings` `EncryptedSharedPreferences` file, opened lazily on first secret access.
+- [x] Secret keys (exactly these): `server_token:<profile id>` (one API token per server profile) and `scheduled_backup_password` (settings-backup passphrase). A plain `scheduled_backup_password_set` flag lets the UI show "passphrase set" without decrypting. Nothing else holds credential material (QR setup and settings backup are built from the repository at use time).
+- [x] One-time, crash-safe migration (`SettingsMigration`): (1) write `server_token:<id>` for every profile into the secret store, (2) copy every non-secret key into the plain store together with the `settings_split_version = 1` marker in a single `commit()`, (3) delete the migrated keys (including the old token-bearing `server_profiles`, `token`, `base_url`) from the secret store and set the marker to 2. A crash before (2) redoes everything from the untouched secret store; a crash between (2) and (3) leaves stale copies that the next warm-up removes. Only the first launch of an upgraded install (marker 0, old file present) blocks `SettingsRepository`'s construction on the Keystore; a fresh install never opens it at startup. The pre-1.2 single-server `base_url`/`token` keys are converted to the `legacy` profile by the migration (the runtime conversion is gone).
+- [x] `SettingsRepository` API unchanged. `isConfigured` is answered from the plain profile metadata (base URL + `hasToken`) until the tokens are decrypted. `serverProfiles`/`activeServer`/`credentials` hold blank tokens until the background warm-up (`NyetboxApp`, `SettingsRepository.warmUp()`) decrypts them; `.value` reads off the main thread (OkHttp interceptors, workers) wait for that decryption, main-thread reads never block and the flows update when the tokens arrive. Every profile mutation first waits for the tokens so a blank placeholder is never persisted. `serverProfilesWithTokens()` backs the settings backup, which still includes the same data as before.
+- [x] Unit tests (`SettingsStorageTest`, in-memory `FakeSharedPreferences` as the seam): key split and token isolation, idempotent migration, crash before/after the marker, fresh install never opens the secret store, legacy single-server keys, `isConfigured`/theme reads without opening the secret store, off-main token reads, `save`, `clear`.
+- [ ] Not measured yet; to be measured on the Zenfone 10 (cold start `am start -W`, versus the NBC-491 numbers).
+
+Upgrade risks: the migration runs once on the first launch of this version and needs the Keystore to work at that moment (same requirement as every launch before). Downgrading afterwards loses the settings the old version expects in the encrypted file. Interim main-thread reads of `credentials`/`serverProfiles` show a blank token for the first few hundred milliseconds of a cold start.
+
+Status: in progress, 2026-12-09 - compiled and unit tested on the remote build host; not exercised on a physical device.
+
 ## NBC-495: close the last string-resource exclusions
 
 Follow-up to NBC-487: the remaining intentional exclusions that could still reach the user.
@@ -63,7 +78,8 @@ Status: **done**, 2026-12-09 - verified on the Zenfone 10 (release build).
       store is built concurrently with Application/Activity creation and the main thread only
       waits for whatever remains); reverted the alternative.
 - [ ] Not unit tested: the store needs the Android Keystore (no JVM seam without restructuring
-      the class).
+      the class). Superseded by NBC-496, which moves the non-secret settings out of the
+      Keystore-backed store entirely (and adds the seam).
 
 Status: **done**, 2026-12-09 - compiled on the remote build host and measured on the Zenfone 10
 (see above).
