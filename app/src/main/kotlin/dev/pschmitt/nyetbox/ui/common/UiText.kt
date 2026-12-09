@@ -78,3 +78,38 @@ fun UiText.asString(): String {
     LocalConfiguration.current
     return resolve(LocalContext.current)
 }
+
+/**
+ * Implemented by exceptions raised in context-free code (codecs, interceptors, protocol helpers)
+ * whose failure can be shown to the user. The exception keeps its English technical `message` for
+ * logs and diagnostics; the display site resolves [userText] with [displayMessage].
+ */
+interface UserFacingError {
+    val userText: UiText
+}
+
+/** General-purpose [UserFacingError]: [detail] is the technical (log) message. */
+open class UserFacingException(
+    override val userText: UiText,
+    detail: String,
+    cause: Throwable? = null,
+) : Exception(detail, cause), UserFacingError {
+    constructor(
+        @StringRes id: Int,
+        detail: String,
+        vararg args: Any,
+    ) : this(UiText.of(id, *args), detail)
+}
+
+/**
+ * The text to show for this failure: the resolved [UserFacingError.userText] when it carries one,
+ * otherwise the throwable's own (server or platform provided) message.
+ */
+fun Throwable.displayMessage(resolver: TextResolver): String? =
+    (this as? UserFacingError)?.userText?.resolve(resolver) ?: message
+
+/** [displayMessage] as a deferred [UiText], for context-free code that reports failures. */
+fun Throwable.displayText(): UiText =
+    (this as? UserFacingError)?.userText ?: UiText.Raw(message.toString())
+
+fun Throwable.displayMessage(context: Context): String? = displayMessage(context.textResolver())

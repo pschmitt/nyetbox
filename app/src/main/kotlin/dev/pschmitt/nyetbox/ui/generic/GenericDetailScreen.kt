@@ -70,6 +70,7 @@ import dev.pschmitt.nyetbox.data.repository.CachedDocument
 import dev.pschmitt.nyetbox.data.repository.DeleteSubmission
 import dev.pschmitt.nyetbox.data.repository.RackFace
 import dev.pschmitt.nyetbox.data.repository.hiddenFieldObjectKey
+import dev.pschmitt.nyetbox.data.schema.Humanize
 import dev.pschmitt.nyetbox.ui.common.AppMessages
 import dev.pschmitt.nyetbox.ui.common.CommentCard
 import dev.pschmitt.nyetbox.ui.common.DeleteConfirmationDialog
@@ -557,7 +558,9 @@ fun GenericDetailScreen(
                                                                         >()
                                                                         .firstOrNull {
                                                                             it.label.equals(
-                                                                                "Asset tag",
+                                                                                Humanize.label(
+                                                                                    "asset_tag"
+                                                                                ),
                                                                                 ignoreCase = true,
                                                                             )
                                                                         }
@@ -570,7 +573,9 @@ fun GenericDetailScreen(
                                                                         >()
                                                                         .firstOrNull {
                                                                             it.label.equals(
-                                                                                "Serial",
+                                                                                Humanize.label(
+                                                                                    "serial"
+                                                                                ),
                                                                                 ignoreCase = true,
                                                                             )
                                                                         }

@@ -690,7 +690,7 @@ private fun bluetoothAdapter(context: Context): BluetoothAdapter? =
     context.getSystemService(BluetoothManager::class.java)?.adapter
 
 private fun printerFailureMessage(context: Context, printerName: String, error: Throwable): String {
-    val details = error.message.orEmpty()
+    val details = error.displayMessage(context).orEmpty()
     return when {
         details.contains("timeout", ignoreCase = true) ||
             details.contains("socket", ignoreCase = true) ||

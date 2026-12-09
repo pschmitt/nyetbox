@@ -3,6 +3,8 @@ package dev.pschmitt.nyetbox.printing
 import android.annotation.SuppressLint
 import android.bluetooth.BluetoothDevice
 import android.bluetooth.BluetoothSocket
+import dev.pschmitt.nyetbox.R
+import dev.pschmitt.nyetbox.ui.common.UserFacingException
 import java.io.InputStream
 import java.io.OutputStream
 import java.util.UUID
@@ -53,8 +55,13 @@ object BrotherPrinter {
                 output.writePacket(BrotherPtcBp.useCommandSetPtcBp())
                 output.writePacket(BrotherPtcBp.getStatus())
                 val initial = parseBrotherPrinterStatus(input.readExactly(32))
-                check(initial.isReady) {
-                    "Printer is not ready (error 0x${initial.errorFlags.toString(16)})"
+                if (!initial.isReady) {
+                    val code = initial.errorFlags.toString(16)
+                    throw UserFacingException(
+                        R.string.print_error_not_ready,
+                        "Printer is not ready (error 0x$code)",
+                        code,
+                    )
                 }
                 output.writePacket(
                     BrotherPtcBp.setPrintParameters(
@@ -122,7 +129,12 @@ object BrotherPrinter {
         var offset = 0
         while (offset < length) {
             val read = read(result, offset, length - offset)
-            check(read >= 0) { "Printer closed the connection while sending status" }
+            if (read < 0) {
+                throw UserFacingException(
+                    R.string.print_error_connection_closed,
+                    "Printer closed the connection while sending status",
+                )
+            }
             offset += read
         }
         return result

@@ -4,6 +4,8 @@ import android.content.Context
 import android.os.Build
 import androidx.core.content.edit
 import dev.pschmitt.nyetbox.BuildConfig
+import dev.pschmitt.nyetbox.R
+import dev.pschmitt.nyetbox.ui.common.TextResolver
 import java.io.PrintWriter
 import java.io.StringWriter
 import java.time.Instant
@@ -31,8 +33,19 @@ class CrashReportStore(context: Context) {
     }
 }
 
-/** Formats only diagnostic data and redacts the token forms used by Nyetbox. */
+/**
+ * Formats only diagnostic data and redacts the token forms used by Nyetbox.
+ *
+ * [format] runs inside the crash handler and therefore never touches resources: it stores the raw
+ * facts in a small line-oriented record ([RECORD_MARKER], `key=value` lines, a [BODY_SEPARATOR]
+ * line, then the sanitized stack trace). [display] turns such a record into the human-readable
+ * report, resolving the headings from resources when the report is shown, copied or shared. Reports
+ * saved as plain text by older versions have no marker and are displayed unchanged.
+ */
 object CrashReportFormatter {
+    internal const val RECORD_MARKER = "#nyetbox-crash-report/1"
+    private const val BODY_SEPARATOR = "---"
+
     private val netBoxToken = Regex("(?i)\\bnb[tp]_[A-Za-z0-9_-]+\\.[A-Za-z0-9_-]+\\b")
     private val authorizationHeader =
         Regex("(?i)(authorization\\s*[:=]\\s*(?:bearer|token)\\s+)[^\\s]+")
@@ -50,15 +63,54 @@ object CrashReportFormatter {
         val stackTrace =
             StringWriter().also { writer -> throwable.printStackTrace(PrintWriter(writer)) }
         return buildString {
-            appendLine("Nyetbox crash report")
-            appendLine("Time: $timestamp")
-            appendLine("Build: $versionName ($revision, $buildDate)")
-            appendLine("Device: $device")
-            appendLine("Thread: $threadName")
-            appendLine()
+            appendLine(RECORD_MARKER)
+            appendLine("time=${timestamp.oneLine()}")
+            appendLine("version=${versionName.oneLine()}")
+            appendLine("revision=${revision.oneLine()}")
+            appendLine("buildDate=${buildDate.oneLine()}")
+            appendLine("device=${device.oneLine()}")
+            appendLine("thread=${threadName.oneLine()}")
+            appendLine(BODY_SEPARATOR)
             appendLine(sanitize(stackTrace.toString()).trimEnd())
         }
     }
+
+    /** The report to show, copy or share: [record] with its headings resolved from resources. */
+    fun display(record: String, text: TextResolver): String {
+        if (!record.startsWith(RECORD_MARKER)) return record
+        val head = record.substringBefore("\n$BODY_SEPARATOR\n")
+        val stackTrace = record.substringAfter("\n$BODY_SEPARATOR\n", missingDelimiterValue = "")
+        val fields =
+            head
+                .lineSequence()
+                .drop(1)
+                .mapNotNull { line ->
+                    line
+                        .indexOf('=')
+                        .takeIf { it > 0 }
+                        ?.let { line.substring(0, it) to line.substring(it + 1) }
+                }
+                .toMap()
+        fun field(key: String) = fields[key].orEmpty()
+        return buildString {
+            appendLine(text.string(R.string.crash_report_title))
+            appendLine(text.string(R.string.crash_report_time, field("time")))
+            appendLine(
+                text.string(
+                    R.string.crash_report_build,
+                    field("version"),
+                    field("revision"),
+                    field("buildDate"),
+                )
+            )
+            appendLine(text.string(R.string.crash_report_device, field("device")))
+            appendLine(text.string(R.string.crash_report_thread, field("thread")))
+            appendLine()
+            appendLine(stackTrace.trimEnd())
+        }
+    }
+
+    private fun String.oneLine(): String = replace('\n', ' ').replace('\r', ' ')
 
     internal fun sanitize(value: String): String =
         value

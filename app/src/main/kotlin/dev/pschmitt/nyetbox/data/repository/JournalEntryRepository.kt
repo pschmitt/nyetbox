@@ -1,10 +1,12 @@
 package dev.pschmitt.nyetbox.data.repository
 
+import dev.pschmitt.nyetbox.R
 import dev.pschmitt.nyetbox.data.api.GenericNetBoxApi
 import dev.pschmitt.nyetbox.data.db.ActiveServerGuard
 import dev.pschmitt.nyetbox.data.db.NetBoxObjectEntity
 import dev.pschmitt.nyetbox.data.db.NoActiveServerGuard
 import dev.pschmitt.nyetbox.data.db.requireStillActive
+import dev.pschmitt.nyetbox.ui.common.UserFacingException
 import javax.inject.Inject
 import javax.inject.Singleton
 import kotlinx.coroutines.flow.Flow
@@ -83,7 +85,10 @@ constructor(
             else resolveAssignedObjectType(endpointPath) ?: inferredAssignedObjectType(endpointPath)
         if (assignedObjectType == null) {
             return Result.failure(
-                IllegalArgumentException("Couldn't resolve the item's content type")
+                UserFacingException(
+                    R.string.journal_error_no_content_type,
+                    "Couldn't resolve the item's content type",
+                )
             )
         }
         val body =

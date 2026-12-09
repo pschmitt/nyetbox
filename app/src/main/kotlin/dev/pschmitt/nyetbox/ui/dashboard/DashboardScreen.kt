@@ -98,6 +98,7 @@ import dev.pschmitt.nyetbox.data.db.NewsItemEntity
 import dev.pschmitt.nyetbox.data.db.ObjectChangeEntity
 import dev.pschmitt.nyetbox.data.db.RecentVisitEntity
 import dev.pschmitt.nyetbox.data.repository.SyncIssue
+import dev.pschmitt.nyetbox.data.schema.NetBoxEndpointCatalog
 import dev.pschmitt.nyetbox.sync.SyncProgress
 import dev.pschmitt.nyetbox.sync.notificationSubText
 import dev.pschmitt.nyetbox.ui.common.NetBoxBottomBar
@@ -460,7 +461,7 @@ fun DashboardScreen(
                                     if (orderedStatsList.isEmpty()) {
                                         EmptyHint(
                                             isRefreshing,
-                                            "No stats cached yet - pull to sync",
+                                            stringResource(R.string.dashboard_no_stats_cached),
                                         )
                                     } else {
                                         StatsRow(orderedStatsList, objectTypeAccents, onStatClick)
@@ -549,7 +550,10 @@ fun DashboardScreen(
                                             ExpandSectionButton(
                                                 expanded = recentVisitsExpanded,
                                                 collapsedLabel =
-                                                    "Show all ${recentVisits.size} recently viewed",
+                                                    stringResource(
+                                                        R.string.dashboard_show_all_recently_viewed,
+                                                        recentVisits.size,
+                                                    ),
                                                 onClick = {
                                                     recentVisitsExpanded = !recentVisitsExpanded
                                                 },
@@ -602,7 +606,7 @@ fun DashboardScreen(
                                     if (changelog.isEmpty()) {
                                         EmptyHint(
                                             isRefreshing,
-                                            "No changes cached yet - pull to sync",
+                                            stringResource(R.string.dashboard_no_changes_cached),
                                         )
                                     } else {
                                         changelog
@@ -653,7 +657,10 @@ fun DashboardScreen(
                                             ExpandSectionButton(
                                                 expanded = recentChangesExpanded,
                                                 collapsedLabel =
-                                                    "Show all ${changelog.size} changes",
+                                                    stringResource(
+                                                        R.string.dashboard_show_all_changes,
+                                                        changelog.size,
+                                                    ),
                                                 onClick = {
                                                     recentChangesExpanded = !recentChangesExpanded
                                                 },
@@ -934,7 +941,10 @@ private fun StatsCustomizeDialog(
                         Icon(
                             Icons.Default.DragHandle,
                             contentDescription =
-                                stringResource(R.string.dashboard_drag_to_reorder, candidate.label),
+                                stringResource(
+                                    R.string.dashboard_drag_to_reorder,
+                                    stringResource(candidate.labelRes),
+                                ),
                             modifier =
                                 Modifier.padding(end = 12.dp)
                                     .sectionReorderGesture(
@@ -951,7 +961,7 @@ private fun StatsCustomizeDialog(
                                 onToggleHidden(candidate.endpointPath, !visible)
                             },
                         )
-                        Text(candidate.label)
+                        Text(stringResource(candidate.labelRes))
                     }
                 }
             }
@@ -1074,6 +1084,7 @@ private fun StatsRow(
     Box {
         LazyRow(state = listState, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             items(stats, key = { it.endpointPath }) { stat ->
+                val statLabel = statLabel(stat)
                 StatTile(
                     stat,
                     typeColor =
@@ -1081,7 +1092,7 @@ private fun StatsRow(
                             stat.endpointPath,
                             objectTypeAccents[stat.endpointPath.trim('/')],
                         ),
-                    onClick = { onStatClick(stat.endpointPath, stat.label) },
+                    onClick = { onStatClick(stat.endpointPath, statLabel) },
                 )
             }
         }
@@ -1162,7 +1173,7 @@ private fun StatTile(
             Spacer(Modifier.height(8.dp))
             Text(stat.count.toString(), style = MaterialTheme.typography.headlineSmall)
             Text(
-                stat.label,
+                statLabel(stat),
                 style = MaterialTheme.typography.labelMedium,
                 textAlign = TextAlign.Center,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -1446,3 +1457,9 @@ private fun EmptyHint(isRefreshing: Boolean, idleText: String) {
  * entries) - just raw-ish ISO trimmed to the minute.
  */
 private fun formatTimestamp(iso: String): String = formatNetBoxDateTime(iso)
+
+/** The tile label: the catalog's resource for the endpoint, else the legacy cached text. */
+@Composable
+private fun statLabel(stat: DashboardStatEntity): String =
+    NetBoxEndpointCatalog.forPath(stat.endpointPath)?.let { stringResource(it.labelRes) }
+        ?: stat.label

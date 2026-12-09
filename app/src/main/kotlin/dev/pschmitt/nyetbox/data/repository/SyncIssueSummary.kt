@@ -1,5 +1,8 @@
 package dev.pschmitt.nyetbox.data.repository
 
+import dev.pschmitt.nyetbox.R
+import dev.pschmitt.nyetbox.ui.common.TextResolver
+
 private const val MAX_SYNC_REASON_LENGTH = 140
 
 /** The distinct, per-item failure reasons behind a raw multi-line sync diagnostic message. */
@@ -13,19 +16,23 @@ internal fun syncIssueReasons(message: String): List<String> =
         .toList()
 
 /** Turns verbose per-model sync diagnostics into one useful message for the UI. */
-internal fun summarizeSyncIssueMessage(message: String): String {
+internal fun summarizeSyncIssueMessage(message: String, text: TextResolver): String {
     val reasons = syncIssueReasons(message)
-    if (reasons.isEmpty()) return "Sync failed."
-    if (reasons.all(::isCancellation)) return "Sync was cancelled."
+    if (reasons.isEmpty()) return text.string(R.string.sync_summary_failed)
+    if (reasons.all(::isCancellation)) return text.string(R.string.sync_summary_cancelled)
 
     val primaryReason = reasons.first().trimEnd('.', ' ')
     val suffix =
         if (reasons.size > 1) {
-            " (+${reasons.size - 1} other issue${if (reasons.size == 2) "" else "s"})"
+            text.quantity(R.plurals.sync_summary_other_issues, reasons.size - 1, reasons.size - 1)
         } else {
             ""
         }
-    return "Sync failed: ${primaryReason.take(MAX_SYNC_REASON_LENGTH)}$suffix."
+    return text.string(
+        R.string.sync_summary_failed_reason,
+        primaryReason.take(MAX_SYNC_REASON_LENGTH),
+        suffix,
+    )
 }
 
 private fun extractSyncReason(line: String): String {

@@ -10,6 +10,8 @@ import dev.pschmitt.nyetbox.data.backup.SettingsBackupSettings
 import dev.pschmitt.nyetbox.data.schema.NetBoxEndpointCatalog
 import dev.pschmitt.nyetbox.data.schema.NetBoxRef
 import dev.pschmitt.nyetbox.data.topology.TopologyPosition
+import dev.pschmitt.nyetbox.ui.common.displayMessage
+import dev.pschmitt.nyetbox.ui.common.textResolver
 import java.util.UUID
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -718,7 +720,7 @@ class SettingsRepository @Inject constructor(@ApplicationContext private val con
 
     fun recordSyncIssue(error: Throwable) {
         recordSyncIssue(
-            error.message?.takeIf { it.isNotBlank() }
+            error.displayMessage(context)?.takeIf { it.isNotBlank() }
                 ?: error::class.simpleName?.takeIf { it.isNotBlank() }
                 ?: context.getString(R.string.settings_repo_sync_failed)
         )
@@ -727,7 +729,9 @@ class SettingsRepository @Inject constructor(@ApplicationContext private val con
     fun recordSyncIssue(message: String) {
         val issue =
             SyncIssue(
-                message = summarizeSyncIssueMessage(message).take(MAX_SYNC_MESSAGE_LENGTH),
+                message =
+                    summarizeSyncIssueMessage(message, context.textResolver())
+                        .take(MAX_SYNC_MESSAGE_LENGTH),
                 occurredAt = System.currentTimeMillis(),
                 details = message.take(MAX_SYNC_DETAILS_LENGTH),
             )
@@ -1415,7 +1419,11 @@ class SettingsRepository @Inject constructor(@ApplicationContext private val con
                     prefs.getString(KEY_SYNC_ISSUE_DETAILS, null)?.takeIf { it.isNotBlank() }
                 } else null
         return if (message != null && occurredAt > 0L) {
-            SyncIssue(summarizeSyncIssueMessage(message), occurredAt, details ?: message)
+            SyncIssue(
+                summarizeSyncIssueMessage(message, context.textResolver()),
+                occurredAt,
+                details ?: message,
+            )
         } else null
     }
 

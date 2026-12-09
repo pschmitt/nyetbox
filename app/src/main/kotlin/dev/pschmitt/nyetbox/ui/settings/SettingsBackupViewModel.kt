@@ -14,6 +14,7 @@ import dev.pschmitt.nyetbox.data.backup.SettingsBackupPasswordRequiredException
 import dev.pschmitt.nyetbox.data.backup.SettingsBackupWrongPasswordException
 import dev.pschmitt.nyetbox.data.repository.BackupFrequency
 import dev.pschmitt.nyetbox.data.repository.SettingsRepository
+import dev.pschmitt.nyetbox.ui.common.displayMessage
 import javax.inject.Inject
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -107,11 +108,13 @@ constructor(
     private fun Throwable.userMessage(): String =
         when (this) {
             is SettingsBackupWrongPasswordException ->
-                message ?: context.getString(R.string.settings_incorrect_backup_password)
+                displayMessage(context)
+                    ?: context.getString(R.string.settings_incorrect_backup_password)
             is SettingsBackupFormatException ->
-                message ?: context.getString(R.string.settings_invalid_settings_backup)
+                displayMessage(context)
+                    ?: context.getString(R.string.settings_invalid_settings_backup)
             else ->
-                message?.takeIf { it.isNotBlank() }
+                displayMessage(context)?.takeIf { it.isNotBlank() }
                     ?: context.getString(R.string.settings_could_not_process_the_settings)
         }
 }

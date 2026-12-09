@@ -9,7 +9,9 @@ import android.graphics.Typeface
 import androidx.core.graphics.createBitmap
 import androidx.core.graphics.get
 import androidx.core.graphics.set
+import dev.pschmitt.nyetbox.R
 import dev.pschmitt.nyetbox.qrsetup.QrBitmap
+import dev.pschmitt.nyetbox.ui.common.UserFacingException
 import kotlin.math.ceil
 
 data class BrotherLabelRaster(val bytes: ByteArray, val rasterLines: Int)
@@ -104,7 +106,12 @@ object BrotherLabelRenderer {
         vertical: Boolean,
         qrSize: Int,
     ): Bitmap {
-        require(objectUrl.isNotBlank()) { "A device URL is required for the label QR code" }
+        if (objectUrl.isBlank()) {
+            throw UserFacingException(
+                R.string.print_error_device_url_required,
+                "A device URL is required for the label QR code",
+            )
+        }
         require(qrSize in 16..LABEL_HEIGHT) {
             "QR size must be between 16 and $LABEL_HEIGHT pixels"
         }

@@ -1,5 +1,6 @@
 package dev.pschmitt.nyetbox.data.repository
 
+import dev.pschmitt.nyetbox.R
 import dev.pschmitt.nyetbox.data.api.GenericNetBoxApi
 import dev.pschmitt.nyetbox.data.db.ActiveServerGuard
 import dev.pschmitt.nyetbox.data.db.BookmarkDao
@@ -17,6 +18,7 @@ import dev.pschmitt.nyetbox.data.db.requireStillActive
 import dev.pschmitt.nyetbox.data.schema.NetBoxEndpointCatalog
 import dev.pschmitt.nyetbox.data.schema.jsonInt
 import dev.pschmitt.nyetbox.data.schema.jsonString
+import dev.pschmitt.nyetbox.ui.common.UserFacingException
 import javax.inject.Inject
 import javax.inject.Singleton
 import kotlinx.coroutines.CancellationException
@@ -68,7 +70,10 @@ constructor(
         // from the request's auth token.
         val userId =
             settingsRepository.currentUser.value?.id
-                ?: error("Couldn't resolve the current NetBox user")
+                ?: throw UserFacingException(
+                    R.string.dashboard_error_no_current_user,
+                    "Couldn't resolve the current NetBox user",
+                )
         val body =
             JsonObject(
                 mapOf(
@@ -196,13 +201,18 @@ constructor(
 
     suspend fun refreshStats(): Result<Int> = runCatching {
         val epoch = serverGuard.currentEpoch()
-        val entities = STAT_ENDPOINTS.mapNotNull { (endpointPath, label) ->
+        val entities = STAT_ENDPOINTS.mapNotNull { endpointPath ->
             runCatching { api.listObjects(endpointPath, mapOf("limit" to "1")).count }
                 // A stopped sync is not a stat that failed to load: let it propagate (NBC-465).
                 .onFailure { if (it is CancellationException) throw it }
                 .getOrNull()
                 ?.let { count ->
-                    DashboardStatEntity(endpointPath, label, count, System.currentTimeMillis())
+                    DashboardStatEntity(
+                        endpointPath,
+                        endpointPath,
+                        count,
+                        System.currentTimeMillis(),
+                    )
                 }
         }
         serverGuard.requireStillActive(epoch, "dashboard stats refresh")
@@ -237,7 +247,7 @@ constructor(
         // SettingsRepository.statsOrder/hiddenStats and DashboardOrdering.orderedStats - so all of
         // them need a cached count ready to show the moment a user opts one in, not just the four
         // that used to be hardcoded as the only choices.
-        val STAT_ENDPOINTS = NetBoxEndpointCatalog.coreModels.map { it.endpointPath to it.label }
+        val STAT_ENDPOINTS = NetBoxEndpointCatalog.coreModels.map { it.endpointPath }
     }
 }
 

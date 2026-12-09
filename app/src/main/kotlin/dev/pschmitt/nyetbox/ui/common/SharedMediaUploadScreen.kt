@@ -81,9 +81,12 @@ fun SharedMediaUploadScreen(
             modifier = Modifier.fillMaxSize().padding(padding).padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            NetBoxSectionHeader(Icons.Default.AttachFile, "Upload attachment")
+            NetBoxSectionHeader(
+                Icons.Default.AttachFile,
+                stringResource(R.string.shared_media_upload_attachment),
+            )
             Text(
-                "${filename?.takeIf(String::isNotBlank) ?: "Shared file"} → $targetLabel",
+                "${filename?.takeIf(String::isNotBlank) ?: stringResource(R.string.common_shared_file)} → $targetLabel",
                 style = MaterialTheme.typography.titleMedium,
             )
             SharedMediaPreview(

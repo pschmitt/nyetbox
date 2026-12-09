@@ -1,5 +1,6 @@
 package dev.pschmitt.nyetbox.data.repository
 
+import dev.pschmitt.nyetbox.ui.common.TestText
 import org.junit.Assert.assertEquals
 import org.junit.Test
 
@@ -15,7 +16,7 @@ class SyncIssueSummaryTest {
             """
                 .trimIndent()
 
-        assertEquals("Sync was cancelled.", summarizeSyncIssueMessage(message))
+        assertEquals("Sync was cancelled.", summarizeSyncIssueMessage(message, TestText))
     }
 
     @Test
@@ -29,7 +30,7 @@ class SyncIssueSummaryTest {
 
         assertEquals(
             "Sync failed: Read timed out (+1 other issue).",
-            summarizeSyncIssueMessage(message),
+            summarizeSyncIssueMessage(message, TestText),
         )
     }
 
@@ -37,7 +38,7 @@ class SyncIssueSummaryTest {
     fun `old persisted verbose message is shortened too`() {
         assertEquals(
             "Sync failed: Read timed out.",
-            summarizeSyncIssueMessage("Device sync: Read timed out"),
+            summarizeSyncIssueMessage("Device sync: Read timed out", TestText),
         )
     }
 }

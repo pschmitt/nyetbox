@@ -90,7 +90,7 @@ class PendingEditOutboxTest {
         assertTrue(rejected.errorMessage!!.contains("bad request body"))
         assertEquals(PendingEditEntity.CREATE_QUEUED, rejected.originalKind)
         assertFalse(repository.hasQueuedMutations())
-        assertTrue(reporter.drain().single().contains("rejected"))
+        assertTrue(reporter.drain(TestText).single().contains("rejected"))
 
         repository.syncPending()
         assertEquals("a rejected row must never be retried", 1, api.createCalls)

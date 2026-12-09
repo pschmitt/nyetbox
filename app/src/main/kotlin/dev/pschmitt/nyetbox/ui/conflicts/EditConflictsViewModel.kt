@@ -8,6 +8,7 @@ import dagger.hilt.android.qualifiers.ApplicationContext
 import dev.pschmitt.nyetbox.R
 import dev.pschmitt.nyetbox.data.db.PendingEditEntity
 import dev.pschmitt.nyetbox.data.repository.PendingEditRepository
+import dev.pschmitt.nyetbox.ui.common.displayMessage
 import dev.pschmitt.nyetbox.ui.generic.ConflictChoice
 import dev.pschmitt.nyetbox.ui.generic.ConflictField
 import dev.pschmitt.nyetbox.ui.generic.buildConflictFields
@@ -61,7 +62,7 @@ constructor(
                 }
                 .onFailure {
                     _errorMessage.value =
-                        it.message
+                        it.displayMessage(context)
                             ?: context.getString(R.string.conflicts_couldn_t_resolve_conflict)
                 }
             _isResolving.value = false

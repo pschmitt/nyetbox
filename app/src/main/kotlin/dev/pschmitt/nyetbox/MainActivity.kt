@@ -35,6 +35,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavController
 import androidx.navigation.compose.rememberNavController
 import dagger.hilt.android.AndroidEntryPoint
+import dev.pschmitt.nyetbox.crash.CrashReportFormatter
 import dev.pschmitt.nyetbox.crash.CrashReportStore
 import dev.pschmitt.nyetbox.data.repository.DeviceRepository
 import dev.pschmitt.nyetbox.data.repository.GestureAction
@@ -45,6 +46,7 @@ import dev.pschmitt.nyetbox.shortcuts.ShortcutSyncer
 import dev.pschmitt.nyetbox.sync.SyncNotifier
 import dev.pschmitt.nyetbox.sync.SyncScheduler
 import dev.pschmitt.nyetbox.ui.common.CrashReportDialog
+import dev.pschmitt.nyetbox.ui.common.textResolver
 import dev.pschmitt.nyetbox.ui.gestures.LocalActivePointerCount
 import dev.pschmitt.nyetbox.ui.gestures.trackActivePointerCount
 import dev.pschmitt.nyetbox.ui.gestures.withConfiguredGestures
@@ -307,7 +309,10 @@ class MainActivity : FragmentActivity() {
     private fun copyCrashReport(report: String) {
         getSystemService<ClipboardManager>()
             ?.setPrimaryClip(
-                ClipData.newPlainText(getString(R.string.main_crash_report_clip_label), report)
+                ClipData.newPlainText(
+                    getString(R.string.main_crash_report_clip_label),
+                    CrashReportFormatter.display(report, textResolver()),
+                )
             )
         Toast.makeText(this, getString(R.string.main_crash_report_copied), Toast.LENGTH_SHORT)
             .show()

@@ -33,6 +33,8 @@ import dev.pschmitt.nyetbox.data.repository.permanentHttpCode
 import dev.pschmitt.nyetbox.data.repository.rackElevationSvgCacheKey
 import dev.pschmitt.nyetbox.data.schema.NetBoxRef
 import dev.pschmitt.nyetbox.ui.common.UiText
+import dev.pschmitt.nyetbox.ui.common.displayMessage
+import dev.pschmitt.nyetbox.ui.common.textResolver
 import java.io.IOException
 import java.time.Instant
 import java.time.temporal.ChronoUnit
@@ -349,7 +351,7 @@ constructor(
             if (error is CancellationException) throw error
             failureCount.incrementAndGet()
             syncIssueReporter.report(
-                "$scope: ${error.message ?: error::class.simpleName ?: context.getString(R.string.sync_failed_fallback)}"
+                "$scope: ${error.displayMessage(context) ?: error::class.simpleName ?: context.getString(R.string.sync_failed_fallback)}"
             )
             if (error.isRetryableSyncFailure()) retryableFailure.compareAndSet(null, error)
         }
@@ -685,7 +687,7 @@ constructor(
                 warnings = permanentNotes.toList(),
             )
         }
-        val warnings = syncIssueReporter.drain()
+        val warnings = syncIssueReporter.drain(context.textResolver())
         if (
             result.exceptionOrNull() is CancellationException || !currentCoroutineContext().isActive
         ) {
@@ -702,7 +704,7 @@ constructor(
                 settingsRepository.recordSyncIssue(
                     buildString {
                         append(
-                            result.exceptionOrNull()?.message
+                            result.exceptionOrNull()?.displayMessage(context)
                                 ?: context.getString(R.string.sync_failed_message)
                         )
                         if (warnings.isNotEmpty()) {
@@ -732,7 +734,14 @@ constructor(
                 )
             },
             onFailure = { error ->
-                Result.failure(SyncPassException(error.message, warnings, isFullSyncPass, error))
+                Result.failure(
+                    SyncPassException(
+                        error.displayMessage(context),
+                        warnings,
+                        isFullSyncPass,
+                        error,
+                    )
+                )
             },
         )
     }
@@ -813,7 +822,8 @@ constructor(
             syncIssueReporter.report(
                 context.getString(
                     R.string.sync_image_attachments_failed,
-                    error.message ?: context.getString(R.string.sync_failed_fallback),
+                    error.displayMessage(context)
+                        ?: context.getString(R.string.sync_failed_fallback),
                 )
             )
         }
@@ -886,7 +896,7 @@ constructor(
                         context.getString(
                             R.string.sync_attachment_failed,
                             attachment.filename,
-                            error.message
+                            error.displayMessage(context)
                                 ?: context.getString(R.string.sync_download_failed_fallback),
                         )
                     )

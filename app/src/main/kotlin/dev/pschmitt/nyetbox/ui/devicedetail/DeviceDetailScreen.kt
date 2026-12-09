@@ -54,6 +54,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.Saver
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -228,7 +229,11 @@ fun DeviceDetailScreen(
     var journalEditorEntry by
         rememberSaveable(stateSaver = JournalEntryUiSaver) { mutableStateOf<JournalEntryUi?>(null) }
     var showHiddenFields by rememberSaveable { mutableStateOf(false) }
-    var fieldActionLabel by rememberSaveable { mutableStateOf<String?>(null) }
+    var fieldAction by
+        rememberSaveable(stateSaver = FieldActionTargetSaver) {
+            mutableStateOf<FieldActionTarget?>(null)
+        }
+    val statusLabel = stringResource(R.string.device_detail_status)
     val hiddenFieldsForDevice = hiddenFieldKeys.filter { it.startsWith("device/") }
     val isFieldVisible: (String) -> Boolean = { label ->
         showHiddenFields || hiddenFieldPreferenceKey("api/dcim/devices/", label) !in hiddenFieldKeys
@@ -646,14 +651,18 @@ fun DeviceDetailScreen(
                                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                                             )
                                         }
-                                        if (isFieldVisible("Status")) {
+                                        if (isFieldVisible("status")) {
                                             Spacer(Modifier.height(2.dp))
                                             Box(
                                                 modifier =
                                                     Modifier.combinedClickable(
                                                         onClick = {},
                                                         onLongClick = {
-                                                            fieldActionLabel = "Status"
+                                                            fieldAction =
+                                                                FieldActionTarget(
+                                                                    "status",
+                                                                    statusLabel,
+                                                                )
                                                         },
                                                     )
                                             ) {
@@ -761,7 +770,9 @@ fun DeviceDetailScreen(
                                                                 )
                                                             }
                                                         },
-                                                    onFieldLongPress = { fieldActionLabel = it },
+                                                    onFieldLongPress = {
+                                                        fieldAction = FieldActionTarget("site", it)
+                                                    },
                                                     modifier = Modifier.padding(vertical = 8.dp),
                                                 )
                                             }
@@ -784,7 +795,9 @@ fun DeviceDetailScreen(
                                                                 )
                                                             }
                                                         },
-                                                    onFieldLongPress = { fieldActionLabel = it },
+                                                    onFieldLongPress = {
+                                                        fieldAction = FieldActionTarget("rack", it)
+                                                    },
                                                     modifier = Modifier.padding(vertical = 8.dp),
                                                 )
                                             }
@@ -811,7 +824,10 @@ fun DeviceDetailScreen(
                                                             }
                                                         },
                                                     openIcon = Icons.Default.Visibility,
-                                                    onFieldLongPress = { fieldActionLabel = it },
+                                                    onFieldLongPress = {
+                                                        fieldAction =
+                                                            FieldActionTarget("position", it)
+                                                    },
                                                     modifier = Modifier.padding(vertical = 8.dp),
                                                 )
                                             }
@@ -822,7 +838,9 @@ fun DeviceDetailScreen(
                                                     label =
                                                         stringResource(R.string.device_detail_role),
                                                     value = value,
-                                                    onFieldLongPress = { fieldActionLabel = it },
+                                                    onFieldLongPress = {
+                                                        fieldAction = FieldActionTarget("role", it)
+                                                    },
                                                     modifier = Modifier.padding(vertical = 8.dp),
                                                 )
                                             }
@@ -851,7 +869,10 @@ fun DeviceDetailScreen(
                                                                 )
                                                             }
                                                         },
-                                                    onFieldLongPress = { fieldActionLabel = it },
+                                                    onFieldLongPress = {
+                                                        fieldAction =
+                                                            FieldActionTarget("manufacturer", it)
+                                                    },
                                                     modifier = Modifier.padding(vertical = 8.dp),
                                                 )
                                             }
@@ -876,7 +897,10 @@ fun DeviceDetailScreen(
                                                         deviceType?.id?.let { id ->
                                                             { onDeviceTypeClick(id, current.name) }
                                                         },
-                                                    onFieldLongPress = { fieldActionLabel = it },
+                                                    onFieldLongPress = {
+                                                        fieldAction =
+                                                            FieldActionTarget("device_type", it)
+                                                    },
                                                     modifier = Modifier.padding(vertical = 8.dp),
                                                 )
                                             }
@@ -891,7 +915,10 @@ fun DeviceDetailScreen(
                                                     value = value,
                                                     copyable = true,
                                                     onCopyValue = onCopyValue,
-                                                    onFieldLongPress = { fieldActionLabel = it },
+                                                    onFieldLongPress = {
+                                                        fieldAction =
+                                                            FieldActionTarget("serial", it)
+                                                    },
                                                     modifier = Modifier.padding(vertical = 8.dp),
                                                 )
                                             }
@@ -908,7 +935,10 @@ fun DeviceDetailScreen(
                                                     value = value,
                                                     copyable = true,
                                                     onCopyValue = onCopyValue,
-                                                    onFieldLongPress = { fieldActionLabel = it },
+                                                    onFieldLongPress = {
+                                                        fieldAction =
+                                                            FieldActionTarget("asset_tag", it)
+                                                    },
                                                     modifier = Modifier.padding(vertical = 8.dp),
                                                 )
                                             }
@@ -939,7 +969,10 @@ fun DeviceDetailScreen(
                                                                 )
                                                             }
                                                         },
-                                                    onFieldLongPress = { fieldActionLabel = it },
+                                                    onFieldLongPress = {
+                                                        fieldAction =
+                                                            FieldActionTarget("primary_ip", it)
+                                                    },
                                                     modifier = Modifier.padding(vertical = 8.dp),
                                                 )
                                             }
@@ -952,7 +985,10 @@ fun DeviceDetailScreen(
                                                     label =
                                                         stringResource(R.string.common_comments),
                                                     value = value,
-                                                    onFieldLongPress = { fieldActionLabel = it },
+                                                    onFieldLongPress = {
+                                                        fieldAction =
+                                                            FieldActionTarget("comments", it)
+                                                    },
                                                     modifier = Modifier.padding(vertical = 8.dp),
                                                 )
                                             }
@@ -973,7 +1009,7 @@ fun DeviceDetailScreen(
                             onImageClick = ::openImageViewer,
                             isDownloading = isDownloading,
                             onCopyValue = onCopyValue,
-                            onFieldLongPress = { fieldActionLabel = it },
+                            onFieldLongPress = { fieldAction = FieldActionTarget(it, it) },
                             onMatterPairingCode = { matterPairingCode = it },
                         )
                         item {
@@ -1132,30 +1168,30 @@ fun DeviceDetailScreen(
             },
         )
     }
-    fieldActionLabel?.let { label ->
+    fieldAction?.let { target ->
         FieldActionDialog(
-            fieldLabel = label,
-            fieldValue = deviceFieldActionValue(context, device, customFieldRows, label),
+            fieldLabel = target.label,
+            fieldValue = deviceFieldActionValue(context, device, customFieldRows, target),
             canEdit = true,
             onCopy = {
-                deviceFieldActionValue(context, device, customFieldRows, label)?.let {
-                    onCopyValue(label, it)
+                deviceFieldActionValue(context, device, customFieldRows, target)?.let {
+                    onCopyValue(target.label, it)
                 }
-                fieldActionLabel = null
+                fieldAction = null
             },
             onChangelog = {
-                fieldActionLabel = null
+                fieldAction = null
                 selectedTab = changelogTabIndex
             },
             onEdit = {
-                fieldActionLabel = null
-                onEditFieldClick(deviceEditFieldKey(label))
+                fieldAction = null
+                onEditFieldClick(deviceEditFieldKey(target.key))
             },
             onHide = {
-                viewModel.hideField(label)
-                fieldActionLabel = null
+                viewModel.hideField(target.key)
+                fieldAction = null
             },
-            onDismiss = { fieldActionLabel = null },
+            onDismiss = { fieldAction = null },
         )
     }
     imageAttachmentAction?.let { attachment ->
@@ -1181,29 +1217,42 @@ fun DeviceDetailScreen(
     }
 }
 
+/**
+ * A long-pressed device field. [key] is the stable identity (the hidden-field preference key
+ * segment of a built-in field such as `site`, or the server-provided label of a custom field);
+ * [label] is only the text to display.
+ */
+private data class FieldActionTarget(val key: String, val label: String)
+
+private val FieldActionTargetSaver =
+    Saver<FieldActionTarget?, List<String>>(
+        save = { target -> target?.let { listOf(it.key, it.label) } },
+        restore = { FieldActionTarget(it[0], it[1]) },
+    )
+
 private fun deviceFieldActionValue(
     context: Context,
     device: dev.pschmitt.nyetbox.data.db.DeviceEntity?,
     customFieldRows: List<FieldRow>,
-    label: String,
+    target: FieldActionTarget,
 ): String? {
     val current = device
     if (current == null)
-        return customFieldRows.firstOrNull { it.label == label }?.actionValue(context)
-    return when (label) {
-        "Status" -> current.statusLabel ?: current.statusValue
-        "Site" -> current.siteName
-        "Rack" -> current.rackName
-        "Position" -> current.position?.toString()
-        "Role" -> current.roleName
-        "Manufacturer" -> current.manufacturerName
-        "Device type",
-        "Model" -> current.deviceTypeModel
-        "Serial" -> current.serial
-        "Asset tag" -> current.assetTag
-        "Primary IP" -> current.primaryIp
-        "Comments" -> current.comments
-        else -> customFieldRows.firstOrNull { it.label == label }?.actionValue(context)
+        return customFieldRows.firstOrNull { it.label == target.label }?.actionValue(context)
+    return when (target.key) {
+        "status" -> current.statusLabel ?: current.statusValue
+        "site" -> current.siteName
+        "rack" -> current.rackName
+        "position" -> current.position?.toString()
+        "role" -> current.roleName
+        "manufacturer" -> current.manufacturerName
+        "device_type",
+        "model" -> current.deviceTypeModel
+        "serial" -> current.serial
+        "asset_tag" -> current.assetTag
+        "primary_ip" -> current.primaryIp
+        "comments" -> current.comments
+        else -> customFieldRows.firstOrNull { it.label == target.label }?.actionValue(context)
     }
 }
 
@@ -1232,13 +1281,11 @@ private fun visibleDeviceCustomFieldRows(
     }
 }
 
-private fun deviceEditFieldKey(label: String): String =
-    when (label) {
-        "Device type",
-        "Model" -> "device_type"
-        "Asset tag" -> "asset_tag"
-        "Primary IP" -> "primary_ip"
-        else -> label.replace(' ', '_').lowercase()
+private fun deviceEditFieldKey(key: String): String =
+    when (key) {
+        "device_type",
+        "model" -> "device_type"
+        else -> key.replace(' ', '_').lowercase()
     }
 
 @Composable
@@ -1329,6 +1376,8 @@ private fun LazyListScope.deviceRelatedObjectsItems(
         return
     }
     items(objects, key = { "related-${tab.endpointPath}-${it.id}" }) { objectEntity ->
+        val ipAddressLabel = stringResource(R.string.device_detail_ip_address)
+        val macAddressLabel = stringResource(R.string.device_detail_mac_address)
         val ipAddresses =
             if (tab.endpointPath == INTERFACES_TAB_ENDPOINT_PATH) {
                 interfaceIpAddresses[objectEntity.id].orEmpty()
@@ -1361,9 +1410,9 @@ private fun LazyListScope.deviceRelatedObjectsItems(
                                             Modifier.weight(1f).clickable { onIpClick(ipAddress) },
                                     )
                                     DetailTrailingActions(
-                                        copyLabel = "IP address",
-                                        onCopy = { onCopyValue("IP address", ipAddress.address) },
-                                        openLabel = "IP address",
+                                        copyLabel = ipAddressLabel,
+                                        onCopy = { onCopyValue(ipAddressLabel, ipAddress.address) },
+                                        openLabel = ipAddressLabel,
                                         onOpen = { onIpClick(ipAddress) },
                                     )
                                 }
@@ -1379,8 +1428,8 @@ private fun LazyListScope.deviceRelatedObjectsItems(
                                     )
                                     Text(macAddress, modifier = Modifier.weight(1f))
                                     DetailTrailingActions(
-                                        copyLabel = "MAC address",
-                                        onCopy = { onCopyValue("MAC address", macAddress) },
+                                        copyLabel = macAddressLabel,
+                                        onCopy = { onCopyValue(macAddressLabel, macAddress) },
                                     )
                                 }
                             }

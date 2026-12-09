@@ -22,6 +22,7 @@ import dev.pschmitt.nyetbox.data.repository.buildCreateBody
 import dev.pschmitt.nyetbox.data.repository.createChoiceSearchFields
 import dev.pschmitt.nyetbox.data.repository.fallbackCreateFieldDefinitions
 import dev.pschmitt.nyetbox.sync.SyncScheduler
+import dev.pschmitt.nyetbox.ui.common.displayMessage
 import dev.pschmitt.nyetbox.ui.common.textResolver
 import dev.pschmitt.nyetbox.ui.navigation.Route
 import javax.inject.Inject
@@ -116,7 +117,7 @@ constructor(
                         fallbackCreateFieldDefinitions(route.endpointPath, context.textResolver())
                     if (fallback.isEmpty()) {
                         _errorMessage.value =
-                            it.message
+                            it.displayMessage(context)
                                 ?: context.getString(R.string.generic_couldn_t_load_the_creation)
                     } else {
                         _errorMessage.value =
@@ -135,7 +136,7 @@ constructor(
     fun create() {
         if (_isSaving.value) return
         buildCreateBody(_fields.value, _values.value, context.textResolver())
-            .onFailure { _errorMessage.value = it.message }
+            .onFailure { _errorMessage.value = it.displayMessage(context) }
             .onSuccess { body ->
                 viewModelScope.launch {
                     _isSaving.value = true
@@ -186,7 +187,7 @@ constructor(
                         }
                         .onFailure {
                             _errorMessage.value =
-                                it.message
+                                it.displayMessage(context)
                                     ?: context.getString(
                                         R.string.generic_couldn_t_create,
                                         route.label,

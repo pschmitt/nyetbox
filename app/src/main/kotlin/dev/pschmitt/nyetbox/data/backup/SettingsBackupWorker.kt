@@ -8,7 +8,10 @@ import androidx.work.CoroutineWorker
 import androidx.work.WorkerParameters
 import dagger.assisted.Assisted
 import dagger.assisted.AssistedInject
+import dev.pschmitt.nyetbox.R
 import dev.pschmitt.nyetbox.data.repository.SettingsRepository
+import dev.pschmitt.nyetbox.ui.common.UserFacingException
+import dev.pschmitt.nyetbox.ui.common.displayMessage
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import timber.log.Timber
@@ -34,14 +37,19 @@ constructor(
                         folder,
                         "application/octet-stream",
                         settingsBackupFileName(),
-                    ) ?: error("Could not create a backup file in the selected directory")
+                    )
+                        ?: throw UserFacingException(
+                            R.string.backup_error_cannot_create_file,
+                            "Could not create a backup file in the selected directory",
+                        )
                 backupManager.write(fileUri, settingsRepository.scheduledBackupPassword())
                 settingsRepository.recordBackupSuccess()
                 Result.success()
             } catch (error: Exception) {
                 Timber.e(error, "Scheduled settings backup failed")
                 settingsRepository.recordBackupError(
-                    error.message?.takeIf { it.isNotBlank() } ?: "Could not create a backup"
+                    error.displayMessage(applicationContext)?.takeIf { it.isNotBlank() }
+                        ?: applicationContext.getString(R.string.backup_error_create_fallback)
                 )
                 Result.retry()
             }

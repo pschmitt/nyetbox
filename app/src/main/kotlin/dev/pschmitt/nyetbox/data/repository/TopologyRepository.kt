@@ -1,11 +1,13 @@
 package dev.pschmitt.nyetbox.data.repository
 
+import dev.pschmitt.nyetbox.R
 import dev.pschmitt.nyetbox.data.api.TopologyApi
 import dev.pschmitt.nyetbox.data.db.ActiveServerGuard
 import dev.pschmitt.nyetbox.data.db.NoActiveServerGuard
 import dev.pschmitt.nyetbox.data.db.requireStillActive
 import dev.pschmitt.nyetbox.data.topology.TopologyGraph
 import dev.pschmitt.nyetbox.data.topology.parseTopologyXml
+import dev.pschmitt.nyetbox.ui.common.UserFacingException
 import java.io.File
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -103,7 +105,12 @@ constructor(
             runCatching {
                 val epoch = serverGuard.currentEpoch()
                 val xml = api.export(EXPORT_URL).use { it.string() }
-                check(xml.contains("<mxfile")) { "Topology export was not valid draw.io XML" }
+                if (!xml.contains("<mxfile")) {
+                    throw UserFacingException(
+                        R.string.topology_error_invalid_export,
+                        "Topology export was not valid draw.io XML",
+                    )
+                }
                 val graph = parseTopologyXml(xml)
                 serverGuard.requireStillActive(epoch, "topology refresh")
                 val file =
