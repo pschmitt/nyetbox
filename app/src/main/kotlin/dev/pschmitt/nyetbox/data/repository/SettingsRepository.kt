@@ -288,14 +288,23 @@ enum class ThemeAccent(val storageKey: String, val label: String) {
 @Singleton
 class SettingsRepository @Inject constructor(@ApplicationContext context: Context) {
 
-    private val prefs =
-        EncryptedSharedPreferences.create(
-            context,
-            "netbox_settings",
-            MasterKey.Builder(context).setKeyScheme(MasterKey.KeyScheme.AES256_GCM).build(),
-            EncryptedSharedPreferences.PrefKeyEncryptionScheme.AES256_SIV,
-            EncryptedSharedPreferences.PrefValueEncryptionScheme.AES256_GCM,
-        )
+    // NBC-491: opening the Keystore-backed store (MasterKey + AES-SIV/GCM key derivation) and
+    // reading the ~60 keys below is slow. The store is opened lazily and thread-safely, and
+    // NyetboxApp warms this whole repository on Dispatchers.IO right at process start so it is
+    // built before the first screen needs it. Anything that injects it on Main before the warm-up
+    // finishes simply waits on Dagger's singleton lock until the background construction is done
+    // (a rare first-launch race that costs no more than building it inline would have); the key
+    // names and stored formats are unchanged.
+    private val prefs by
+        lazy(LazyThreadSafetyMode.SYNCHRONIZED) {
+            EncryptedSharedPreferences.create(
+                context,
+                "netbox_settings",
+                MasterKey.Builder(context).setKeyScheme(MasterKey.KeyScheme.AES256_GCM).build(),
+                EncryptedSharedPreferences.PrefKeyEncryptionScheme.AES256_SIV,
+                EncryptedSharedPreferences.PrefValueEncryptionScheme.AES256_GCM,
+            )
+        }
 
     private val settingsJson = Json { ignoreUnknownKeys = true }
 
