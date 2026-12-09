@@ -3,10 +3,11 @@ package dev.pschmitt.nyetbox.data.repository
 import dev.pschmitt.nyetbox.data.api.NetBoxApi
 import dev.pschmitt.nyetbox.data.api.dto.DeviceTypeDto
 import dev.pschmitt.nyetbox.data.db.ActiveServerGuard
+import dev.pschmitt.nyetbox.data.db.CacheDaos
 import dev.pschmitt.nyetbox.data.db.DeviceTypeDao
 import dev.pschmitt.nyetbox.data.db.DeviceTypeEntity
 import dev.pschmitt.nyetbox.data.db.NoActiveServerGuard
-import dev.pschmitt.nyetbox.data.db.requireStillActive
+import dev.pschmitt.nyetbox.data.db.dropIfClosed
 import javax.inject.Inject
 import javax.inject.Singleton
 import kotlinx.coroutines.flow.Flow
@@ -37,10 +38,11 @@ constructor(
         if (dao.getById(id) != null) Result.success(Unit) else refresh(id).map {}
 
     suspend fun refresh(id: Int): Result<DeviceTypeEntity> = runCatching {
-        val epoch = serverGuard.currentEpoch()
-        val entity = api.getDeviceType(id).toEntity()
-        serverGuard.requireStillActive(epoch, "refresh of device type $id")
-        dao.upsert(entity)
+        val server = serverGuard.capture()
+        val entity = api.getDeviceType(id, server = server.server).toEntity()
+        dropIfClosed("refresh of device type $id") {
+            server.dao(CacheDaos::deviceTypeDao, dao).upsert(entity)
+        }
         entity
     }
 }

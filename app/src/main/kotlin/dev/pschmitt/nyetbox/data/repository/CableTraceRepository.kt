@@ -4,8 +4,9 @@ import dev.pschmitt.nyetbox.data.api.GenericNetBoxApi
 import dev.pschmitt.nyetbox.data.db.ActiveServerGuard
 import dev.pschmitt.nyetbox.data.db.CableTraceDao
 import dev.pschmitt.nyetbox.data.db.CableTraceEntity
+import dev.pschmitt.nyetbox.data.db.CacheDaos
 import dev.pschmitt.nyetbox.data.db.NoActiveServerGuard
-import dev.pschmitt.nyetbox.data.db.requireStillActive
+import dev.pschmitt.nyetbox.data.db.dropIfClosed
 import dev.pschmitt.nyetbox.data.schema.NetBoxRef
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -39,8 +40,8 @@ constructor(
 
     /** Refreshes the cached trace while leaving the existing Room snapshot intact on failure. */
     suspend fun refresh(endpointPath: String, objectId: Int): Result<Int> = runCatching {
-        val epoch = serverGuard.currentEpoch()
-        val segments = api.getJsonArray("$endpointPath$objectId/trace/")
+        val server = serverGuard.capture()
+        val segments = api.getJsonArray("$endpointPath$objectId/trace/", server.server)
         val entities = segments.mapIndexedNotNull { index, element ->
             (element as? JsonArray)?.let {
                 CableTraceEntity(
@@ -52,9 +53,11 @@ constructor(
                 )
             }
         }
-        serverGuard.requireStillActive(epoch, "cable trace refresh")
-        dao.clear(endpointPath, objectId)
-        dao.upsertAll(entities)
+        dropIfClosed("cable trace refresh") {
+            val target = server.dao(CacheDaos::cableTraceDao, dao)
+            target.clear(endpointPath, objectId)
+            target.upsertAll(entities)
+        }
         entities.size
     }
 }

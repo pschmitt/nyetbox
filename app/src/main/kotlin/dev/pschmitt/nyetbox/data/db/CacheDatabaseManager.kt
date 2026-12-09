@@ -3,9 +3,9 @@ package dev.pschmitt.nyetbox.data.db
 import android.content.Context
 import androidx.room.Room
 import dagger.hilt.android.qualifiers.ApplicationContext
+import dev.pschmitt.nyetbox.data.api.ServerPin
 import dev.pschmitt.nyetbox.data.repository.ServerProfile
 import dev.pschmitt.nyetbox.data.repository.SettingsRepository
-import java.util.concurrent.atomic.AtomicLong
 import javax.inject.Inject
 import javax.inject.Singleton
 import kotlinx.coroutines.Dispatchers
@@ -43,18 +43,36 @@ constructor(
         )
     val activeDatabase: StateFlow<AppDatabase> = _activeDatabase.asStateFlow()
 
-    private val epoch = AtomicLong()
+    /**
+     * The active database and its epoch, published together so [capture] reads a consistent pair.
+     */
+    private class ActiveState(
+        val epoch: Long,
+        val database: AppDatabase,
+        val serverId: String?,
+    )
+
+    @Volatile
+    private var state =
+        ActiveState(0L, _activeDatabase.value, settingsRepository.activeServer.value?.id)
 
     /** Bumped every time [activeDatabase] is swapped to a different database (NBC-489). */
-    override fun currentEpoch(): Long = epoch.get()
+    override fun currentEpoch(): Long = state.epoch
 
-    private fun publishActive(database: AppDatabase) {
-        if (_activeDatabase.value !== database) {
-            // Bump first: a request that captured the old epoch must be rejected from the moment
-            // DAO calls can resolve the new database.
-            epoch.incrementAndGet()
-            _activeDatabase.value = database
-        }
+    /** The active database right now; the capturing request writes through it (NBC-493). */
+    override fun capture(): ActiveServerToken = state.let {
+        ActiveServerToken(it.epoch, it.database, it.serverId?.let(::ServerPin))
+    }
+
+    private fun publishActive(database: AppDatabase, serverId: String) {
+        // The server id is published with the database, so a capture never pairs one server's
+        // database with another's pin. Two profiles can share one database instance (the first
+        // profile adopts the unconfigured cache): then only the id changes, not the epoch.
+        val swapped = _activeDatabase.value !== database
+        state = ActiveState(if (swapped) state.epoch + 1 else state.epoch, database, serverId)
+        // Publish the state first: a request that captured the old one writes to the old
+        // database regardless, and one starting now must capture the new one.
+        if (swapped) _activeDatabase.value = database
     }
 
     /**
@@ -66,7 +84,7 @@ constructor(
     suspend fun switchTo(profile: ServerProfile, afterSwitch: () -> Unit = {}) {
         operationMutex.withLock {
             val database = withContext(Dispatchers.IO) { openDatabase(profile) }
-            publishActive(database)
+            publishActive(database, profile.id)
             afterSwitch()
         }
     }
@@ -86,7 +104,7 @@ constructor(
                 val wasActive = databases[profile.id]?.let { it === _activeDatabase.value } ?: false
                 deleteFiles(profile)
                 val fresh = openDatabase(profile)
-                if (wasActive) publishActive(fresh)
+                if (wasActive) publishActive(fresh, profile.id)
             }
         }
     }

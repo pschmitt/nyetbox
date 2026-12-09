@@ -3,8 +3,10 @@ package dev.pschmitt.nyetbox.data.repository
 import dev.pschmitt.nyetbox.R
 import dev.pschmitt.nyetbox.data.api.GenericNetBoxApi
 import dev.pschmitt.nyetbox.data.db.ActiveServerGuard
+import dev.pschmitt.nyetbox.data.db.ActiveServerToken
 import dev.pschmitt.nyetbox.data.db.BookmarkDao
 import dev.pschmitt.nyetbox.data.db.BookmarkEntity
+import dev.pschmitt.nyetbox.data.db.CacheDaos
 import dev.pschmitt.nyetbox.data.db.DashboardStatDao
 import dev.pschmitt.nyetbox.data.db.DashboardStatEntity
 import dev.pschmitt.nyetbox.data.db.NetBoxObjectDao
@@ -13,8 +15,7 @@ import dev.pschmitt.nyetbox.data.db.NewsItemEntity
 import dev.pschmitt.nyetbox.data.db.NoActiveServerGuard
 import dev.pschmitt.nyetbox.data.db.ObjectChangeDao
 import dev.pschmitt.nyetbox.data.db.ObjectChangeEntity
-import dev.pschmitt.nyetbox.data.db.ifStillActive
-import dev.pschmitt.nyetbox.data.db.requireStillActive
+import dev.pschmitt.nyetbox.data.db.dropIfClosed
 import dev.pschmitt.nyetbox.data.schema.NetBoxEndpointCatalog
 import dev.pschmitt.nyetbox.data.schema.jsonInt
 import dev.pschmitt.nyetbox.data.schema.jsonString
@@ -82,19 +83,21 @@ constructor(
                     "user" to JsonPrimitive(userId),
                 )
             )
-        val epoch = serverGuard.currentEpoch()
-        val created = api.createObject("api/extras/bookmarks/", body)
-        serverGuard.requireStillActive(epoch, "cache of created bookmark")
+        val server = serverGuard.capture()
+        val created = api.createObject("api/extras/bookmarks/", body, server.server)
         created.toBookmarkEntity(syncedAt = System.currentTimeMillis())?.let {
-            bookmarkDao.upsert(it)
+            dropIfClosed("cache of created bookmark") {
+                server.dao(CacheDaos::bookmarkDao, bookmarkDao).upsert(it)
+            }
         }
     }
 
     suspend fun removeBookmark(bookmarkId: Int): Result<Unit> = runCatching {
-        val epoch = serverGuard.currentEpoch()
-        api.deleteObject("api/extras/bookmarks/$bookmarkId/")
-        serverGuard.requireStillActive(epoch, "cache of deleted bookmark")
-        bookmarkDao.delete(bookmarkId)
+        val server = serverGuard.capture()
+        api.deleteObject("api/extras/bookmarks/$bookmarkId/", server.server)
+        dropIfClosed("cache of deleted bookmark") {
+            server.dao(CacheDaos::bookmarkDao, bookmarkDao).delete(bookmarkId)
+        }
     }
 
     fun observeChangelog(): Flow<List<ObjectChangeEntity>> = objectChangeDao.observeAll()
@@ -108,7 +111,7 @@ constructor(
     fun observeNews(): Flow<List<NewsItemEntity>> = newsRepository.observeLatest()
 
     suspend fun fetchObjectChange(id: Int): Result<JsonObject> = runCatching {
-        val epoch = serverGuard.currentEpoch()
+        val server = serverGuard.capture()
         val cached =
             netBoxObjectDao
                 .getById(OBJECT_CHANGE_CACHE_PATH, id)
@@ -118,9 +121,9 @@ constructor(
                 }
                 ?.takeIf(JsonObject::hasChangeSnapshots)
         cached
-            ?: api.getObject("$OBJECT_CHANGE_ENDPOINT$id/").also {
-                serverGuard.ifStillActive(epoch, "cache of object change $id") {
-                    cacheObjectChange(it)
+            ?: api.getObject("$OBJECT_CHANGE_ENDPOINT$id/", server.server).also {
+                dropIfClosed("cache of object change $id") {
+                    cacheObjectChange(it, server)
                 }
             }
     }
@@ -145,25 +148,28 @@ constructor(
     }
 
     suspend fun refreshBookmarks(): Result<Int> = runCatching {
-        val epoch = serverGuard.currentEpoch()
+        val server = serverGuard.capture()
         val page =
             api.listObjects(
                 "api/extras/bookmarks/",
                 mapOf("limit" to "50", "ordering" to "-created"),
+                server.server,
             )
         val entities =
             page.results.mapNotNull { it.toBookmarkEntity(syncedAt = System.currentTimeMillis()) }
-        serverGuard.requireStillActive(epoch, "bookmark refresh")
-        bookmarkDao.replaceAll(entities)
+        dropIfClosed("bookmark refresh") {
+            server.dao(CacheDaos::bookmarkDao, bookmarkDao).replaceAll(entities)
+        }
         entities.size
     }
 
     suspend fun refreshChangelog(): Result<Int> = runCatching {
-        val epoch = serverGuard.currentEpoch()
+        val server = serverGuard.capture()
         val page =
             api.listObjects(
                 "api/core/object-changes/",
                 mapOf("limit" to "25", "ordering" to "-time"),
+                server.server,
             )
         runCatching { changeNotificationRepository.process(page.results) }
             .onFailure { Timber.w(it, "Couldn't process NetBox change notifications") }
@@ -171,38 +177,46 @@ constructor(
             page.results.mapNotNull {
                 it.toObjectChangeEntity(syncedAt = System.currentTimeMillis())
             }
-        serverGuard.requireStillActive(epoch, "changelog refresh")
-        objectChangeDao.replaceAll(entities)
-        cacheObjectChangeDetails(page.results, epoch)
+        dropIfClosed("changelog refresh") {
+            server.dao(CacheDaos::objectChangeDao, objectChangeDao).replaceAll(entities)
+        }
+        cacheObjectChangeDetails(page.results, server)
         entities.size
     }
 
-    private suspend fun cacheObjectChangeDetails(summaries: List<JsonObject>, epoch: Long) {
+    private suspend fun cacheObjectChangeDetails(
+        summaries: List<JsonObject>,
+        server: ActiveServerToken,
+    ) {
         val details = summaries.mapNotNull { summary ->
             val id = summary.jsonInt("id") ?: return@mapNotNull null
             val detail =
                 if (summary.hasChangeSnapshots()) {
                     summary
                 } else {
-                    runCatching { api.getObject("$OBJECT_CHANGE_ENDPOINT$id/") }
+                    runCatching { api.getObject("$OBJECT_CHANGE_ENDPOINT$id/", server.server) }
                         .onFailure { Timber.w(it, "Couldn't cache object change %d", id) }
                         .getOrNull()
                 }
             detail?.takeIf(JsonObject::hasChangeSnapshots)?.toObjectChangeCacheEntity()
         }
-        serverGuard.ifStillActive(epoch, "cache of object change details") {
-            netBoxObjectDao.upsertAll(details)
+        dropIfClosed("cache of object change details") {
+            server.dao(CacheDaos::netBoxObjectDao, netBoxObjectDao).upsertAll(details)
         }
     }
 
-    private suspend fun cacheObjectChange(change: JsonObject) {
-        change.toObjectChangeCacheEntity()?.let { netBoxObjectDao.upsert(it) }
+    private suspend fun cacheObjectChange(change: JsonObject, server: ActiveServerToken) {
+        change.toObjectChangeCacheEntity()?.let {
+            server.dao(CacheDaos::netBoxObjectDao, netBoxObjectDao).upsert(it)
+        }
     }
 
     suspend fun refreshStats(): Result<Int> = runCatching {
-        val epoch = serverGuard.currentEpoch()
+        val server = serverGuard.capture()
         val entities = STAT_ENDPOINTS.mapNotNull { endpointPath ->
-            runCatching { api.listObjects(endpointPath, mapOf("limit" to "1")).count }
+            runCatching {
+                    api.listObjects(endpointPath, mapOf("limit" to "1"), server.server).count
+                }
                 // A stopped sync is not a stat that failed to load: let it propagate (NBC-465).
                 .onFailure { if (it is CancellationException) throw it }
                 .getOrNull()
@@ -215,8 +229,9 @@ constructor(
                     )
                 }
         }
-        serverGuard.requireStillActive(epoch, "dashboard stats refresh")
-        statDao.upsertAll(entities)
+        dropIfClosed("dashboard stats refresh") {
+            server.dao(CacheDaos::dashboardStatDao, statDao).upsertAll(entities)
+        }
         entities.size
     }
 

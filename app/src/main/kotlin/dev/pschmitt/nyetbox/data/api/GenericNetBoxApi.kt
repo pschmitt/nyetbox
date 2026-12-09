@@ -10,6 +10,7 @@ import retrofit2.http.HTTP
 import retrofit2.http.PATCH
 import retrofit2.http.POST
 import retrofit2.http.QueryMap
+import retrofit2.http.Tag
 import retrofit2.http.Url
 
 /**
@@ -35,18 +36,30 @@ interface GenericNetBoxApi {
     suspend fun listObjects(
         @Url url: String,
         @QueryMap query: Map<String, String>,
+        @Tag server: ServerPin? = null,
     ): PagedResponseDto<JsonObject>
 
-    @GET suspend fun getObject(@Url url: String): JsonObject
+    @GET suspend fun getObject(@Url url: String, @Tag server: ServerPin? = null): JsonObject
 
     @HTTP(method = "OPTIONS", hasBody = false)
     suspend fun getObjectOptions(@Url url: String): JsonObject
 
-    @PATCH suspend fun patchObject(@Url url: String, @Body body: JsonObject): JsonObject
+    @PATCH
+    suspend fun patchObject(
+        @Url url: String,
+        @Body body: JsonObject,
+        @Tag server: ServerPin? = null,
+    ): JsonObject
 
-    @POST suspend fun createObject(@Url url: String, @Body body: JsonObject): JsonObject
+    @POST
+    suspend fun createObject(
+        @Url url: String,
+        @Body body: JsonObject,
+        @Tag server: ServerPin? = null,
+    ): JsonObject
 
-    @HTTP(method = "DELETE", hasBody = false) suspend fun deleteObject(@Url url: String)
+    @HTTP(method = "DELETE", hasBody = false)
+    suspend fun deleteObject(@Url url: String, @Tag server: ServerPin? = null)
 
     /**
      * DRF's `OPTIONS` response for a ChoiceField enumerates its valid values - used to resolve the
@@ -62,7 +75,7 @@ interface GenericNetBoxApi {
      * single-object envelope, so neither [listObjects] nor [getObject] fits - see
      * [dev.pschmitt.nyetbox.data.repository.CableTraceRepository].
      */
-    @GET suspend fun getJsonArray(@Url url: String): JsonArray
+    @GET suspend fun getJsonArray(@Url url: String, @Tag server: ServerPin? = null): JsonArray
 
     /**
      * NetBox's rack-elevation and cable-trace endpoints also render an `image/svg+xml` diagram when

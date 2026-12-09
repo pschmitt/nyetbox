@@ -5,7 +5,6 @@ import dev.pschmitt.nyetbox.data.api.GenericNetBoxApi
 import dev.pschmitt.nyetbox.data.db.ActiveServerGuard
 import dev.pschmitt.nyetbox.data.db.NetBoxObjectEntity
 import dev.pschmitt.nyetbox.data.db.NoActiveServerGuard
-import dev.pschmitt.nyetbox.data.db.requireStillActive
 import dev.pschmitt.nyetbox.ui.common.UserFacingException
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -53,7 +52,7 @@ constructor(
     suspend fun fetchJournalEntries(endpointPath: String, objectId: Int): Result<List<JsonObject>> =
         runCatching {
             if (settingsRepository.offlineMode.value) return@runCatching emptyList()
-            val epoch = serverGuard.currentEpoch()
+            val server = serverGuard.capture()
             val assignedObjectType =
                 resolveAssignedObjectType(endpointPath)
                     ?: inferredAssignedObjectType(endpointPath)
@@ -65,11 +64,15 @@ constructor(
                         "assigned_object_id" to objectId.toString(),
                         "ordering" to "-created",
                     ),
+                    server.server,
                 )
                 .results
-                .also { serverGuard.requireStillActive(epoch, "journal refresh") }
                 .onEach {
-                    genericObjectRepository.cacheLocalObject(JOURNAL_ENTRY_ENDPOINT_PATH, it)
+                    genericObjectRepository.cacheLocalObject(
+                        JOURNAL_ENTRY_ENDPOINT_PATH,
+                        it,
+                        server,
+                    )
                 }
         }
 

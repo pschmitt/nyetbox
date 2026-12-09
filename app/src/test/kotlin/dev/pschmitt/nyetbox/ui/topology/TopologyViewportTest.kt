@@ -8,6 +8,7 @@ import dev.pschmitt.nyetbox.data.topology.TopologyEdge
 import dev.pschmitt.nyetbox.data.topology.TopologyGraph
 import dev.pschmitt.nyetbox.data.topology.TopologyNode
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -130,5 +131,15 @@ class TopologyViewportTest {
         assertEquals(edges.size, renderData.edges.size)
         assertTrue(renderData.edges.all { it.sourceIndex in nodes.indices })
         assertTrue(renderData.edges.all { it.targetIndex in nodes.indices })
+    }
+
+    @Test
+    fun pinchRerecordsOnlyOnceTheZoomDriftsPastTheTolerance() {
+        assertFalse(topologyNeedsRerecord(recordedZoom = 1f, liveZoom = 1f))
+        assertFalse(topologyNeedsRerecord(recordedZoom = 1f, liveZoom = 1.04f))
+        assertFalse(topologyNeedsRerecord(recordedZoom = 1f, liveZoom = 0.96f))
+        assertTrue(topologyNeedsRerecord(recordedZoom = 1f, liveZoom = 1.06f))
+        assertTrue(topologyNeedsRerecord(recordedZoom = 1f, liveZoom = 0.94f))
+        assertTrue(topologyNeedsRerecord(recordedZoom = 0f, liveZoom = 1f))
     }
 }

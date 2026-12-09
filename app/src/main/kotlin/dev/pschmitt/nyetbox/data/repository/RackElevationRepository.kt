@@ -4,10 +4,11 @@ import androidx.annotation.StringRes
 import dev.pschmitt.nyetbox.R
 import dev.pschmitt.nyetbox.data.api.GenericNetBoxApi
 import dev.pschmitt.nyetbox.data.db.ActiveServerGuard
+import dev.pschmitt.nyetbox.data.db.CacheDaos
 import dev.pschmitt.nyetbox.data.db.NoActiveServerGuard
 import dev.pschmitt.nyetbox.data.db.RackElevationDao
 import dev.pschmitt.nyetbox.data.db.RackElevationEntity
-import dev.pschmitt.nyetbox.data.db.requireStillActive
+import dev.pschmitt.nyetbox.data.db.dropIfClosed
 import javax.inject.Inject
 import javax.inject.Singleton
 import kotlinx.coroutines.flow.Flow
@@ -39,17 +40,20 @@ constructor(
 
     /** Refreshes one face while leaving the existing Room snapshot intact on failure. */
     suspend fun refresh(rackId: Int, face: RackFace): Result<Int> = runCatching {
-        val epoch = serverGuard.currentEpoch()
+        val server = serverGuard.capture()
         val slots =
             api.listObjects(
                     "api/dcim/racks/$rackId/elevation/",
                     mapOf("face" to face.apiValue, "limit" to "1000"),
+                    server.server,
                 )
                 .results
                 .mapNotNull { it.toRackElevationEntity(rackId, face.apiValue) }
-        serverGuard.requireStillActive(epoch, "rack elevation refresh")
-        dao.clear(rackId, face.apiValue)
-        dao.upsertAll(slots)
+        dropIfClosed("rack elevation refresh") {
+            val target = server.dao(CacheDaos::rackElevationDao, dao)
+            target.clear(rackId, face.apiValue)
+            target.upsertAll(slots)
+        }
         slots.size
     }
 }

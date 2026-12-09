@@ -238,10 +238,15 @@ constructor(
         }
 
     /** Stores a generated or API-exported artifact alongside durable attachments. */
-    suspend fun writeToPersistent(url: String, filename: String, content: String): Result<File> =
+    suspend fun writeToPersistent(
+        url: String,
+        filename: String,
+        content: String,
+        directory: File = persistentDirectory(),
+    ): Result<File> =
         withContext(Dispatchers.IO) {
             runCatching {
-                val target = persistentPath(url, filename)
+                val target = persistentPath(url, filename, directory)
                 target.parentFile?.mkdirs()
                 val temp = File(target.parentFile, "${target.name}.part")
                 temp.writeText(content)
@@ -274,14 +279,25 @@ constructor(
             }
         }
 
-    private fun persistentPath(url: String, filename: String): File {
+    /**
+     * The persistent directory of the server that is active right now. A caller that writes after a
+     * network request captures it before the request and passes it to [writeToPersistent], so the
+     * file lands in that server's namespace even if the user switched servers meanwhile (NBC-493).
+     */
+    fun activePersistentDirectory(): File = persistentDirectory()
+
+    private fun persistentPath(
+        url: String,
+        filename: String,
+        directory: File = persistentDirectory(),
+    ): File {
         val hash = persistentHash(url)
         val extension =
             filename
                 .substringAfterLast('.', "")
                 .takeIf { it.length in 1..10 && it.all(Char::isLetterOrDigit) }
                 ?.let { ".${it.lowercase()}" } ?: ""
-        return File(persistentDirectory(), "$hash$extension")
+        return File(directory, "$hash$extension")
     }
 
     /**

@@ -549,14 +549,15 @@ constructor(
 
     private suspend fun refreshOne(endpointPath: String, queryText: String, limitPerModel: Int) {
         try {
-            val epoch = serverGuard.currentEpoch()
+            val server = serverGuard.capture()
             val results =
                 api.listObjects(
                         endpointPath,
                         mapOf("q" to queryText, "limit" to limitPerModel.toString()),
+                        server.server,
                     )
                     .results
-            genericObjectRepository.cacheSearchResults(endpointPath, results, epoch)
+            genericObjectRepository.cacheSearchResults(endpointPath, results, server)
         } catch (cancelled: CancellationException) {
             throw cancelled
         } catch (error: Exception) {
