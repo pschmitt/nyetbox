@@ -214,7 +214,7 @@ constructor(
             createdAt = System.currentTimeMillis(),
             settings =
                 SettingsBackupSettings(
-                    serverProfiles = settingsRepository.serverProfiles.value,
+                    serverProfiles = settingsRepository.serverProfilesWithTokens(),
                     activeServerId = settingsRepository.activeServerId.value,
                     syncAttachmentsToDisk = settingsRepository.syncAttachmentsToDisk.value,
                     syncOnlyOnWifi = settingsRepository.syncOnlyOnWifi.value,

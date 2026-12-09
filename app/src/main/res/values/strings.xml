@@ -289,6 +289,7 @@
     <string name="settings_add_shortcut">Add shortcut</string>
     <string name="settings_allow_bluetooth_to_choose_a">Allow Bluetooth to choose a printer</string>
     <string name="settings_api_token">API token</string>
+    <string name="settings_api_token_loading">Loading token…</string>
     <string name="settings_appearance">Appearance</string>
     <string name="settings_appearance_interaction">Appearance &amp; Interaction</string>
     <string name="settings_background_sync_interval">Background sync interval</string>

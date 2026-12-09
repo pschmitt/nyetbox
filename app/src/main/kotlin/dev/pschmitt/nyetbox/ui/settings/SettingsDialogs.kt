@@ -212,18 +212,33 @@ internal fun ServerProfilesDialog(
     onDismiss: () -> Unit,
     updateWipesCache: (String, String) -> Boolean = { _, _ -> false },
     queuedMutationCount: suspend () -> Int = { 0 },
+    // Awaits the Keystore decryption of a profile's token (NBC-496); never a blank placeholder.
+    tokenFor: suspend (String) -> String = { id ->
+        profiles.firstOrNull { it.id == id }?.token.orEmpty()
+    },
 ) {
     var adding by remember { mutableStateOf(false) }
     var editingProfile by remember { mutableStateOf<ServerProfile?>(null) }
     var name by remember { mutableStateOf("") }
     var url by remember { mutableStateOf("") }
     var token by remember { mutableStateOf("") }
+    // The edit field is prefilled asynchronously; an untouched token is never written back
+    // (a blank update keeps the stored token), so saving while it still loads is harmless.
+    var tokenLoading by remember { mutableStateOf(false) }
+    var tokenEdited by remember { mutableStateOf(false) }
     var pendingRemoval by remember { mutableStateOf<ServerProfile?>(null) }
     var confirmingHostChange by remember { mutableStateOf(false) }
     var unsyncedChangeCount by remember { mutableIntStateOf(0) }
     // Saving a different host wipes this server's cache and outbox (NBC-466): warn up front and
     // require an explicit confirmation before the update is submitted (NBC-488).
     val wipesCache = editingProfile?.let { updateWipesCache(it.id, url) } == true
+    LaunchedEffect(editingProfile?.id) {
+        val id = editingProfile?.id ?: return@LaunchedEffect
+        tokenLoading = true
+        val stored = tokenFor(id)
+        if (!tokenEdited) token = stored
+        tokenLoading = false
+    }
     LaunchedEffect(wipesCache) {
         unsyncedChangeCount = if (wipesCache) queuedMutationCount() else 0
     }
@@ -264,7 +279,15 @@ internal fun ServerProfilesDialog(
                     Spacer(Modifier.height(8.dp))
                     OutlinedTextField(
                         value = token,
-                        onValueChange = { token = it },
+                        onValueChange = {
+                            token = it
+                            tokenEdited = true
+                        },
+                        enabled = !tokenLoading,
+                        supportingText =
+                            if (tokenLoading) {
+                                { Text(stringResource(R.string.settings_api_token_loading)) }
+                            } else null,
                         label = { Text(stringResource(R.string.settings_api_token)) },
                         leadingIcon = { Icon(Icons.Default.Key, contentDescription = null) },
                         singleLine = true,
@@ -310,7 +333,9 @@ internal fun ServerProfilesDialog(
                                             adding = false
                                             name = profile.displayName
                                             url = profile.baseUrl
-                                            token = profile.token
+                                            token = ""
+                                            tokenEdited = false
+                                            tokenLoading = true
                                         }
                                     ) {
                                         Icon(
@@ -344,6 +369,8 @@ internal fun ServerProfilesDialog(
                             name = ""
                             url = ""
                             token = ""
+                            tokenEdited = true
+                            tokenLoading = false
                         },
                         modifier = Modifier.fillMaxWidth(),
                     ) {
@@ -362,7 +389,12 @@ internal fun ServerProfilesDialog(
                             confirmingHostChange = true
                         } else {
                             editingProfile?.let { profile ->
-                                onUpdate(profile.id, url, token, name.takeIf { it.isNotBlank() })
+                                onUpdate(
+                                    profile.id,
+                                    url,
+                                    if (tokenEdited) token else "",
+                                    name.takeIf { it.isNotBlank() },
+                                )
                             } ?: onAdd(url, token, name.takeIf { it.isNotBlank() })
                             adding = false
                             editingProfile = null
@@ -371,7 +403,7 @@ internal fun ServerProfilesDialog(
                             token = ""
                         }
                     },
-                    enabled = url.isNotBlank() && token.isNotBlank(),
+                    enabled = url.isNotBlank() && token.isNotBlank() && !tokenLoading,
                 ) {
                     Text(
                         stringResource(
@@ -410,7 +442,12 @@ internal fun ServerProfilesDialog(
                     onClick = {
                         confirmingHostChange = false
                         editingProfile?.let { profile ->
-                            onUpdate(profile.id, url, token, name.takeIf { it.isNotBlank() })
+                            onUpdate(
+                                profile.id,
+                                url,
+                                if (tokenEdited) token else "",
+                                name.takeIf { it.isNotBlank() },
+                            )
                         }
                         adding = false
                         editingProfile = null

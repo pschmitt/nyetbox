@@ -1,9 +1,8 @@
 package dev.pschmitt.nyetbox.data.repository
 
 import android.content.Context
+import android.content.SharedPreferences
 import androidx.annotation.StringRes
-import androidx.security.crypto.EncryptedSharedPreferences
-import androidx.security.crypto.MasterKey
 import dagger.hilt.android.qualifiers.ApplicationContext
 import dev.pschmitt.nyetbox.R
 import dev.pschmitt.nyetbox.data.backup.SettingsBackupSettings
@@ -15,9 +14,12 @@ import dev.pschmitt.nyetbox.ui.common.textResolver
 import java.util.UUID
 import javax.inject.Inject
 import javax.inject.Singleton
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalForInheritanceCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.withContext
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 import timber.log.Timber
@@ -286,33 +288,40 @@ enum class ThemeAccent(val storageKey: String, @StringRes val labelRes: Int) {
 }
 
 /**
- * Base URL and API token, backed by [EncryptedSharedPreferences] (Android Keystore-tied, hence
- * `allowBackup=false` in the manifest - a restored backup couldn't decrypt these anyway).
+ * Application settings (NBC-496). Everything that is not a secret lives in a plain
+ * [SharedPreferences] file so the first frame never waits for the Android Keystore; only the API
+ * tokens (one per server profile) and the scheduled-backup passphrase stay in the
+ * [androidx.security.crypto.EncryptedSharedPreferences] store, which is opened lazily on the first
+ * secret access (warmed on a background thread by `NyetboxApp`). `allowBackup=false` in the
+ * manifest stays: a restored backup could not decrypt the secrets anyway.
+ *
+ * [serverProfiles], [activeServer] and [credentials] carry the tokens. Until they are decrypted
+ * they hold the profiles with a blank token: reads of `.value` off the main thread wait for the
+ * decryption (OkHttp interceptors, workers), reads on the main thread never block and are updated
+ * when the tokens arrive. [isConfigured] is answered from plain data alone.
  */
-// AndroidX Security Crypto currently deprecates this API without providing a replacement for
-// the same encrypted SharedPreferences migration path. Keep it until the library offers one;
-// the suppression makes this intentional compatibility boundary visible to the compiler.
-@Suppress("DEPRECATION", "UseKtx")
+@Suppress("UseKtx")
 @Singleton
-class SettingsRepository @Inject constructor(@ApplicationContext private val context: Context) {
+class SettingsRepository
+internal constructor(
+    private val context: Context,
+    private val storage: SettingsStorage,
+) {
+    @Inject
+    constructor(
+        @ApplicationContext context: Context
+    ) : this(context, SettingsStorage.create(context))
 
-    // NBC-491: opening the Keystore-backed store (MasterKey + AES-SIV/GCM key derivation) and
-    // reading the ~60 keys below is slow. The store is opened lazily and thread-safely, and
-    // NyetboxApp warms this whole repository on Dispatchers.IO right at process start so it is
-    // built before the first screen needs it. Anything that injects it on Main before the warm-up
-    // finishes simply waits on Dagger's singleton lock until the background construction is done
-    // (a rare first-launch race that costs no more than building it inline would have); the key
-    // names and stored formats are unchanged.
-    private val prefs by
-        lazy(LazyThreadSafetyMode.SYNCHRONIZED) {
-            EncryptedSharedPreferences.create(
-                context,
-                "netbox_settings",
-                MasterKey.Builder(context).setKeyScheme(MasterKey.KeyScheme.AES256_GCM).build(),
-                EncryptedSharedPreferences.PrefKeyEncryptionScheme.AES256_SIV,
-                EncryptedSharedPreferences.PrefValueEncryptionScheme.AES256_GCM,
-            )
-        }
+    private val prefs: SharedPreferences = storage.plain
+
+    // NBC-496: on the first launch of the upgraded app this copies the non-secret settings out of
+    // the Keystore-backed store (blocking, exactly once per install); afterwards it is a flag read.
+    init {
+        storage.ensureMigrated()
+    }
+
+    private val secretLock = Any()
+    @Volatile private var tokensLoaded = false
 
     private val settingsJson = Json { ignoreUnknownKeys = true }
 
@@ -321,17 +330,22 @@ class SettingsRepository @Inject constructor(@ApplicationContext private val con
         resetFullSyncTimestampsOnce()
     }
 
-    private val _serverProfiles = MutableStateFlow(loadServerProfiles())
-    val serverProfiles: StateFlow<List<ServerProfile>> = _serverProfiles.asStateFlow()
+    // Profile metadata (id, name, base URL, cache names) comes from the plain store; tokens are
+    // blank until [ensureTokensLoaded] fills them in from the secret store.
+    private val storedProfiles = decodeProfileMeta(prefs.getString(KEY_SERVER_PROFILE_META, null))
+
+    private val _serverProfiles = MutableStateFlow(storedProfiles.map { it.toProfile() })
+    val serverProfiles: StateFlow<List<ServerProfile>> =
+        TokenAwareStateFlow(_serverProfiles.asStateFlow())
 
     private val _activeServerId = MutableStateFlow(loadActiveServerId())
     val activeServerId: StateFlow<String?> = _activeServerId.asStateFlow()
 
     private val _activeServer = MutableStateFlow(activeServerProfile())
-    val activeServer: StateFlow<ServerProfile?> = _activeServer.asStateFlow()
+    val activeServer: StateFlow<ServerProfile?> = TokenAwareStateFlow(_activeServer.asStateFlow())
 
     private val _credentials = MutableStateFlow(loadCredentials())
-    val credentials: StateFlow<NetBoxCredentials> = _credentials.asStateFlow()
+    val credentials: StateFlow<NetBoxCredentials> = TokenAwareStateFlow(_credentials.asStateFlow())
 
     private val _currentUser = MutableStateFlow(loadCurrentUser())
     val currentUser: StateFlow<NetBoxUserIdentity?> = _currentUser.asStateFlow()
@@ -339,8 +353,89 @@ class SettingsRepository @Inject constructor(@ApplicationContext private val con
     private val _serverVersion = MutableStateFlow(loadServerVersion())
     val serverVersion: StateFlow<String?> = _serverVersion.asStateFlow()
 
+    // Answered from plain data so the first frame never needs the Keystore: the active profile has
+    // a base URL and, per its stored `hasToken` marker, a token. Once the tokens are decrypted the
+    // credentials themselves are authoritative.
+    private val activeProfileConfiguredInStore: Boolean = storedProfiles.let { stored ->
+        val profile = stored.firstOrNull { it.id == _activeServerId.value }
+        profile != null && profile.baseUrl.isNotBlank() && profile.hasToken
+    }
+
     val isConfigured: Boolean
-        get() = _credentials.value.isValid
+        get() = if (tokensLoaded) _credentials.value.isValid else activeProfileConfiguredInStore
+
+    /**
+     * Decrypts the API tokens (opening the Keystore-backed store) and publishes them in
+     * [serverProfiles], [activeServer] and [credentials]. Idempotent and thread-safe; called by the
+     * background warm-up, by every mutation of the profiles, and by `.value` reads off the main
+     * thread. Must not be called on the main thread by anything but a user action that has to write
+     * a secret anyway.
+     */
+    fun ensureTokensLoaded() {
+        if (tokensLoaded) return
+        synchronized(secretLock) {
+            if (tokensLoaded) return
+            val secure = storage.secure
+            _serverProfiles.value =
+                _serverProfiles.value.map {
+                    it.copy(token = secure.getString(serverTokenKey(it.id), null).orEmpty())
+                }
+            _activeServer.value = activeServerProfile()
+            _credentials.value = loadCredentials()
+            tokensLoaded = true
+            _tokensReady.value = true
+        }
+    }
+
+    private val _tokensReady = MutableStateFlow(false)
+
+    /**
+     * True once the API tokens are decrypted and published; UI shows a loading state until then.
+     */
+    val tokensReady: StateFlow<Boolean> = _tokensReady.asStateFlow()
+
+    /** Suspends (off the main thread) until the tokens are decrypted. */
+    suspend fun awaitTokens() {
+        if (!tokensLoaded) withContext(Dispatchers.IO) { ensureTokensLoaded() }
+    }
+
+    /** The stored token of [profileId], never a blank placeholder: awaits the decryption first. */
+    suspend fun tokenFor(profileId: String): String {
+        awaitTokens()
+        return _serverProfiles.value.firstOrNull { it.id == profileId }?.token.orEmpty()
+    }
+
+    /** The active credentials with their token, awaiting the decryption first. */
+    suspend fun awaitCredentials(): NetBoxCredentials {
+        awaitTokens()
+        return _credentials.value
+    }
+
+    /**
+     * Background warm-up: decrypts the tokens and finishes a half-done migration. Call off the main
+     * thread.
+     */
+    fun warmUp() {
+        storage.finishMigration()
+        ensureTokensLoaded()
+    }
+
+    /** All profiles including their tokens, waiting for the decryption if needed. */
+    fun serverProfilesWithTokens(): List<ServerProfile> {
+        ensureTokensLoaded()
+        return _serverProfiles.value
+    }
+
+    /** `.value` reads wait for the tokens off the main thread and never block on it. */
+    @OptIn(ExperimentalForInheritanceCoroutinesApi::class)
+    private inner class TokenAwareStateFlow<T>(private val delegate: StateFlow<T>) :
+        StateFlow<T> by delegate {
+        override val value: T
+            get() {
+                if (!tokensLoaded && !storage.isMainThread()) ensureTokensLoaded()
+                return delegate.value
+            }
+    }
 
     // Endpoint paths (e.g. "api/dcim/racks/") pinned to the top of the sidebar - user-configurable
     // via the star toggle on each model row. Defaults to just Devices, this app's original focus.
@@ -525,7 +620,7 @@ class SettingsRepository @Inject constructor(@ApplicationContext private val con
     val scheduledBackupFolderUri: StateFlow<String?> = _scheduledBackupFolderUri.asStateFlow()
 
     private val _scheduledBackupPasswordSet =
-        MutableStateFlow(prefs.contains(KEY_SCHEDULED_BACKUP_PASSWORD))
+        MutableStateFlow(prefs.getBoolean(KEY_SCHEDULED_BACKUP_PASSWORD_SET, false))
     val scheduledBackupPasswordSet: StateFlow<Boolean> = _scheduledBackupPasswordSet.asStateFlow()
 
     private val _lastBackupAt =
@@ -916,15 +1011,20 @@ class SettingsRepository @Inject constructor(@ApplicationContext private val con
     }
 
     fun setScheduledBackupPassword(password: String?) {
-        val editor = prefs.edit()
-        if (password.isNullOrEmpty()) editor.remove(KEY_SCHEDULED_BACKUP_PASSWORD)
-        else editor.putString(KEY_SCHEDULED_BACKUP_PASSWORD, password)
-        editor.apply()
+        val secureEditor = storage.secure.edit()
+        if (password.isNullOrEmpty()) secureEditor.remove(KEY_SCHEDULED_BACKUP_PASSWORD)
+        else secureEditor.putString(KEY_SCHEDULED_BACKUP_PASSWORD, password)
+        secureEditor.apply()
+        prefs
+            .edit()
+            .putBoolean(KEY_SCHEDULED_BACKUP_PASSWORD_SET, !password.isNullOrEmpty())
+            .apply()
         _scheduledBackupPasswordSet.value = !password.isNullOrEmpty()
     }
 
+    /** Opens the Keystore-backed store on first use: call off the main thread. */
     fun scheduledBackupPassword(): String? =
-        prefs.getString(KEY_SCHEDULED_BACKUP_PASSWORD, null)?.takeIf { it.isNotEmpty() }
+        storage.secure.getString(KEY_SCHEDULED_BACKUP_PASSWORD, null)?.takeIf { it.isNotEmpty() }
 
     fun recordBackupSuccess() {
         val timestamp = System.currentTimeMillis()
@@ -989,9 +1089,11 @@ class SettingsRepository @Inject constructor(@ApplicationContext private val con
     }
 
     fun save(baseUrl: String, token: String) {
+        ensureTokensLoaded()
         val normalizedBaseUrl = baseUrl.trim().trimEnd('/')
-        val trimmedToken = token.trim()
         val current = activeServerProfile()
+        // A blank token never overwrites the stored one (it can only be a not-yet-loaded value).
+        val trimmedToken = token.trim().ifBlank { current?.token.orEmpty() }
         val profile =
             current?.copy(baseUrl = normalizedBaseUrl, token = trimmedToken)
                 ?: newServerProfile(normalizedBaseUrl, trimmedToken)
@@ -1011,6 +1113,7 @@ class SettingsRepository @Inject constructor(@ApplicationContext private val con
 
     /** Adds a profile without activating it. The caller can validate, then call [switchServer]. */
     fun addServer(baseUrl: String, token: String, displayName: String? = null): ServerProfile {
+        ensureTokensLoaded()
         val normalizedBaseUrl = baseUrl.trim().trimEnd('/')
         val profile =
             newServerProfile(
@@ -1028,11 +1131,13 @@ class SettingsRepository @Inject constructor(@ApplicationContext private val con
         token: String,
         displayName: String?,
     ): ServerProfile? {
+        ensureTokensLoaded()
         val existing = _serverProfiles.value.firstOrNull { it.id == id } ?: return null
         val updated =
             existing.copy(
                 baseUrl = baseUrl.trim().trimEnd('/'),
-                token = token.trim(),
+                // Blank means "untouched": keep the stored token, never persist a placeholder.
+                token = token.trim().ifBlank { existing.token },
                 displayName =
                     displayName?.trim()?.takeIf { it.isNotBlank() } ?: existing.displayName,
             )
@@ -1047,6 +1152,7 @@ class SettingsRepository @Inject constructor(@ApplicationContext private val con
     }
 
     fun renameServer(id: String, displayName: String) {
+        ensureTokensLoaded()
         val normalized = displayName.trim().takeIf { it.isNotBlank() } ?: return
         persistServerProfiles(
             _serverProfiles.value.map { if (it.id == id) it.copy(displayName = normalized) else it }
@@ -1055,6 +1161,7 @@ class SettingsRepository @Inject constructor(@ApplicationContext private val con
 
     /** Selects the active profile while leaving every profile's Room/media cache untouched. */
     fun switchServer(id: String): ServerProfile? {
+        ensureTokensLoaded()
         val profile = _serverProfiles.value.firstOrNull { it.id == id } ?: return null
         if (_activeServerId.value == id) return profile
         prefs.edit().putString(KEY_ACTIVE_SERVER_ID, id).apply()
@@ -1071,6 +1178,7 @@ class SettingsRepository @Inject constructor(@ApplicationContext private val con
 
     /** Removes only the profile metadata. The cache is deleted by the caller after confirmation. */
     fun removeServer(id: String): ServerProfile? {
+        ensureTokensLoaded()
         val removed = _serverProfiles.value.firstOrNull { it.id == id } ?: return null
         val remaining = _serverProfiles.value.filterNot { it.id == id }
         persistServerProfiles(remaining)
@@ -1146,7 +1254,10 @@ class SettingsRepository @Inject constructor(@ApplicationContext private val con
     }
 
     fun clear() {
-        prefs.edit().clear().apply()
+        ensureTokensLoaded()
+        // The split marker must survive: without it the next launch would migrate again.
+        prefs.edit().clear().putInt(SettingsKeys.SPLIT_VERSION, SettingsMigration.CLEANED).apply()
+        storage.secure.edit().clear().apply()
         _serverProfiles.value = emptyList()
         _activeServerId.value = null
         _activeServer.value = null
@@ -1190,6 +1301,7 @@ class SettingsRepository @Inject constructor(@ApplicationContext private val con
 
     /** Restores only portable settings; Room databases and downloaded files are untouched. */
     fun restoreBackupSettings(settings: SettingsBackupSettings) {
+        ensureTokensLoaded()
         clear()
         if (settings.serverProfiles.isNotEmpty()) {
             val profiles = settings.serverProfiles.distinctBy { it.id }
@@ -1256,49 +1368,6 @@ class SettingsRepository @Inject constructor(@ApplicationContext private val con
         clearCurrentUser()
     }
 
-    private fun loadServerProfiles(): List<ServerProfile> {
-        val stored = prefs.getString(KEY_SERVER_PROFILES, null)
-        if (!stored.isNullOrBlank()) {
-            runCatching {
-                    settingsJson.decodeFromString(
-                        kotlinx.serialization.builtins.ListSerializer(ServerProfile.serializer()),
-                        stored,
-                    )
-                }
-                .getOrNull()
-                ?.takeIf { it.isNotEmpty() }
-                ?.let {
-                    return it
-                }
-        }
-
-        // Migrate the pre-1.2 single-server settings without touching its existing Room file.
-        val baseUrl = prefs.getString(KEY_BASE_URL, "").orEmpty().trim().trimEnd('/')
-        val token = prefs.getString(KEY_TOKEN, "").orEmpty().trim()
-        if (baseUrl.isBlank() || token.isBlank()) return emptyList()
-        val profile =
-            ServerProfile(
-                id = LEGACY_SERVER_ID,
-                displayName = displayNameFor(baseUrl),
-                baseUrl = baseUrl,
-                token = token,
-                cacheDatabaseName = LEGACY_DATABASE_NAME,
-                cacheNamespace = LEGACY_CACHE_NAMESPACE,
-            )
-        prefs
-            .edit()
-            .putString(
-                KEY_SERVER_PROFILES,
-                settingsJson.encodeToString(
-                    kotlinx.serialization.builtins.ListSerializer(ServerProfile.serializer()),
-                    listOf(profile),
-                ),
-            )
-            .putString(KEY_ACTIVE_SERVER_ID, profile.id)
-            .apply()
-        return listOf(profile)
-    }
-
     private fun loadActiveServerId(): String? {
         val stored = prefs.getString(KEY_ACTIVE_SERVER_ID, null)
         return _serverProfiles.value.firstOrNull { it.id == stored }?.id
@@ -1329,16 +1398,18 @@ class SettingsRepository @Inject constructor(@ApplicationContext private val con
     }
 
     private fun persistServerProfiles(profiles: List<ServerProfile>) {
-        prefs
-            .edit()
-            .putString(
-                KEY_SERVER_PROFILES,
-                settingsJson.encodeToString(
-                    kotlinx.serialization.builtins.ListSerializer(ServerProfile.serializer()),
-                    profiles,
-                ),
-            )
-            .apply()
+        ensureTokensLoaded()
+        // Tokens go to the secret store first, then the token-free metadata to the plain store.
+        val secureEditor = storage.secure.edit()
+        _serverProfiles.value
+            .filter { old -> profiles.none { it.id == old.id } }
+            .forEach { secureEditor.remove(serverTokenKey(it.id)) }
+        profiles.forEach {
+            if (it.token.isBlank()) secureEditor.remove(serverTokenKey(it.id))
+            else secureEditor.putString(serverTokenKey(it.id), it.token)
+        }
+        secureEditor.apply()
+        prefs.edit().putString(KEY_SERVER_PROFILE_META, encodeProfileMeta(profiles)).apply()
         _serverProfiles.value = profiles
         _activeServer.value = activeServerProfile()
     }
@@ -1676,13 +1747,11 @@ class SettingsRepository @Inject constructor(@ApplicationContext private val con
         }
 
     private companion object {
-        const val KEY_BASE_URL = "base_url"
-        const val KEY_TOKEN = "token"
-        const val KEY_SERVER_PROFILES = "server_profiles"
-        const val KEY_ACTIVE_SERVER_ID = "active_server_id"
-        const val LEGACY_SERVER_ID = "legacy"
-        const val LEGACY_DATABASE_NAME = "nyetbox.db"
-        const val LEGACY_CACHE_NAMESPACE = "legacy"
+        fun serverTokenKey(id: String) = SettingsKeys.serverTokenKey(id)
+
+        const val KEY_SERVER_PROFILE_META = SettingsKeys.SERVER_PROFILE_META
+        const val KEY_ACTIVE_SERVER_ID = SettingsKeys.ACTIVE_SERVER_ID
+        const val LEGACY_SERVER_ID = SettingsKeys.LEGACY_SERVER_ID
         const val KEY_CURRENT_USER_BASE_URL = "current_user_base_url"
         const val KEY_CURRENT_USER_NAME = "current_user_name"
         const val KEY_CURRENT_USER_FULL_NAME = "current_user_full_name"
@@ -1753,7 +1822,8 @@ class SettingsRepository @Inject constructor(@ApplicationContext private val con
         const val KEY_SCHEDULED_BACKUP_ENABLED = "scheduled_backup_enabled"
         const val KEY_SCHEDULED_BACKUP_FREQUENCY = "scheduled_backup_frequency"
         const val KEY_SCHEDULED_BACKUP_FOLDER_URI = "scheduled_backup_folder_uri"
-        const val KEY_SCHEDULED_BACKUP_PASSWORD = "scheduled_backup_password"
+        const val KEY_SCHEDULED_BACKUP_PASSWORD = SettingsKeys.SCHEDULED_BACKUP_PASSWORD
+        const val KEY_SCHEDULED_BACKUP_PASSWORD_SET = SettingsKeys.SCHEDULED_BACKUP_PASSWORD_SET
         const val KEY_LAST_BACKUP_AT = "last_backup_at"
         const val KEY_BACKUP_ERROR = "backup_error"
         val DEFAULT_HIDDEN_DASHBOARD_SECTIONS = setOf("news")
