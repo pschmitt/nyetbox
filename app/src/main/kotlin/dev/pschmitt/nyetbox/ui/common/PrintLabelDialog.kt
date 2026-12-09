@@ -404,8 +404,9 @@ fun PrintLabelDialog(
                                             Icon(Icons.Default.Bluetooth, contentDescription = null)
                                             Spacer(Modifier.width(4.dp))
                                             Text(
-                                                if (pairingAddress == option.address) "Pairing…"
-                                                else "Pair"
+                                                if (pairingAddress == option.address)
+                                                    stringResource(R.string.common_pairing)
+                                                else stringResource(R.string.common_pair)
                                             )
                                         }
                                     }

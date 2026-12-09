@@ -467,7 +467,9 @@ private fun TokenTrailingActions(
         IconButton(onClick = onToggleVisibility) {
             Icon(
                 if (tokenVisible) Icons.Default.VisibilityOff else Icons.Default.Visibility,
-                contentDescription = if (tokenVisible) "Hide token" else "Show token",
+                contentDescription =
+                    if (tokenVisible) stringResource(R.string.onboarding_hide_token)
+                    else stringResource(R.string.onboarding_show_token),
             )
         }
         IconButton(onClick = onPaste) {

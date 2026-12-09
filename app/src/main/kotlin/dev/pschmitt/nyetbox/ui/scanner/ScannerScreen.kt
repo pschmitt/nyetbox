@@ -456,7 +456,8 @@ private fun ScannerControls(
                     Icon(
                         if (torchOn) Icons.Default.FlashOn else Icons.Default.FlashOff,
                         contentDescription =
-                            if (torchOn) "Turn flashlight off" else "Turn flashlight on",
+                            if (torchOn) stringResource(R.string.scanner_turn_flashlight_off)
+                            else stringResource(R.string.scanner_turn_flashlight_on),
                     )
                 }
             }
@@ -465,7 +466,8 @@ private fun ScannerControls(
                     Icon(
                         Icons.Default.Cameraswitch,
                         contentDescription =
-                            if (showingFront) "Use rear camera" else "Use front camera",
+                            if (showingFront) stringResource(R.string.scanner_use_rear_camera)
+                            else stringResource(R.string.scanner_use_front_camera),
                     )
                 }
             }

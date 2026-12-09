@@ -335,7 +335,7 @@ private fun BackupSettingsContent(
                 supportingContent = {
                     Text(
                         state.scheduledBackupFolderUri?.let { "Directory selected" }
-                            ?: "Not configured"
+                            ?: stringResource(R.string.settings_not_configured)
                     )
                 },
                 trailingContent = {
@@ -440,8 +440,9 @@ private fun ConnectionSettingsContent(
                                     append(state.currentUser.summary)
                                     state.currentUser.email?.let { append(" · ").append(it) }
                                 }
-                            state.isLoadingCurrentUser -> "Checking NetBox credentials…"
-                            else -> "Not available from this API token"
+                            state.isLoadingCurrentUser ->
+                                stringResource(R.string.settings_checking_netbox_credentials)
+                            else -> stringResource(R.string.settings_not_available_from_this_api)
                         }
                     )
                 },
@@ -449,7 +450,9 @@ private fun ConnectionSettingsContent(
             SettingsListItem(
                 leadingContent = { Icon(Icons.Default.Info, contentDescription = null) },
                 headlineContent = { Text(stringResource(R.string.settings_netbox_version)) },
-                supportingContent = { Text(state.serverVersion ?: "Not available yet") },
+                supportingContent = {
+                    Text(state.serverVersion ?: stringResource(R.string.settings_not_available_yet))
+                },
             )
             SettingsListItem(
                 leadingContent = { Icon(Icons.Default.Key, contentDescription = null) },
@@ -457,7 +460,8 @@ private fun ConnectionSettingsContent(
                 supportingContent = {
                     Text(
                         when {
-                            state.credentials.token.isBlank() -> "Not configured"
+                            state.credentials.token.isBlank() ->
+                                stringResource(R.string.settings_not_configured)
                             state.tokenVisible -> state.credentials.token
                             else -> "••••••••••••"
                         }
@@ -475,7 +479,9 @@ private fun ConnectionSettingsContent(
                                 if (state.tokenVisible) Icons.Default.VisibilityOff
                                 else Icons.Default.Visibility,
                                 contentDescription =
-                                    if (state.tokenVisible) "Hide API token" else "Show API token",
+                                    if (state.tokenVisible)
+                                        stringResource(R.string.settings_hide_api_token)
+                                    else stringResource(R.string.settings_show_api_token),
                             )
                         }
                         IconButton(
@@ -846,7 +852,8 @@ private fun DisplaySettingsContent(
                 headlineContent = { Text(stringResource(R.string.settings_object_type_colors)) },
                 supportingContent = {
                     Text(
-                        if (state.objectTypeAccents.isEmpty()) "Automatic colors"
+                        if (state.objectTypeAccents.isEmpty())
+                            stringResource(R.string.settings_automatic_colors)
                         else "${state.objectTypeAccents.size} customized object types"
                     )
                 },
@@ -893,7 +900,8 @@ private fun DisplaySettingsContent(
                 headlineContent = { Text(stringResource(R.string.settings_pinned_item_types)) },
                 supportingContent = {
                     Text(
-                        if (state.pinnedModelPaths.isEmpty()) "No item types pinned"
+                        if (state.pinnedModelPaths.isEmpty())
+                            stringResource(R.string.settings_no_item_types_pinned)
                         else
                             "${state.pinnedModelPaths.size} pinned · Long-press an item type on Add to change this"
                     )
@@ -1381,7 +1389,9 @@ private fun AboutSettingsContent(serverVersion: String?, onShowLibraries: () -> 
             SettingsListItem(
                 leadingContent = { Icon(Icons.Default.Dns, contentDescription = null) },
                 headlineContent = { Text(stringResource(R.string.settings_netbox_version)) },
-                supportingContent = { Text(serverVersion ?: "Not available yet") },
+                supportingContent = {
+                    Text(serverVersion ?: stringResource(R.string.settings_not_available_yet))
+                },
             )
             SettingsListItem(
                 leadingContent = { Icon(Icons.Default.Description, contentDescription = null) },

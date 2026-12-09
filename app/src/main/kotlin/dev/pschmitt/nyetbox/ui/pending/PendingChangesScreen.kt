@@ -158,7 +158,10 @@ fun PendingChangesScreen(
                                         contentDescription =
                                             if (change.state == PendingEditEntity.REJECTED) {
                                                 "Discard this rejected change"
-                                            } else "Revert this change",
+                                            } else
+                                                stringResource(
+                                                    R.string.pending_revert_this_change_2
+                                                ),
                                     )
                                 }
                             },

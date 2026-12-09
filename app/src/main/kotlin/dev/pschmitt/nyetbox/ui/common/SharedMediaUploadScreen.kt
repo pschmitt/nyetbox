@@ -173,16 +173,18 @@ internal fun SharedMediaPreview(uri: Uri, mimeType: String?, filename: String?) 
         }
         Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Text(
-                if (isImage) "Image preview" else "Document preview",
+                if (isImage) stringResource(R.string.common_image_preview)
+                else stringResource(R.string.common_document_preview),
                 style = MaterialTheme.typography.labelLarge,
             )
             Text(
-                filename?.takeIf(String::isNotBlank) ?: "Shared file",
+                filename?.takeIf(String::isNotBlank) ?: stringResource(R.string.common_shared_file),
                 style = MaterialTheme.typography.bodyMedium,
                 maxLines = 2,
             )
             Text(
-                mimeType?.takeIf(String::isNotBlank) ?: "Preview unavailable",
+                mimeType?.takeIf(String::isNotBlank)
+                    ?: stringResource(R.string.common_preview_unavailable),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )

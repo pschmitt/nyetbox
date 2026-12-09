@@ -106,8 +106,9 @@ fun SettingsScreen(
                     headlineContent = { Text(stringResource(R.string.dashboard_offline_mode)) },
                     supportingContent = {
                         Text(
-                            if (offlineMode) "Network access is paused"
-                            else "Allow background network sync"
+                            if (offlineMode)
+                                stringResource(R.string.settings_network_access_is_paused)
+                            else stringResource(R.string.settings_allow_background_network_sync)
                         )
                     },
                 )

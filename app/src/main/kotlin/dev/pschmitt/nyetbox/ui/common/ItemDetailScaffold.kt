@@ -25,7 +25,9 @@ import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import dev.pschmitt.nyetbox.R
 
 /** Shared app-bar and Scaffold shell for generic and specialized item detail screens. */
 @Composable
@@ -66,7 +68,9 @@ fun ItemDetailTopBar(
             IconButton(onClick = if (isEditing) onCancelEditing else onBack) {
                 Icon(
                     if (isEditing) Icons.Default.Close else Icons.AutoMirrored.Filled.ArrowBack,
-                    contentDescription = if (isEditing) "Cancel" else "Back",
+                    contentDescription =
+                        if (isEditing) stringResource(R.string.common_cancel)
+                        else stringResource(R.string.common_back),
                 )
             }
         },

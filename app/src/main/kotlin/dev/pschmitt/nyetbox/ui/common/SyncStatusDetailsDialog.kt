@@ -136,7 +136,10 @@ fun SyncStatusDetailsDialog(
             TextButton(onClick = onSyncNow, enabled = !isSyncing) {
                 Icon(Icons.Default.Sync, contentDescription = null)
                 Spacer(Modifier.width(8.dp))
-                Text(if (isSyncing) "Syncing…" else "Sync now")
+                Text(
+                    if (isSyncing) stringResource(R.string.common_syncing)
+                    else stringResource(R.string.settings_sync_now)
+                )
             }
         },
     )

@@ -65,7 +65,7 @@ internal fun PrintingSettingsSection(
     val defaultPrinterLabel =
         settings.defaultPrinterName
             ?: settings.defaultPrinterAddress
-            ?: "No default printer selected"
+            ?: stringResource(R.string.settings_no_default_printer_selected)
     val previewText =
         if (settings.longLabel) {
             "Example device\nASSET-0001\nSN-EXAMPLE"

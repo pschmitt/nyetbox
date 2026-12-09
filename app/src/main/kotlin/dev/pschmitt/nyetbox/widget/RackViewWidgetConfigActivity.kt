@@ -426,7 +426,8 @@ private fun RackViewPreviewCard(
                     ) {
                         if (deviceId != null) {
                             Text(
-                                firstSlot.deviceDisplay ?: "Device #$deviceId",
+                                firstSlot.deviceDisplay
+                                    ?: stringResource(R.string.generic_device, deviceId),
                                 style = MaterialTheme.typography.labelSmall,
                                 color = Color(0xFF263238),
                                 maxLines = 1,

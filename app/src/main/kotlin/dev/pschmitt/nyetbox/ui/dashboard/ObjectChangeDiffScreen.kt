@@ -78,7 +78,7 @@ fun ObjectChangeDiffScreen(
         snackbarHost = { SnackbarHost(snackbarHostState) },
         topBar = {
             TopAppBar(
-                title = { Text(diff?.objectRepr ?: "Change") },
+                title = { Text(diff?.objectRepr ?: stringResource(R.string.dashboard_change)) },
                 navigationIcon = {
                     IconButton(onClick = onBack) {
                         Icon(

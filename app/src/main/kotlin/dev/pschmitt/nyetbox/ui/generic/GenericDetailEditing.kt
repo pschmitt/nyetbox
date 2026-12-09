@@ -601,7 +601,7 @@ internal fun EditMultiPickerField(
             .joinToString(", ") { it.label }
             .takeIf { it.isNotBlank() }
             ?: field.currentDisplay?.takeIf { it.isNotBlank() }
-            ?: "None"
+            ?: stringResource(R.string.generic_none)
     Column {
         Box(Modifier.fillMaxWidth()) {
             OutlinedTextField(
@@ -698,7 +698,9 @@ internal fun EditMultiPickerField(
                         if (filteredOptions.isEmpty()) {
                             item {
                                 Text(
-                                    if (options.isEmpty()) "No choices available" else "No matches",
+                                    if (options.isEmpty())
+                                        stringResource(R.string.generic_no_choices_available)
+                                    else stringResource(R.string.search_no_matches),
                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                                     modifier = Modifier.padding(24.dp),
                                 )
@@ -727,7 +729,7 @@ internal fun EditPickerField(
         options.firstOrNull { it.value == value }?.label
             ?: field.currentDisplay
             ?: value.takeIf { it.isNotBlank() }
-            ?: "None"
+            ?: stringResource(R.string.generic_none)
     Column {
         Box(Modifier.fillMaxWidth()) {
             OutlinedTextField(
@@ -822,7 +824,9 @@ internal fun EditPickerField(
                         if (filteredOptions.isEmpty()) {
                             item {
                                 Text(
-                                    if (options.isEmpty()) "No choices available" else "No matches",
+                                    if (options.isEmpty())
+                                        stringResource(R.string.generic_no_choices_available)
+                                    else stringResource(R.string.search_no_matches),
                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                                     modifier = Modifier.padding(24.dp),
                                 )

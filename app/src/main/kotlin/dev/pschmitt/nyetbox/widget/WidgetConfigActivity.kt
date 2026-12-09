@@ -474,9 +474,10 @@ private fun WidgetPreviewCard(
                     Text(
                         text =
                             when (content) {
-                                WidgetContent.Stats -> "Nyetbox"
-                                WidgetContent.Bookmarks -> "Bookmarks"
-                                WidgetContent.RecentChanges -> "Recent changes"
+                                WidgetContent.Stats -> stringResource(R.string.app_name)
+                                WidgetContent.Bookmarks -> stringResource(R.string.widget_bookmarks)
+                                WidgetContent.RecentChanges ->
+                                    stringResource(R.string.widget_recent_changes)
                             },
                         style = MaterialTheme.typography.titleSmall,
                     )
@@ -548,7 +549,9 @@ private fun PreviewStatsRow(offlineMode: Boolean, statusText: String, deviceCoun
     Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
         Column(modifier = Modifier.weight(1f)) {
             Text(
-                text = if (offlineMode) "Offline" else "Synced",
+                text =
+                    if (offlineMode) stringResource(R.string.widget_offline)
+                    else stringResource(R.string.widget_synced),
                 style = MaterialTheme.typography.bodyLarge,
             )
             Text(text = statusText, style = MaterialTheme.typography.bodySmall)

@@ -292,7 +292,9 @@ private fun BooleanValueSurfaceContent(
         ) {
             Icon(
                 if (row.value) Icons.Default.CheckCircle else Icons.Default.Close,
-                contentDescription = if (row.value) "Enabled" else "Disabled",
+                contentDescription =
+                    if (row.value) stringResource(R.string.generic_enabled)
+                    else stringResource(R.string.generic_disabled),
                 tint =
                     if (row.value) MaterialTheme.colorScheme.primary
                     else MaterialTheme.colorScheme.onSurfaceVariant,
@@ -302,7 +304,8 @@ private fun BooleanValueSurfaceContent(
             Column {
                 FieldLabel(row.label) { onFieldLongPress(row.label) }
                 Text(
-                    if (row.value) "Enabled" else "Disabled",
+                    if (row.value) stringResource(R.string.generic_enabled)
+                    else stringResource(R.string.generic_disabled),
                     style = MaterialTheme.typography.bodyLarge,
                     color =
                         if (row.value) MaterialTheme.colorScheme.onPrimaryContainer
@@ -329,7 +332,9 @@ private fun BooleanPlainContent(
         Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
             Icon(
                 if (row.value) Icons.Default.CheckCircle else Icons.Default.Close,
-                contentDescription = if (row.value) "Enabled" else "Disabled",
+                contentDescription =
+                    if (row.value) stringResource(R.string.generic_enabled)
+                    else stringResource(R.string.generic_disabled),
                 tint =
                     if (row.value) MaterialTheme.colorScheme.primary
                     else MaterialTheme.colorScheme.onSurfaceVariant,
@@ -337,7 +342,8 @@ private fun BooleanPlainContent(
             )
             Spacer(Modifier.width(6.dp))
             Text(
-                if (row.value) "Enabled" else "Disabled",
+                if (row.value) stringResource(R.string.generic_enabled)
+                else stringResource(R.string.generic_disabled),
                 style = MaterialTheme.typography.bodyLarge,
             )
         }

@@ -20,8 +20,10 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import dev.pschmitt.nyetbox.R
 
 /** Bottom list padding so the last row can scroll clear of the floating action button. */
 private val FabClearance = 88.dp
@@ -89,7 +91,11 @@ fun <T> SearchableRefreshableList(
                                 Text(
                                     when {
                                         isRefreshing -> loadingText
-                                        query.isNotBlank() -> "No matches for “${query.trim()}”"
+                                        query.isNotBlank() ->
+                                            stringResource(
+                                                R.string.common_no_matches_for,
+                                                query.trim(),
+                                            )
                                         else -> emptyText
                                     },
                                     color = MaterialTheme.colorScheme.onSurfaceVariant,

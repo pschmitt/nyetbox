@@ -366,7 +366,10 @@ fun DashboardScreen(
                                         Text(
                                             lastSuccessfulSyncAt?.let { timestamp ->
                                                 "Last sync: ${formatNetBoxDateTime(java.time.Instant.ofEpochMilli(timestamp).toString())}"
-                                            } ?: "Last sync: not completed yet",
+                                            }
+                                                ?: stringResource(
+                                                    R.string.dashboard_last_sync_not_completed_yet
+                                                ),
                                             style = MaterialTheme.typography.bodySmall,
                                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                                         )
@@ -787,7 +790,8 @@ private fun DashboardSectionHeader(
             IconButton(onClick = onCustomize) {
                 Icon(
                     Icons.Default.Tune,
-                    contentDescription = stringResource(R.string.dashboard_customize, section.title),
+                    contentDescription =
+                        stringResource(R.string.dashboard_customize, section.title),
                 )
             }
         }
@@ -840,7 +844,7 @@ private fun InitialSyncOverlay(syncProgress: SyncProgress?) {
                 Spacer(Modifier.height(8.dp))
                 Text(
                     syncProgress?.message
-                        ?: "Fetching your inventory for the first time - this only happens once.",
+                        ?: stringResource(R.string.dashboard_fetching_your_inventory_for_the),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     textAlign = TextAlign.Center,
@@ -967,7 +971,7 @@ private fun ExpandSectionButton(
             contentDescription = null,
         )
         Spacer(Modifier.width(8.dp))
-        Text(if (expanded) "Show less" else collapsedLabel)
+        Text(if (expanded) stringResource(R.string.dashboard_show_less) else collapsedLabel)
     }
 }
 
@@ -1380,7 +1384,7 @@ private fun ChangeRow(
 @Composable
 private fun EmptyHint(isRefreshing: Boolean, idleText: String) {
     Text(
-        if (isRefreshing) "Loading…" else idleText,
+        if (isRefreshing) stringResource(R.string.dashboard_loading) else idleText,
         color = MaterialTheme.colorScheme.onSurfaceVariant,
         modifier = Modifier.padding(vertical = 8.dp),
     )

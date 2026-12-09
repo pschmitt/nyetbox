@@ -174,7 +174,8 @@ private fun RackFaceOverview(
                                     )
                                     Spacer(Modifier.width(8.dp))
                                     Text(
-                                        firstSlot.deviceDisplay ?: "Device #$deviceId",
+                                        firstSlot.deviceDisplay
+                                            ?: stringResource(R.string.generic_device, deviceId),
                                         style = MaterialTheme.typography.labelMedium,
                                         color = MaterialTheme.colorScheme.onSurface,
                                         maxLines = 2,

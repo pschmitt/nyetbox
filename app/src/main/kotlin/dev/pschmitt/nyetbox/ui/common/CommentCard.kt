@@ -25,9 +25,11 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.mikepenz.markdown.m3.Markdown
 import com.mikepenz.markdown.m3.markdownTypography
+import dev.pschmitt.nyetbox.R
 
 private const val COLLAPSIBLE_COMMENT_MAX_LINES = 12
 private const val COLLAPSIBLE_COMMENT_MIN_CHARACTERS = 800
@@ -108,7 +110,10 @@ fun CollapsibleCommentCard(content: String, modifier: Modifier = Modifier) {
                     if (expanded) Icons.Default.ExpandLess else Icons.Default.ExpandMore,
                     contentDescription = null,
                 )
-                Text(if (expanded) "Collapse" else "Show more")
+                Text(
+                    if (expanded) stringResource(R.string.common_collapse)
+                    else stringResource(R.string.common_show_more)
+                )
             }
         }
     }

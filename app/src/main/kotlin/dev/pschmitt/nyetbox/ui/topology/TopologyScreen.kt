@@ -238,7 +238,10 @@ fun TopologyScreen(
                                     tint = MaterialTheme.colorScheme.onSurfaceVariant,
                                 )
                                 Text(
-                                    state.errorMessage ?: "No topology export is cached yet",
+                                    state.errorMessage
+                                        ?: stringResource(
+                                            R.string.topology_no_topology_export_is_cached
+                                        ),
                                     modifier = Modifier.padding(top = 12.dp),
                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 )
@@ -801,8 +804,9 @@ private fun TopologyDeviceSearchSheet(
                 if (devices.isEmpty()) {
                     item {
                         Text(
-                            if (query.isBlank()) "No device nodes are cached"
-                            else "No matching device nodes",
+                            if (query.isBlank())
+                                stringResource(R.string.topology_no_device_nodes_are_cached)
+                            else stringResource(R.string.topology_no_matching_device_nodes),
                             fontStyle = androidx.compose.ui.text.font.FontStyle.Italic,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                             modifier = Modifier.padding(vertical = 24.dp),

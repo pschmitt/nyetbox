@@ -158,7 +158,10 @@ fun SyncDiagnosticsScreen(
                     ) {
                         Icon(Icons.Default.Sync, contentDescription = null)
                         Spacer(Modifier.width(8.dp))
-                        Text(if (overview.isSyncing) "Syncing…" else "Sync now")
+                        Text(
+                            if (overview.isSyncing) stringResource(R.string.common_syncing)
+                            else stringResource(R.string.settings_sync_now)
+                        )
                     }
                     OutlinedButton(
                         onClick = {
@@ -180,8 +183,13 @@ fun SyncDiagnosticsScreen(
                     icon = { Icon(Icons.Default.History, contentDescription = null) },
                     title = stringResource(R.string.sync_history),
                     subtitle =
-                        if (overview.history.isEmpty()) "No sync has been recorded yet"
-                        else "Last ${overview.history.size} runs, newest first",
+                        if (overview.history.isEmpty())
+                            stringResource(R.string.sync_no_sync_has_been_recorded)
+                        else
+                            stringResource(
+                                R.string.sync_last_runs_newest_first,
+                                overview.history.size,
+                            ),
                 )
             }
             items(overview.history, key = { it.id }) { run -> SyncRunRow(run, nowMillis) }
@@ -224,7 +232,9 @@ private fun ScheduledSyncsCard(scheduled: List<ScheduledSync>, nowMillis: Long) 
             SectionHeader(
                 icon = { Icon(Icons.Default.Schedule, contentDescription = null) },
                 title = stringResource(R.string.sync_scheduled_syncs),
-                subtitle = if (scheduled.isEmpty()) "Nothing is scheduled" else null,
+                subtitle =
+                    if (scheduled.isEmpty()) stringResource(R.string.sync_nothing_is_scheduled)
+                    else null,
             )
             scheduled.forEachIndexed { index, sync ->
                 if (index > 0) HorizontalDivider(Modifier.padding(horizontal = 16.dp))
@@ -334,14 +344,15 @@ private fun SyncRunRow(run: SyncRunRecord, nowMillis: Long) {
     }
 }
 
+@Composable
 private fun androidx.work.WorkInfo.State.displayLabel(): String =
     when (this) {
-        androidx.work.WorkInfo.State.ENQUEUED -> "Waiting to run"
-        androidx.work.WorkInfo.State.RUNNING -> "Running"
-        androidx.work.WorkInfo.State.SUCCEEDED -> "Finished"
-        androidx.work.WorkInfo.State.FAILED -> "Failed"
-        androidx.work.WorkInfo.State.BLOCKED -> "Blocked"
-        androidx.work.WorkInfo.State.CANCELLED -> "Cancelled"
+        androidx.work.WorkInfo.State.ENQUEUED -> stringResource(R.string.sync_waiting_to_run)
+        androidx.work.WorkInfo.State.RUNNING -> stringResource(R.string.sync_running)
+        androidx.work.WorkInfo.State.SUCCEEDED -> stringResource(R.string.sync_finished)
+        androidx.work.WorkInfo.State.FAILED -> stringResource(R.string.sync_failed)
+        androidx.work.WorkInfo.State.BLOCKED -> stringResource(R.string.sync_blocked)
+        androidx.work.WorkInfo.State.CANCELLED -> stringResource(R.string.sync_cancelled)
     }
 
 private fun copyToClipboard(context: Context, text: String) {

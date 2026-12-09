@@ -79,11 +79,15 @@ fun SyncIssueCard(
                             Icon(Icons.Default.Refresh, contentDescription = null)
                         }
                         Spacer(Modifier.width(8.dp))
-                        Text(if (retryActive) "Retrying sync…" else "Retry sync")
+                        Text(
+                            if (retryActive) stringResource(R.string.common_retrying_sync)
+                            else stringResource(R.string.common_retry_sync)
+                        )
                     }
                     if (retryActive) {
                         Text(
-                            if (isSyncing) "Sync is running…" else "Retry queued…",
+                            if (isSyncing) stringResource(R.string.common_sync_is_running)
+                            else stringResource(R.string.common_retry_queued),
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )

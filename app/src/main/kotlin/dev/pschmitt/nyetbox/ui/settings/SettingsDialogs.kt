@@ -111,7 +111,8 @@ internal fun HiddenFieldsDialog(
                         IconButton(onClick = { onRemove(key) }) {
                             Icon(
                                 Icons.Default.Clear,
-                                contentDescription = stringResource(R.string.settings_remove_2, key),
+                                contentDescription =
+                                    stringResource(R.string.settings_remove_2, key),
                             )
                         }
                     }
@@ -217,9 +218,9 @@ internal fun ServerProfilesDialog(
         title = {
             Text(
                 when {
-                    adding -> "Add NetBox instance"
-                    editingProfile != null -> "Edit NetBox instance"
-                    else -> "Server connections"
+                    adding -> stringResource(R.string.settings_add_netbox_instance)
+                    editingProfile != null -> stringResource(R.string.settings_edit_netbox_instance)
+                    else -> stringResource(R.string.settings_server_connections)
                 }
             )
         },

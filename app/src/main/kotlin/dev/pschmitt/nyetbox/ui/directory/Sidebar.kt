@@ -370,7 +370,9 @@ fun Sidebar(
                             Icon(
                                 if (isExpanded) Icons.Default.ExpandLess
                                 else Icons.Default.ExpandMore,
-                                contentDescription = if (isExpanded) "Collapse" else "Expand",
+                                contentDescription =
+                                    if (isExpanded) stringResource(R.string.common_collapse)
+                                    else stringResource(R.string.sidebar_expand),
                                 tint = MaterialTheme.colorScheme.primary,
                             )
                         }
@@ -474,7 +476,8 @@ fun Sidebar(
                                             if (isPinned) Icons.Filled.PushPin
                                             else Icons.Outlined.PushPin,
                                             contentDescription =
-                                                if (isPinned) "Unpin" else "Pin to top",
+                                                if (isPinned) stringResource(R.string.sidebar_unpin)
+                                                else stringResource(R.string.sidebar_pin_to_top),
                                             modifier = Modifier.size(18.dp),
                                             tint =
                                                 if (isPinned)
@@ -495,7 +498,10 @@ fun Sidebar(
                 leadingContent = { Icon(Icons.Default.CloudOff, contentDescription = null) },
                 headlineContent = { Text(stringResource(R.string.dashboard_offline_mode)) },
                 supportingContent = {
-                    Text(if (offlineMode) "Cached data only" else "Allow network sync")
+                    Text(
+                        if (offlineMode) stringResource(R.string.sidebar_cached_data_only)
+                        else stringResource(R.string.sidebar_allow_network_sync)
+                    )
                 },
                 trailingContent = {
                     Switch(

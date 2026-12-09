@@ -52,7 +52,12 @@ fun JournalEntryEditorDialog(
         modifier = Modifier.fillMaxWidth().widthIn(max = 640.dp),
         onDismissRequest = { if (!state.isSaving) onDismiss() },
         icon = { Icon(Icons.Default.History, contentDescription = null) },
-        title = { Text(if (entry == null) "Add journal entry" else "Edit journal entry") },
+        title = {
+            Text(
+                if (entry == null) stringResource(R.string.device_detail_add_journal_entry)
+                else stringResource(R.string.device_detail_edit_journal_entry)
+            )
+        },
         text = {
             Column(modifier = Modifier.fillMaxWidth().verticalScroll(rememberScrollState())) {
                 OutlinedButton(

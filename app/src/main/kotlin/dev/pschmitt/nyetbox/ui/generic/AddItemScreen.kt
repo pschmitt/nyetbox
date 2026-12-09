@@ -241,7 +241,9 @@ private fun AddModelRow(
                     ) {
                         Icon(
                             if (isPinned) Icons.Filled.PushPin else Icons.Outlined.PushPin,
-                            contentDescription = if (isPinned) "Unpin" else "Pin to top",
+                            contentDescription =
+                                if (isPinned) stringResource(R.string.sidebar_unpin)
+                                else stringResource(R.string.sidebar_pin_to_top),
                             modifier = Modifier.size(18.dp),
                             tint =
                                 if (isPinned) MaterialTheme.colorScheme.onPrimaryContainer

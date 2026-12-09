@@ -168,7 +168,10 @@ fun EditConflictsScreen(
                 Button(onClick = { viewModel.resolve(conflict, choices) }, enabled = !isResolving) {
                     Icon(Icons.Default.Check, contentDescription = null)
                     androidx.compose.foundation.layout.Spacer(Modifier.padding(horizontal = 4.dp))
-                    Text(if (isResolving) "Resolving…" else "Apply choices")
+                    Text(
+                        if (isResolving) stringResource(R.string.conflicts_resolving)
+                        else stringResource(R.string.conflicts_apply_choices)
+                    )
                 }
             },
         )

@@ -131,7 +131,9 @@ fun GenericCreateScreen(
                 }
             fields.isEmpty() ->
                 Box(Modifier.fillMaxSize().padding(padding), contentAlignment = Alignment.Center) {
-                    Text(errorMessage ?: "This model has no writable fields")
+                    Text(
+                        errorMessage ?: stringResource(R.string.generic_this_model_has_no_writable)
+                    )
                 }
             else ->
                 LazyColumn(
@@ -211,7 +213,10 @@ fun GenericCreateScreen(
                                 Icon(Icons.Default.Add, contentDescription = null)
                             }
                             Spacer(Modifier.width(8.dp))
-                            Text(if (isSaving) "Creating…" else "Create")
+                            Text(
+                                if (isSaving) stringResource(R.string.generic_creating)
+                                else stringResource(R.string.generic_create_2)
+                            )
                         }
                     }
                 }
@@ -323,7 +328,7 @@ internal fun CreateMultiChoiceInput(
         options
             .filter { it.value in selected }
             .joinToString(", ") { it.label }
-            .takeIf { it.isNotBlank() } ?: "None"
+            .takeIf { it.isNotBlank() } ?: stringResource(R.string.generic_none)
     Column {
         OutlinedTextField(
             value = selectedLabel,

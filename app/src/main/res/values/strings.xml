@@ -466,4 +466,124 @@
     <string name="widget_show_each_action_s_name">Show each action\'s name under its button</string>
     <string name="widget_show_labels">Show labels</string>
     <string name="widget_widget_settings">Widget settings</string>
+
+    <!-- common -->
+    <string name="common_choose_a_document_file_and">Choose a document file and its NetBox document type.</string>
+    <string name="common_choose_a_replacement_image_or">Choose a replacement image or take a new photo.</string>
+    <string name="common_choose_an_image_file_or">Choose an image file or take a photo to attach to this item.</string>
+    <string name="common_choose_document">Choose document</string>
+    <string name="common_choose_document_type">Choose document type</string>
+    <string name="common_choose_image">Choose image</string>
+    <string name="common_choose_or_capture_the_device">Choose or capture the device type\'s front or rear photo.</string>
+    <string name="common_collapse">Collapse</string>
+    <string name="common_document_preview">Document preview</string>
+    <string name="common_home">Home</string>
+    <string name="common_image_preview">Image preview</string>
+    <string name="common_no_matches_for">No matches for “%1$s”</string>
+    <string name="common_pair">Pair</string>
+    <string name="common_pairing">Pairing…</string>
+    <string name="common_preview_unavailable">Preview unavailable</string>
+    <string name="common_replace_image">Replace image</string>
+    <string name="common_replace_image_attachment">Replace image attachment</string>
+    <string name="common_retry_queued">Retry queued…</string>
+    <string name="common_retry_sync">Retry sync</string>
+    <string name="common_retrying_sync">Retrying sync…</string>
+    <string name="common_scan">Scan</string>
+    <string name="common_search">Search</string>
+    <string name="common_shared_file">Shared file</string>
+    <string name="common_show_more">Show more</string>
+    <string name="common_sync_is_running">Sync is running…</string>
+    <string name="common_syncing">Syncing…</string>
+    <string name="common_upload_device_type_photo">Upload device-type photo</string>
+    <string name="common_upload_document">Upload document</string>
+    <string name="common_upload_image">Upload image</string>
+    <string name="common_upload_image_attachment">Upload image attachment</string>
+
+    <!-- conflicts -->
+    <string name="conflicts_apply_choices">Apply choices</string>
+    <string name="conflicts_resolving">Resolving…</string>
+
+    <!-- dashboard -->
+    <string name="dashboard_change">Change</string>
+    <string name="dashboard_fetching_your_inventory_for_the">Fetching your inventory for the first time - this only happens once.</string>
+    <string name="dashboard_last_sync_not_completed_yet">Last sync: not completed yet</string>
+    <string name="dashboard_loading">Loading…</string>
+    <string name="dashboard_show_less">Show less</string>
+
+    <!-- device_detail -->
+    <string name="device_detail_add_bookmark">Add bookmark</string>
+    <string name="device_detail_device">Device</string>
+    <string name="device_detail_not_cached_yet_connect_and">Not cached yet - connect and refresh</string>
+    <string name="device_detail_remove_bookmark">Remove bookmark</string>
+
+    <!-- generic -->
+    <string name="generic_create_2">Create</string>
+    <string name="generic_creating">Creating…</string>
+    <string name="generic_device">Device #%1$s</string>
+    <string name="generic_disabled">Disabled</string>
+    <string name="generic_enabled">Enabled</string>
+    <string name="generic_no_choices_available">No choices available</string>
+    <string name="generic_this_model_has_no_writable">This model has no writable fields</string>
+
+    <!-- onboarding -->
+    <string name="onboarding_hide_token">Hide token</string>
+    <string name="onboarding_show_token">Show token</string>
+
+    <!-- pending -->
+    <string name="pending_revert_this_change_2">Revert this change</string>
+
+    <!-- scanner -->
+    <string name="scanner_turn_flashlight_off">Turn flashlight off</string>
+    <string name="scanner_turn_flashlight_on">Turn flashlight on</string>
+    <string name="scanner_use_front_camera">Use front camera</string>
+    <string name="scanner_use_rear_camera">Use rear camera</string>
+
+    <!-- search -->
+    <string name="search_no_cached_matches">No cached matches</string>
+    <string name="search_no_matches_yet">No matches yet</string>
+    <string name="search_search_all_netbox_objects">Search all NetBox objects</string>
+
+    <!-- settings -->
+    <string name="settings_add_netbox_instance">Add NetBox instance</string>
+    <string name="settings_allow_background_network_sync">Allow background network sync</string>
+    <string name="settings_automatic_colors">Automatic colors</string>
+    <string name="settings_checking_netbox_credentials">Checking NetBox credentials…</string>
+    <string name="settings_edit_netbox_instance">Edit NetBox instance</string>
+    <string name="settings_hide_api_token">Hide API token</string>
+    <string name="settings_network_access_is_paused">Network access is paused</string>
+    <string name="settings_no_default_printer_selected">No default printer selected</string>
+    <string name="settings_no_item_types_pinned">No item types pinned</string>
+    <string name="settings_not_available_from_this_api">Not available from this API token</string>
+    <string name="settings_not_available_yet">Not available yet</string>
+    <string name="settings_not_configured">Not configured</string>
+    <string name="settings_server_connections">Server connections</string>
+    <string name="settings_show_api_token">Show API token</string>
+
+    <!-- sidebar -->
+    <string name="sidebar_allow_network_sync">Allow network sync</string>
+    <string name="sidebar_cached_data_only">Cached data only</string>
+    <string name="sidebar_expand">Expand</string>
+    <string name="sidebar_pin_to_top">Pin to top</string>
+
+    <!-- sync -->
+    <string name="sync_blocked">Blocked</string>
+    <string name="sync_cancelled">Cancelled</string>
+    <string name="sync_failed">Failed</string>
+    <string name="sync_finished">Finished</string>
+    <string name="sync_last_runs_newest_first">Last %1$s runs, newest first</string>
+    <string name="sync_no_sync_has_been_recorded">No sync has been recorded yet</string>
+    <string name="sync_nothing_is_scheduled">Nothing is scheduled</string>
+    <string name="sync_running">Running</string>
+    <string name="sync_waiting_to_run">Waiting to run</string>
+
+    <!-- topology -->
+    <string name="topology_no_device_nodes_are_cached">No device nodes are cached</string>
+    <string name="topology_no_matching_device_nodes">No matching device nodes</string>
+    <string name="topology_no_topology_export_is_cached">No topology export is cached yet</string>
+
+    <!-- widget -->
+    <string name="widget_bookmarks">Bookmarks</string>
+    <string name="widget_offline">Offline</string>
+    <string name="widget_recent_changes">Recent changes</string>
+    <string name="widget_synced">Synced</string>
 </resources>

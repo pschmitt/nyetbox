@@ -132,17 +132,17 @@ fun MediaUploadDialog(
         selectedUri != null && !state.isUploading && (!isDocument || documentTypeValue != null)
     val dialogTitle =
         when {
-            isReplacingImage -> "Replace image attachment"
-            isDocument -> "Upload document"
-            isDeviceTypePhoto -> "Upload device-type photo"
-            else -> "Upload image attachment"
+            isReplacingImage -> stringResource(R.string.common_replace_image_attachment)
+            isDocument -> stringResource(R.string.common_upload_document)
+            isDeviceTypePhoto -> stringResource(R.string.common_upload_device_type_photo)
+            else -> stringResource(R.string.common_upload_image_attachment)
         }
     val dialogDescription =
         when {
-            isReplacingImage -> "Choose a replacement image or take a new photo."
-            isDocument -> "Choose a document file and its NetBox document type."
-            isDeviceTypePhoto -> "Choose or capture the device type's front or rear photo."
-            else -> "Choose an image file or take a photo to attach to this item."
+            isReplacingImage -> stringResource(R.string.common_choose_a_replacement_image_or)
+            isDocument -> stringResource(R.string.common_choose_a_document_file_and)
+            isDeviceTypePhoto -> stringResource(R.string.common_choose_or_capture_the_device)
+            else -> stringResource(R.string.common_choose_an_image_file_or)
         }
 
     AlertDialog(
@@ -205,7 +205,7 @@ fun MediaUploadDialog(
                         Spacer(Modifier.width(8.dp))
                         Text(
                             documentTypeOptions.firstOrNull { it.value == documentTypeValue }?.label
-                                ?: "Choose document type"
+                                ?: stringResource(R.string.common_choose_document_type)
                         )
                     }
                     DropdownMenu(
@@ -231,7 +231,10 @@ fun MediaUploadDialog(
                     ) {
                         Icon(Icons.Default.UploadFile, contentDescription = null)
                         Spacer(Modifier.width(4.dp))
-                        Text(if (isDocument) "Choose document" else "Choose image")
+                        Text(
+                            if (isDocument) stringResource(R.string.common_choose_document)
+                            else stringResource(R.string.common_choose_image)
+                        )
                     }
                     if (canTakePhoto) {
                         OutlinedButton(
@@ -292,9 +295,9 @@ fun MediaUploadDialog(
                 Spacer(Modifier.width(8.dp))
                 Text(
                     when {
-                        isDocument -> "Upload document"
-                        isReplacingImage -> "Replace image"
-                        else -> "Upload image"
+                        isDocument -> stringResource(R.string.common_upload_document)
+                        isReplacingImage -> stringResource(R.string.common_replace_image)
+                        else -> stringResource(R.string.common_upload_image)
                     }
                 )
             }

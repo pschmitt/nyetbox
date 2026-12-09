@@ -21,8 +21,10 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.res.stringResource
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import dev.pschmitt.nyetbox.R
 import dev.pschmitt.nyetbox.data.repository.GestureAction
 import dev.pschmitt.nyetbox.data.repository.NavBarItem
 import dev.pschmitt.nyetbox.matchesCurrentRoute
@@ -49,13 +51,14 @@ internal fun iconForGestureAction(action: GestureAction): ImageVector =
     }
 
 /** The bottom bar's short on-screen label for a slot - falls back to the target's own label. */
+@Composable
 private fun shortLabelFor(item: NavBarItem): String =
     when (item.action) {
-        GestureAction.Dashboard -> "Home"
-        GestureAction.GlobalSearch -> "Search"
-        GestureAction.Scanner -> "Scan"
-        GestureAction.Add -> "Add"
-        GestureAction.Settings -> "Settings"
+        GestureAction.Dashboard -> stringResource(R.string.common_home)
+        GestureAction.GlobalSearch -> stringResource(R.string.common_search)
+        GestureAction.Scanner -> stringResource(R.string.common_scan)
+        GestureAction.Add -> stringResource(R.string.settings_add)
+        GestureAction.Settings -> stringResource(R.string.sidebar_settings)
         else -> item.target?.label ?: item.action.label
     }
 

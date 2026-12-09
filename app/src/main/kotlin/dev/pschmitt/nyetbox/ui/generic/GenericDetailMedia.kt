@@ -11,7 +11,8 @@ internal fun deviceTypePhotoItems(
     rows: List<FieldRow.Image>,
     title: String?,
 ): List<ImageViewerItem> {
-    val itemTitle = title?.takeIf { it.isNotBlank() } ?: "Device type"
+    val itemTitle =
+        title?.takeIf { it.isNotBlank() } ?: stringResource(R.string.device_detail_device_type)
     return rows
         .filter { deviceTypePhotoUploadKind(it.label) != null }
         .map { row ->

@@ -492,8 +492,11 @@ fun GenericDetailScreen(
                                 DropdownMenuItem(
                                     text = {
                                         Text(
-                                            if (bookmark != null) "Remove bookmark"
-                                            else "Add bookmark"
+                                            if (bookmark != null)
+                                                stringResource(
+                                                    R.string.device_detail_remove_bookmark
+                                                )
+                                            else stringResource(R.string.device_detail_add_bookmark)
                                         )
                                     },
                                     leadingIcon = {
@@ -756,8 +759,11 @@ fun GenericDetailScreen(
                                 CircularProgressIndicator()
                             } else {
                                 Text(
-                                    if (isRefreshing) "Loading…"
-                                    else "Not cached yet - connect and refresh",
+                                    if (isRefreshing) stringResource(R.string.dashboard_loading)
+                                    else
+                                        stringResource(
+                                            R.string.device_detail_not_cached_yet_connect_and
+                                        ),
                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 )
                             }

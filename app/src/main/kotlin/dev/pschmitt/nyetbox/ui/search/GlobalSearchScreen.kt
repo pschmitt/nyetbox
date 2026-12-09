@@ -137,7 +137,9 @@ fun GlobalSearchScreen(
                     ModernSearchField(
                         value = query,
                         onValueChange = viewModel::onQueryChange,
-                        placeholder = selectionPrompt ?: "Search all NetBox objects",
+                        placeholder =
+                            selectionPrompt
+                                ?: stringResource(R.string.search_search_all_netbox_objects),
                         visualTransformation =
                             SearchQueryVisualTransformation(MaterialTheme.colorScheme.primary),
                         modifier =
@@ -195,7 +197,9 @@ fun GlobalSearchScreen(
                 isRefreshing -> CenteredHint("Searching…")
                 else ->
                     SearchEmptyState(
-                        title = if (typeFilter == null) "No matches yet" else "No cached matches",
+                        title =
+                            if (typeFilter == null) stringResource(R.string.search_no_matches_yet)
+                            else stringResource(R.string.search_no_cached_matches),
                         message =
                             if (typeFilter == null) {
                                 "Try a device name, asset tag, IP address, or model"
