@@ -13,6 +13,7 @@ import dev.pschmitt.nyetbox.ui.common.textResolver
 @Module
 @InstallIn(SingletonComponent::class)
 object TextModule {
-    @Provides fun provideTextResolver(@ApplicationContext context: Context): TextResolver =
+    @Provides
+    fun provideTextResolver(@ApplicationContext context: Context): TextResolver =
         context.textResolver()
 }
