@@ -4,6 +4,11 @@ name: Android E2E
 # Both use a disposable NetBox and never touch the production instance.
 on:
   workflow_dispatch:
+    inputs:
+      test_class:
+        description: Instrumentation test class(es) to run, comma-separated (default is the full E2E suite)
+        required: false
+        default: ''
   pull_request:
     paths:
       - 'app/**'
@@ -28,7 +33,7 @@ jobs:
     env:
       E2E_TOKEN: nbt_CiE2eKey001X.0123456789abcdef0123456789abcdef01234567
       NETBOX_COMPOSE_FILE: ci/netbox/docker-compose.yml
-      TEST_CLASS: ${{ github.event_name == 'pull_request' && 'dev.pschmitt.nyetbox.NetBoxPullRequestSmokeSuite' || 'dev.pschmitt.nyetbox.NetBoxFullE2eSuite' }}
+      TEST_CLASS: ${{ github.event_name == 'pull_request' && 'dev.pschmitt.nyetbox.NetBoxPullRequestSmokeSuite' || inputs.test_class || 'dev.pschmitt.nyetbox.NetBoxFullE2eSuite' }}
     steps:
       - name: Checkout
         uses: actions/checkout@v7
