@@ -35,14 +35,14 @@ ksp {
 val configuredVersionCode =
     providers
         .gradleProperty("versionCode")
-        .orElse("38")
+        .orElse("39")
         .map { value ->
             value.toIntOrNull()?.takeIf { it > 0 }
                 ?: error("versionCode must be a positive integer")
         }
         .get()
 val configuredVersionName =
-    providers.gradleProperty("versionName").orElse("1.5.14").get().also { name ->
+    providers.gradleProperty("versionName").orElse("1.5.15").get().also { name ->
         require(name.isNotBlank()) { "versionName must not be blank" }
     }
 
