@@ -1,5 +1,6 @@
 package dev.pschmitt.nyetbox.data.repository
 
+import dev.pschmitt.nyetbox.ui.common.TestText
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
@@ -103,9 +104,16 @@ class CreateObjectTest {
                     null,
                 ),
             )
-        assertTrue(buildCreateBody(fields, mapOf("name" to "Router", "active" to "true")).isFailure)
+        assertTrue(
+            buildCreateBody(fields, mapOf("name" to "Router", "active" to "true"), TestText)
+                .isFailure
+        )
         val body =
-            buildCreateBody(fields, mapOf("name" to "Router", "site" to "3", "active" to "true"))
+            buildCreateBody(
+                    fields,
+                    mapOf("name" to "Router", "site" to "3", "active" to "true"),
+                    TestText,
+                )
                 .getOrThrow()
         assertEquals(JsonPrimitive("Router"), body["name"])
         assertEquals(JsonPrimitive(3), body["site"])
@@ -205,6 +213,7 @@ class CreateObjectTest {
                         "object_types" to """["dcim.device","dcim.rack"]""",
                         "default" to "false",
                     ),
+                    TestText,
                 )
                 .getOrThrow()
 

@@ -1,5 +1,6 @@
 package dev.pschmitt.nyetbox.data.repository
 
+import dev.pschmitt.nyetbox.R
 import dev.pschmitt.nyetbox.data.api.GenericNetBoxApi
 import dev.pschmitt.nyetbox.data.db.ActiveServerGuard
 import dev.pschmitt.nyetbox.data.db.DEVICE_SCOPED_ENDPOINTS
@@ -15,6 +16,7 @@ import dev.pschmitt.nyetbox.data.schema.frontImageUrl
 import dev.pschmitt.nyetbox.data.schema.jsonInt
 import dev.pschmitt.nyetbox.data.schema.jsonString
 import dev.pschmitt.nyetbox.sync.SyncIssueReporter
+import dev.pschmitt.nyetbox.ui.common.TextResolver
 import javax.inject.Inject
 import javax.inject.Singleton
 import kotlinx.coroutines.CancellationException
@@ -540,14 +542,25 @@ internal fun parseCreateFieldDefinitions(response: JsonObject): List<CreateField
  * Minimal first-class forms for the two typed workflows if a restrictive API token cannot read
  * OPTIONS.
  */
-internal fun fallbackCreateFieldDefinitions(endpointPath: String): List<CreateFieldDefinition> =
+internal fun fallbackCreateFieldDefinitions(
+    endpointPath: String,
+    text: TextResolver,
+): List<CreateFieldDefinition> =
     when (endpointPath) {
         "api/dcim/devices/" ->
             listOf(
-                CreateFieldDefinition("name", "Name", "string", false, null, emptyList(), null),
+                CreateFieldDefinition(
+                    "name",
+                    text.string(R.string.generic_create_name),
+                    "string",
+                    false,
+                    null,
+                    emptyList(),
+                    null,
+                ),
                 CreateFieldDefinition(
                     "device_type",
-                    "Device type",
+                    text.string(R.string.generic_create_device_type),
                     "nested object",
                     true,
                     null,
@@ -556,7 +569,7 @@ internal fun fallbackCreateFieldDefinitions(endpointPath: String): List<CreateFi
                 ),
                 CreateFieldDefinition(
                     "role",
-                    "Role",
+                    text.string(R.string.generic_create_role),
                     "nested object",
                     true,
                     null,
@@ -565,7 +578,7 @@ internal fun fallbackCreateFieldDefinitions(endpointPath: String): List<CreateFi
                 ),
                 CreateFieldDefinition(
                     "site",
-                    "Site",
+                    text.string(R.string.generic_create_site),
                     "nested object",
                     true,
                     null,
@@ -574,7 +587,7 @@ internal fun fallbackCreateFieldDefinitions(endpointPath: String): List<CreateFi
                 ),
                 CreateFieldDefinition(
                     "serial",
-                    "Serial number",
+                    text.string(R.string.generic_create_serial_number),
                     "string",
                     false,
                     null,
@@ -583,7 +596,7 @@ internal fun fallbackCreateFieldDefinitions(endpointPath: String): List<CreateFi
                 ),
                 CreateFieldDefinition(
                     "asset_tag",
-                    "Asset tag",
+                    text.string(R.string.generic_create_asset_tag),
                     "string",
                     false,
                     null,
@@ -592,7 +605,7 @@ internal fun fallbackCreateFieldDefinitions(endpointPath: String): List<CreateFi
                 ),
                 CreateFieldDefinition(
                     "status",
-                    "Status",
+                    text.string(R.string.generic_create_status),
                     "field",
                     false,
                     JsonPrimitive("active"),
@@ -601,7 +614,7 @@ internal fun fallbackCreateFieldDefinitions(endpointPath: String): List<CreateFi
                 ),
                 CreateFieldDefinition(
                     "comments",
-                    "Comments",
+                    text.string(R.string.generic_create_comments),
                     "string",
                     false,
                     null,
@@ -611,20 +624,36 @@ internal fun fallbackCreateFieldDefinitions(endpointPath: String): List<CreateFi
             )
         "api/dcim/device-types/" ->
             listOf(
-                CreateFieldDefinition("model", "Model", "string", true, null, emptyList(), null),
+                CreateFieldDefinition(
+                    "model",
+                    text.string(R.string.generic_create_model),
+                    "string",
+                    true,
+                    null,
+                    emptyList(),
+                    null,
+                ),
                 CreateFieldDefinition(
                     "manufacturer",
-                    "Manufacturer",
+                    text.string(R.string.generic_create_manufacturer),
                     "nested object",
                     true,
                     null,
                     emptyList(),
                     "api/dcim/manufacturers/",
                 ),
-                CreateFieldDefinition("slug", "Slug", "slug", true, null, emptyList(), null),
+                CreateFieldDefinition(
+                    "slug",
+                    text.string(R.string.generic_create_slug),
+                    "slug",
+                    true,
+                    null,
+                    emptyList(),
+                    null,
+                ),
                 CreateFieldDefinition(
                     "description",
-                    "Description",
+                    text.string(R.string.generic_create_description),
                     "string",
                     false,
                     null,
@@ -636,16 +665,40 @@ internal fun fallbackCreateFieldDefinitions(endpointPath: String): List<CreateFi
             listOf(
                 CreateFieldDefinition(
                     "device",
-                    "Device",
+                    text.string(R.string.generic_create_device),
                     "nested object",
                     true,
                     null,
                     emptyList(),
                     "api/dcim/devices/",
                 ),
-                CreateFieldDefinition("name", "Name", "string", true, null, emptyList(), null),
-                CreateFieldDefinition("label", "Label", "string", false, null, emptyList(), null),
-                CreateFieldDefinition("type", "Type", "string", false, null, emptyList(), null),
+                CreateFieldDefinition(
+                    "name",
+                    text.string(R.string.generic_create_name),
+                    "string",
+                    true,
+                    null,
+                    emptyList(),
+                    null,
+                ),
+                CreateFieldDefinition(
+                    "label",
+                    text.string(R.string.generic_create_label),
+                    "string",
+                    false,
+                    null,
+                    emptyList(),
+                    null,
+                ),
+                CreateFieldDefinition(
+                    "type",
+                    text.string(R.string.generic_create_type),
+                    "string",
+                    false,
+                    null,
+                    emptyList(),
+                    null,
+                ),
             )
         else -> emptyList()
     }
@@ -685,11 +738,16 @@ private fun createReferenceEndpoint(key: String, type: String): String? {
 internal fun buildCreateBody(
     fields: List<CreateFieldDefinition>,
     values: Map<String, String>,
+    text: TextResolver,
 ): Result<JsonObject> {
     val missing =
         fields.filter { it.required && values[it.key].orEmpty().isBlank() }.map { it.label }
     if (missing.isNotEmpty())
-        return Result.failure(IllegalArgumentException("Required: ${missing.joinToString(", ")}"))
+        return Result.failure(
+            IllegalArgumentException(
+                text.string(R.string.generic_create_required, missing.joinToString(", "))
+            )
+        )
     val body = linkedMapOf<String, JsonElement>()
     fields.forEach { field ->
         val value = values[field.key]?.trim().orEmpty()
@@ -713,7 +771,12 @@ internal fun buildCreateBody(
                         }
                         .getOrElse {
                             return Result.failure(
-                                IllegalArgumentException("${field.label} must contain valid JSON")
+                                IllegalArgumentException(
+                                    text.string(
+                                        R.string.generic_create_must_contain_valid_json,
+                                        field.label,
+                                    )
+                                )
                             )
                         }
                 field.type == "boolean" -> JsonPrimitive(value.toBooleanStrictOrNull() ?: false)

@@ -72,6 +72,7 @@ internal fun sidebarVisibleAppKeysForSearch(
     modelsByApp: Map<String, List<NetBoxModelEntity>>,
     query: String,
     hiddenApps: Set<String>,
+    topologyLabel: String,
 ): Set<String> {
     val modelMatches =
         if (query.isBlank()) {
@@ -87,7 +88,7 @@ internal fun sidebarVisibleAppKeysForSearch(
         if (
             query.isNotBlank() &&
                 TopologyRepository.PLUGIN_APP_KEY !in hiddenApps &&
-                "Topology".contains(query, ignoreCase = true)
+                topologyLabel.contains(query, ignoreCase = true)
         ) {
             setOf(TopologyRepository.PLUGIN_APP_KEY)
         } else {
@@ -146,8 +147,14 @@ fun Sidebar(
                 }
                 .filterValues { it.isNotEmpty() }
     val visibleFilteredModelsByApp = filteredModelsByApp.filterKeys { it !in hiddenSidebarApps }
+    val topologyLabel = stringResource(R.string.sidebar_topology)
     val visibleSidebarAppKeysForSearch =
-        sidebarVisibleAppKeysForSearch(modelsByApp, searchQuery, hiddenSidebarApps)
+        sidebarVisibleAppKeysForSearch(
+            modelsByApp,
+            searchQuery,
+            hiddenSidebarApps,
+            topologyLabel,
+        )
     val visibleSidebarAppKeys = orderSidebarAppKeys(visibleSidebarAppKeysForSearch, sidebarAppOrder)
     val allSidebarAppKeys = orderSidebarAppKeys(modelsByApp.keys, sidebarAppOrder)
 
@@ -381,7 +388,7 @@ fun Sidebar(
                         if (
                             appKey == TopologyRepository.PLUGIN_APP_KEY &&
                                 (searchQuery.isBlank() ||
-                                    "Topology".contains(searchQuery, ignoreCase = true))
+                                    topologyLabel.contains(searchQuery, ignoreCase = true))
                         ) {
                             item {
                                 NavigationDrawerItem(

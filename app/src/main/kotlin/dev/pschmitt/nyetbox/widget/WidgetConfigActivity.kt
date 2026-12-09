@@ -348,7 +348,9 @@ private fun WidgetConfigScreen(
                     leadingContent = {
                         Icon(iconForGestureAction(item.action), contentDescription = null)
                     },
-                    headlineContent = { Text(item.target?.label ?: item.action.label) },
+                    headlineContent = {
+                        Text(item.target?.label ?: stringResource(item.action.labelRes))
+                    },
                     trailingContent = {
                         IconButton(
                             onClick = {
@@ -379,7 +381,7 @@ private fun WidgetConfigScreen(
                         ) {
                             GestureAction.shortcutable.forEach { candidate ->
                                 DropdownMenuItem(
-                                    text = { Text(candidate.label) },
+                                    text = { Text(stringResource(candidate.labelRes)) },
                                     leadingIcon = {
                                         Icon(
                                             iconForGestureAction(candidate),
@@ -534,7 +536,8 @@ private fun WidgetPreviewCard(
                             }
                             if (showActionLabels) {
                                 Text(
-                                    text = item.target?.label ?: item.action.label,
+                                    text =
+                                        item.target?.label ?: stringResource(item.action.labelRes),
                                     style = MaterialTheme.typography.labelSmall,
                                     maxLines = 1,
                                     modifier = Modifier.width(48.dp).padding(top = 2.dp),

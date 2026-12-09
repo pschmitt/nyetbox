@@ -1,9 +1,11 @@
 package dev.pschmitt.nyetbox.data.repository
 
 import android.content.Context
+import androidx.annotation.StringRes
 import androidx.security.crypto.EncryptedSharedPreferences
 import androidx.security.crypto.MasterKey
 import dagger.hilt.android.qualifiers.ApplicationContext
+import dev.pschmitt.nyetbox.R
 import dev.pschmitt.nyetbox.data.backup.SettingsBackupSettings
 import dev.pschmitt.nyetbox.data.schema.NetBoxEndpointCatalog
 import dev.pschmitt.nyetbox.data.schema.NetBoxRef
@@ -107,10 +109,14 @@ data class LastSyncSummary(
     val itemsRefreshed: Int,
 )
 
-enum class BackupFrequency(val storageKey: String, val label: String, val intervalDays: Long) {
-    Daily("daily", "Daily", 1),
-    Weekly("weekly", "Weekly", 7),
-    Monthly("monthly", "Monthly", 30);
+enum class BackupFrequency(
+    val storageKey: String,
+    @StringRes val labelRes: Int,
+    val intervalDays: Long,
+) {
+    Daily("daily", R.string.backup_frequency_daily, 1),
+    Weekly("weekly", R.string.backup_frequency_weekly, 7),
+    Monthly("monthly", R.string.backup_frequency_monthly, 30);
 
     companion object {
         fun fromStorage(value: String?): BackupFrequency =
@@ -153,21 +159,21 @@ fun normalizeHiddenFieldPreferenceKey(value: String): String? {
 @Serializable
 data class GestureTarget(val endpointPath: String, val label: String, val id: Int? = null)
 
-enum class GestureAction(val storageKey: String, val label: String) {
-    Off("off", "Off"),
-    Dashboard("dashboard", "Home"),
-    GlobalSearch("global_search", "Global search"),
-    Scanner("scanner", "QR scanner"),
-    Settings("settings", "Settings"),
-    Add("add", "Add item"),
-    AddSpecific("add_specific", "Add specific item type"),
-    Sync("sync", "Sync now"),
-    OfflineOn("offline_on", "Turn offline mode on"),
-    OfflineOff("offline_off", "Turn offline mode off"),
-    SwitchServer("switch_server", "Switch NetBox server"),
-    DeviceList("device_list", "Device list"),
-    ListSpecific("list_specific", "Specific item list"),
-    DetailSpecific("detail_specific", "Specific item detail");
+enum class GestureAction(val storageKey: String, @StringRes val labelRes: Int) {
+    Off("off", R.string.gesture_action_off),
+    Dashboard("dashboard", R.string.gesture_action_dashboard),
+    GlobalSearch("global_search", R.string.gesture_action_global_search),
+    Scanner("scanner", R.string.gesture_action_scanner),
+    Settings("settings", R.string.gesture_action_settings),
+    Add("add", R.string.gesture_action_add),
+    AddSpecific("add_specific", R.string.gesture_action_add_specific),
+    Sync("sync", R.string.gesture_action_sync),
+    OfflineOn("offline_on", R.string.gesture_action_offline_on),
+    OfflineOff("offline_off", R.string.gesture_action_offline_off),
+    SwitchServer("switch_server", R.string.gesture_action_switch_server),
+    DeviceList("device_list", R.string.gesture_action_device_list),
+    ListSpecific("list_specific", R.string.gesture_action_list_specific),
+    DetailSpecific("detail_specific", R.string.gesture_action_detail_specific);
 
     companion object {
         fun fromStorage(value: String?, fallback: GestureAction = GlobalSearch): GestureAction =
@@ -208,19 +214,19 @@ enum class GestureAction(val storageKey: String, val label: String) {
  */
 @Serializable data class NavBarItem(val action: GestureAction, val target: GestureTarget? = null)
 
-enum class GestureShortcut(val storageKey: String, val label: String) {
-    TwoFingerDown("two_finger_down", "Two-finger swipe down"),
-    TwoFingerLeft("two_finger_left", "Two-finger swipe left"),
-    TwoFingerRight("two_finger_right", "Two-finger swipe right"),
-    ThreeFingerUp("three_finger_up", "Three-finger swipe up"),
-    ThreeFingerDown("three_finger_down", "Three-finger swipe down"),
-    ThreeFingerLeft("three_finger_left", "Three-finger swipe left"),
-    ThreeFingerRight("three_finger_right", "Three-finger swipe right"),
+enum class GestureShortcut(val storageKey: String, @StringRes val labelRes: Int) {
+    TwoFingerDown("two_finger_down", R.string.gesture_shortcut_two_finger_down),
+    TwoFingerLeft("two_finger_left", R.string.gesture_shortcut_two_finger_left),
+    TwoFingerRight("two_finger_right", R.string.gesture_shortcut_two_finger_right),
+    ThreeFingerUp("three_finger_up", R.string.gesture_shortcut_three_finger_up),
+    ThreeFingerDown("three_finger_down", R.string.gesture_shortcut_three_finger_down),
+    ThreeFingerLeft("three_finger_left", R.string.gesture_shortcut_three_finger_left),
+    ThreeFingerRight("three_finger_right", R.string.gesture_shortcut_three_finger_right),
 }
 
-enum class ScannerLens(val storageKey: String, val label: String) {
-    Back("back", "Back camera"),
-    Front("front", "Front camera");
+enum class ScannerLens(val storageKey: String, @StringRes val labelRes: Int) {
+    Back("back", R.string.scanner_back_camera),
+    Front("front", R.string.scanner_front_camera);
 
     companion object {
         fun fromStorage(value: String?): ScannerLens =
@@ -228,11 +234,11 @@ enum class ScannerLens(val storageKey: String, val label: String) {
     }
 }
 
-enum class ScannerRearLens(val storageKey: String, val label: String) {
-    Automatic("automatic", "Automatic (main rear lens)"),
-    UltraWide("ultra_wide", "Ultra-wide (0.6×)"),
-    Wide("wide", "Wide (1×)"),
-    Telephoto("telephoto", "Telephoto (2×)");
+enum class ScannerRearLens(val storageKey: String, @StringRes val labelRes: Int) {
+    Automatic("automatic", R.string.scanner_rear_lens_automatic),
+    UltraWide("ultra_wide", R.string.scanner_rear_lens_ultra_wide),
+    Wide("wide", R.string.scanner_rear_lens_wide),
+    Telephoto("telephoto", R.string.scanner_rear_lens_telephoto);
 
     companion object {
         fun fromStorage(value: String?): ScannerRearLens =
@@ -240,10 +246,10 @@ enum class ScannerRearLens(val storageKey: String, val label: String) {
     }
 }
 
-enum class ScannerResolution(val storageKey: String, val label: String) {
-    Auto("auto", "Automatic (based on device)"),
-    Standard("standard", "Standard (720p, faster)"),
-    High("high", "High (1080p, better range)");
+enum class ScannerResolution(val storageKey: String, @StringRes val labelRes: Int) {
+    Auto("auto", R.string.scanner_resolution_auto),
+    Standard("standard", R.string.scanner_resolution_standard),
+    High("high", R.string.scanner_resolution_high);
 
     companion object {
         fun fromStorage(value: String?): ScannerResolution =
@@ -251,10 +257,10 @@ enum class ScannerResolution(val storageKey: String, val label: String) {
     }
 }
 
-enum class ThemeMode(val storageKey: String, val label: String) {
-    FollowSystem("system", "Follow system"),
-    Light("light", "Light"),
-    Dark("dark", "Dark");
+enum class ThemeMode(val storageKey: String, @StringRes val labelRes: Int) {
+    FollowSystem("system", R.string.theme_mode_system),
+    Light("light", R.string.theme_mode_light),
+    Dark("dark", R.string.theme_mode_dark);
 
     companion object {
         fun fromStorage(value: String?): ThemeMode =
@@ -262,14 +268,14 @@ enum class ThemeMode(val storageKey: String, val label: String) {
     }
 }
 
-enum class ThemeAccent(val storageKey: String, val label: String) {
-    System("system", "System default"),
-    Teal("teal", "Teal"),
-    Blue("blue", "Blue"),
-    Purple("purple", "Purple"),
-    Orange("orange", "Orange"),
-    Pink("pink", "Pink"),
-    Green("green", "Green");
+enum class ThemeAccent(val storageKey: String, @StringRes val labelRes: Int) {
+    System("system", R.string.theme_accent_system),
+    Teal("teal", R.string.theme_accent_teal),
+    Blue("blue", R.string.theme_accent_blue),
+    Purple("purple", R.string.theme_accent_purple),
+    Orange("orange", R.string.theme_accent_orange),
+    Pink("pink", R.string.theme_accent_pink),
+    Green("green", R.string.theme_accent_green);
 
     companion object {
         fun fromStorage(value: String?): ThemeAccent =
@@ -286,7 +292,7 @@ enum class ThemeAccent(val storageKey: String, val label: String) {
 // the suppression makes this intentional compatibility boundary visible to the compiler.
 @Suppress("DEPRECATION", "UseKtx")
 @Singleton
-class SettingsRepository @Inject constructor(@ApplicationContext context: Context) {
+class SettingsRepository @Inject constructor(@ApplicationContext private val context: Context) {
 
     // NBC-491: opening the Keystore-backed store (MasterKey + AES-SIV/GCM key derivation) and
     // reading the ~60 keys below is slow. The store is opened lazily and thread-safely, and
@@ -714,7 +720,7 @@ class SettingsRepository @Inject constructor(@ApplicationContext context: Contex
         recordSyncIssue(
             error.message?.takeIf { it.isNotBlank() }
                 ?: error::class.simpleName?.takeIf { it.isNotBlank() }
-                ?: "Sync failed"
+                ?: context.getString(R.string.settings_repo_sync_failed)
         )
     }
 
@@ -924,7 +930,9 @@ class SettingsRepository @Inject constructor(@ApplicationContext context: Contex
     }
 
     fun recordBackupError(message: String) {
-        val brief = message.trim().takeIf { it.isNotBlank() } ?: "Backup failed"
+        val brief =
+            message.trim().takeIf { it.isNotBlank() }
+                ?: context.getString(R.string.settings_repo_backup_failed)
         prefs.edit().putString(KEY_BACKUP_ERROR, brief).apply()
         _backupError.value = brief
     }

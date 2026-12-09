@@ -13,6 +13,7 @@ import dev.pschmitt.nyetbox.data.db.PendingEditDao
 import dev.pschmitt.nyetbox.data.db.PendingEditEntity
 import dev.pschmitt.nyetbox.data.db.RelatedJsonRow
 import dev.pschmitt.nyetbox.sync.SyncIssueReporter
+import dev.pschmitt.nyetbox.ui.common.TestText
 import java.io.IOException
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flowOf
@@ -321,6 +322,7 @@ class PendingEditRepositoryTest {
             GenericObjectRepository(api, objectDao, json, SyncIssueReporter()),
             json,
             reporter,
+            TestText,
         )
     }
 

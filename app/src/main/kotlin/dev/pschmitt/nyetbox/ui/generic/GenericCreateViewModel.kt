@@ -22,6 +22,7 @@ import dev.pschmitt.nyetbox.data.repository.buildCreateBody
 import dev.pschmitt.nyetbox.data.repository.createChoiceSearchFields
 import dev.pschmitt.nyetbox.data.repository.fallbackCreateFieldDefinitions
 import dev.pschmitt.nyetbox.sync.SyncScheduler
+import dev.pschmitt.nyetbox.ui.common.textResolver
 import dev.pschmitt.nyetbox.ui.navigation.Route
 import javax.inject.Inject
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -96,7 +97,8 @@ constructor(
                 }
             fieldDefinitions
                 .onSuccess { definitions ->
-                    val fallback = fallbackCreateFieldDefinitions(route.endpointPath)
+                    val fallback =
+                        fallbackCreateFieldDefinitions(route.endpointPath, context.textResolver())
                     if (definitions.isEmpty() && fallback.isNotEmpty()) {
                         _errorMessage.value =
                             if (settingsRepository.offlineMode.value) {
@@ -110,7 +112,8 @@ constructor(
                     }
                 }
                 .onFailure {
-                    val fallback = fallbackCreateFieldDefinitions(route.endpointPath)
+                    val fallback =
+                        fallbackCreateFieldDefinitions(route.endpointPath, context.textResolver())
                     if (fallback.isEmpty()) {
                         _errorMessage.value =
                             it.message
@@ -131,7 +134,7 @@ constructor(
 
     fun create() {
         if (_isSaving.value) return
-        buildCreateBody(_fields.value, _values.value)
+        buildCreateBody(_fields.value, _values.value, context.textResolver())
             .onFailure { _errorMessage.value = it.message }
             .onSuccess { body ->
                 viewModelScope.launch {

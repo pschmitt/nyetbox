@@ -39,26 +39,26 @@ internal fun GestureShortcutRow(
     var expanded by remember { mutableStateOf(false) }
     var targetPickerVisible by remember { mutableStateOf(false) }
     val actionLabel =
-        target?.let { configured -> "${action.label}: ${configured.label}" } ?: action.label
+        stringResource(action.labelRes).let { name ->
+            target?.let { configured -> "$name: ${configured.label}" } ?: name
+        }
     SettingsListItem(
         modifier = Modifier.clickable { expanded = true },
         leadingContent = {
             Icon(
-                when {
-                    shortcut.label.contains("down", ignoreCase = true) ->
-                        Icons.Default.KeyboardArrowDown
-                    shortcut.label.contains("up", ignoreCase = true) ->
-                        Icons.Default.KeyboardArrowUp
-                    shortcut.label.contains("left", ignoreCase = true) ->
-                        Icons.AutoMirrored.Filled.KeyboardArrowLeft
-                    shortcut.label.contains("right", ignoreCase = true) ->
-                        Icons.AutoMirrored.Filled.KeyboardArrowRight
-                    else -> Icons.Default.TouchApp
+                when (shortcut) {
+                    GestureShortcut.TwoFingerDown,
+                    GestureShortcut.ThreeFingerDown -> Icons.Default.KeyboardArrowDown
+                    GestureShortcut.ThreeFingerUp -> Icons.Default.KeyboardArrowUp
+                    GestureShortcut.TwoFingerLeft,
+                    GestureShortcut.ThreeFingerLeft -> Icons.AutoMirrored.Filled.KeyboardArrowLeft
+                    GestureShortcut.TwoFingerRight,
+                    GestureShortcut.ThreeFingerRight -> Icons.AutoMirrored.Filled.KeyboardArrowRight
                 },
                 contentDescription = null,
             )
         },
-        headlineContent = { Text(shortcut.label) },
+        headlineContent = { Text(stringResource(shortcut.labelRes)) },
         supportingContent = { Text(actionLabel) },
         trailingContent = {
             Box {
@@ -69,7 +69,7 @@ internal fun GestureShortcutRow(
                 ) {
                     GestureAction.entries.forEach { candidate ->
                         DropdownMenuItem(
-                            text = { Text(candidate.label) },
+                            text = { Text(stringResource(candidate.labelRes)) },
                             leadingIcon = {
                                 Icon(iconForGestureAction(candidate), contentDescription = null)
                             },

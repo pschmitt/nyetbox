@@ -2,6 +2,7 @@ package dev.pschmitt.nyetbox.data.repository
 
 import dev.pschmitt.nyetbox.data.db.PendingEditEntity
 import dev.pschmitt.nyetbox.sync.SyncIssueReporter
+import dev.pschmitt.nyetbox.ui.common.TestText
 import java.io.IOException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.async
@@ -42,6 +43,7 @@ class PendingEditOutboxTest {
             GenericObjectRepository(api, objectDao, json, reporter),
             json,
             reporter,
+            TestText,
         )
     }
 

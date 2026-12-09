@@ -16,7 +16,7 @@ class SidebarSearchTest {
 
         assertEquals(
             setOf(TopologyRepository.PLUGIN_APP_KEY),
-            sidebarVisibleAppKeysForSearch(models, "topology", emptySet()),
+            sidebarVisibleAppKeysForSearch(models, "topology", emptySet(), "Topology"),
         )
     }
 
@@ -28,7 +28,10 @@ class SidebarSearchTest {
                 "ipam" to listOf(model("ip-addresses", "IP addresses")),
             )
 
-        assertEquals(setOf("ipam"), sidebarVisibleAppKeysForSearch(models, "address", emptySet()))
+        assertEquals(
+            setOf("ipam"),
+            sidebarVisibleAppKeysForSearch(models, "address", emptySet(), "Topology"),
+        )
     }
 
     private fun model(key: String, label: String) =

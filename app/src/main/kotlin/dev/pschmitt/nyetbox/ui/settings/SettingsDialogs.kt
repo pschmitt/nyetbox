@@ -551,7 +551,7 @@ internal fun ObjectTypeColorsDialog(
                             Column(Modifier.weight(1f).padding(horizontal = 12.dp)) {
                                 Text(model.modelLabel, style = MaterialTheme.typography.bodyMedium)
                                 Text(
-                                    selected?.label ?: ThemeAccent.System.label,
+                                    stringResource((selected ?: ThemeAccent.System).labelRes),
                                     style = MaterialTheme.typography.bodySmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 )
@@ -563,7 +563,9 @@ internal fun ObjectTypeColorsDialog(
                                     onDismissRequest = { menuExpanded = false },
                                 ) {
                                     DropdownMenuItem(
-                                        text = { Text(ThemeAccent.System.label) },
+                                        text = {
+                                            Text(stringResource(ThemeAccent.System.labelRes))
+                                        },
                                         leadingIcon = {
                                             Icon(Icons.Default.Palette, contentDescription = null)
                                         },
@@ -576,7 +578,7 @@ internal fun ObjectTypeColorsDialog(
                                         .filter { it != ThemeAccent.System }
                                         .forEach { accent ->
                                             DropdownMenuItem(
-                                                text = { Text(accent.label) },
+                                                text = { Text(stringResource(accent.labelRes)) },
                                                 leadingIcon = {
                                                     Icon(
                                                         Icons.Default.Palette,

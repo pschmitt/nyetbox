@@ -2,6 +2,7 @@ package dev.pschmitt.nyetbox.data.repository
 
 import dev.pschmitt.nyetbox.data.db.NetBoxModelEntity
 import dev.pschmitt.nyetbox.data.db.RecentVisitEntity
+import dev.pschmitt.nyetbox.ui.common.TestText
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import org.junit.Assert.assertEquals
@@ -178,6 +179,7 @@ class GlobalSearchRankingTest {
                 GlobalSearchRepository.INTERFACES_ENDPOINT_PATH,
                 interfaceObject,
                 emptyMap(),
+                TestText,
             ),
         )
         assertEquals(
@@ -186,6 +188,7 @@ class GlobalSearchRankingTest {
                 GlobalSearchRepository.IP_ADDRESSES_ENDPOINT_PATH,
                 ipObject,
                 mapOf(44 to 7),
+                TestText,
             ),
         )
         assertEquals(
@@ -194,6 +197,7 @@ class GlobalSearchRankingTest {
                 GlobalSearchRepository.INTERFACES_ENDPOINT_PATH,
                 macInterface,
                 emptyMap(),
+                TestText,
             ),
         )
     }

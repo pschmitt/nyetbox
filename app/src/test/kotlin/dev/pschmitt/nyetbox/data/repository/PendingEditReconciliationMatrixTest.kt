@@ -2,6 +2,7 @@ package dev.pschmitt.nyetbox.data.repository
 
 import dev.pschmitt.nyetbox.data.db.PendingEditEntity
 import dev.pschmitt.nyetbox.sync.SyncIssueReporter
+import dev.pschmitt.nyetbox.ui.common.TestText
 import java.io.IOException
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.test.runTest
@@ -65,6 +66,7 @@ class PendingEditReconciliationMatrixTest(
                 GenericObjectRepository(api, objectDao, Json, SyncIssueReporter()),
                 Json,
                 SyncIssueReporter(),
+                TestText,
             )
         val pendingEdit = pendingEdit()
         pending.upsert(pendingEdit)

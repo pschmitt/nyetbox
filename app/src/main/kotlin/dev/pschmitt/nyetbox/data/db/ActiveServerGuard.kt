@@ -5,10 +5,10 @@ import timber.log.Timber
 /**
  * Detects a server switch that happens while a network request is in flight (NBC-489).
  *
- * [DynamicDaoProxy] resolves the active Room database per call, so a request started against
- * server A that completes after the user switched to server B would otherwise write A's data into
- * B's cache. A write path captures [currentEpoch] before it starts the request and uses
- * [ifStillActive] to drop the write when the epoch moved on (the active database was swapped).
+ * [DynamicDaoProxy] resolves the active Room database per call, so a request started against server
+ * A that completes after the user switched to server B would otherwise write A's data into B's
+ * cache. A write path captures [currentEpoch] before it starts the request and uses [ifStillActive]
+ * to drop the write when the epoch moved on (the active database was swapped).
  *
  * The epoch check and the following DAO call are not atomic; the remaining window is a single DAO
  * call, which is the same order as the switch itself and accepted here.
@@ -46,9 +46,9 @@ fun ActiveServerGuard.staleOrNull(epoch: Long, what: String): ActiveServerChange
 }
 
 /**
- * Runs [block] only if the active server is still the one [epoch] was captured for. Returns
- * `null` and logs when the write was dropped; callers that need to distinguish a `null` [block]
- * result should use [ActiveServerGuard.isCurrent] directly.
+ * Runs [block] only if the active server is still the one [epoch] was captured for. Returns `null`
+ * and logs when the write was dropped; callers that need to distinguish a `null` [block] result
+ * should use [ActiveServerGuard.isCurrent] directly.
  */
 inline fun <T> ActiveServerGuard.ifStillActive(epoch: Long, what: String, block: () -> T): T? {
     if (!isCurrent(epoch)) {

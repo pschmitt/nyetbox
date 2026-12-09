@@ -307,7 +307,7 @@ private fun BackupSettingsContent(
                         } else {
                             stringResource(
                                 R.string.settings_runs,
-                                state.scheduledBackupFrequency.label.lowercase(),
+                                stringResource(state.scheduledBackupFrequency.labelRes).lowercase(),
                             )
                         }
                     )
@@ -321,7 +321,9 @@ private fun BackupSettingsContent(
                     ),
                 leadingContent = { Icon(Icons.Default.Repeat, contentDescription = null) },
                 headlineContent = { Text(stringResource(R.string.settings_frequency)) },
-                supportingContent = { Text(state.scheduledBackupFrequency.label) },
+                supportingContent = {
+                    Text(stringResource(state.scheduledBackupFrequency.labelRes))
+                },
                 trailingContent = {
                     Box {
                         Icon(
@@ -334,7 +336,7 @@ private fun BackupSettingsContent(
                         ) {
                             BackupFrequency.entries.forEach { frequency ->
                                 DropdownMenuItem(
-                                    text = { Text(frequency.label) },
+                                    text = { Text(stringResource(frequency.labelRes)) },
                                     leadingIcon = {
                                         Icon(Icons.Default.Schedule, contentDescription = null)
                                     },
@@ -816,7 +818,7 @@ private fun DisplaySettingsContent(
                     )
                 },
                 headlineContent = { Text(stringResource(R.string.settings_color_scheme)) },
-                supportingContent = { Text(state.themeMode.label) },
+                supportingContent = { Text(stringResource(state.themeMode.labelRes)) },
                 trailingContent = {
                     Box {
                         Icon(Icons.Default.ExpandMore, contentDescription = null)
@@ -826,7 +828,7 @@ private fun DisplaySettingsContent(
                         ) {
                             ThemeMode.entries.forEach { mode ->
                                 DropdownMenuItem(
-                                    text = { Text(mode.label) },
+                                    text = { Text(stringResource(mode.labelRes)) },
                                     leadingIcon = {
                                         Icon(Icons.Default.Palette, contentDescription = null)
                                     },
@@ -844,7 +846,7 @@ private fun DisplaySettingsContent(
                 modifier = Modifier.clickable { themeAccentMenuExpanded = true },
                 leadingContent = { Icon(Icons.Default.Colorize, contentDescription = null) },
                 headlineContent = { Text(stringResource(R.string.settings_accent_color)) },
-                supportingContent = { Text(state.themeAccent.label) },
+                supportingContent = { Text(stringResource(state.themeAccent.labelRes)) },
                 trailingContent = {
                     Box {
                         Icon(Icons.Default.ExpandMore, contentDescription = null)
@@ -854,7 +856,7 @@ private fun DisplaySettingsContent(
                         ) {
                             ThemeAccent.entries.forEach { accent ->
                                 DropdownMenuItem(
-                                    text = { Text(accent.label) },
+                                    text = { Text(stringResource(accent.labelRes)) },
                                     leadingIcon = {
                                         Icon(Icons.Default.Palette, contentDescription = null)
                                     },
@@ -964,7 +966,7 @@ private fun CameraSettingsContent(
                 Text(
                     stringResource(
                         R.string.settings_falls_back_when_unavailable,
-                        state.scannerLens.label,
+                        stringResource(state.scannerLens.labelRes),
                     )
                 )
             },
@@ -977,7 +979,7 @@ private fun CameraSettingsContent(
                     ) {
                         ScannerLens.entries.forEach { lens ->
                             DropdownMenuItem(
-                                text = { Text(lens.label) },
+                                text = { Text(stringResource(lens.labelRes)) },
                                 leadingIcon = {
                                     Icon(Icons.Default.Cameraswitch, contentDescription = null)
                                 },
@@ -999,7 +1001,7 @@ private fun CameraSettingsContent(
                 Text(
                     stringResource(
                         R.string.settings_uses_the_closest_available_lens,
-                        state.scannerRearLens.label,
+                        stringResource(state.scannerRearLens.labelRes),
                     )
                 )
             },
@@ -1012,7 +1014,7 @@ private fun CameraSettingsContent(
                     ) {
                         ScannerRearLens.entries.forEach { lens ->
                             DropdownMenuItem(
-                                text = { Text(lens.label) },
+                                text = { Text(stringResource(lens.labelRes)) },
                                 leadingIcon = {
                                     Icon(Icons.Default.Cameraswitch, contentDescription = null)
                                 },
@@ -1034,7 +1036,7 @@ private fun CameraSettingsContent(
                 Text(
                     stringResource(
                         R.string.settings_higher_catches_smaller_or_farther,
-                        state.scannerResolution.label,
+                        stringResource(state.scannerResolution.labelRes),
                     )
                 )
             },
@@ -1047,7 +1049,7 @@ private fun CameraSettingsContent(
                     ) {
                         ScannerResolution.entries.forEach { resolution ->
                             DropdownMenuItem(
-                                text = { Text(resolution.label) },
+                                text = { Text(stringResource(resolution.labelRes)) },
                                 leadingIcon = {
                                     Icon(Icons.Default.HighQuality, contentDescription = null)
                                 },
@@ -1135,7 +1137,9 @@ private fun NavBarSettingsContent(state: SettingsCategoryState, actions: Setting
                     leadingContent = {
                         Icon(iconForGestureAction(item.action), contentDescription = null)
                     },
-                    headlineContent = { Text(item.target?.label ?: item.action.label) },
+                    headlineContent = {
+                        Text(item.target?.label ?: stringResource(item.action.labelRes))
+                    },
                     trailingContent = {
                         Row {
                             IconButton(
@@ -1183,7 +1187,7 @@ private fun NavBarSettingsContent(state: SettingsCategoryState, actions: Setting
                     ) {
                         GestureAction.navigational.forEach { candidate ->
                             DropdownMenuItem(
-                                text = { Text(candidate.label) },
+                                text = { Text(stringResource(candidate.labelRes)) },
                                 leadingIcon = {
                                     Icon(iconForGestureAction(candidate), contentDescription = null)
                                 },
@@ -1247,7 +1251,9 @@ private fun ShortcutSettingsContent(
                     leadingContent = {
                         Icon(iconForGestureAction(item.action), contentDescription = null)
                     },
-                    headlineContent = { Text(item.target?.label ?: item.action.label) },
+                    headlineContent = {
+                        Text(item.target?.label ?: stringResource(item.action.labelRes))
+                    },
                     trailingContent = {
                         Row {
                             IconButton(
@@ -1295,7 +1301,7 @@ private fun ShortcutSettingsContent(
                     ) {
                         GestureAction.shortcutable.forEach { candidate ->
                             DropdownMenuItem(
-                                text = { Text(candidate.label) },
+                                text = { Text(stringResource(candidate.labelRes)) },
                                 leadingIcon = {
                                     Icon(iconForGestureAction(candidate), contentDescription = null)
                                 },

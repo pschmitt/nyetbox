@@ -39,7 +39,7 @@ constructor(
         }
 
     private fun shortcutFor(index: Int, item: NavBarItem): ShortcutInfoCompat {
-        val label = item.target?.label ?: item.action.label
+        val label = item.target?.label ?: context.getString(item.action.labelRes)
         val intent =
             Intent(context, MainActivity::class.java).apply {
                 putGestureExtras(item.action, item.target)

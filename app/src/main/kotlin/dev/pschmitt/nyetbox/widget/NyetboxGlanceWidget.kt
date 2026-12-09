@@ -553,7 +553,7 @@ private fun ActionButton(context: Context, item: NavBarItem, buttonSize: Dp, sho
         Intent(context, MainActivity::class.java).apply {
             putGestureExtras(item.action, item.target)
         }
-    val label = item.target?.label ?: item.action.label
+    val label = item.target?.label ?: context.getString(item.action.labelRes)
     Column(
         horizontalAlignment = Alignment.CenterHorizontally,
         modifier = GlanceModifier.width(buttonSize),

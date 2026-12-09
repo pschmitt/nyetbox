@@ -1,5 +1,6 @@
 package dev.pschmitt.nyetbox.data.repository
 
+import dev.pschmitt.nyetbox.R
 import dev.pschmitt.nyetbox.data.api.GenericNetBoxApi
 import dev.pschmitt.nyetbox.data.db.ActiveServerChangedException
 import dev.pschmitt.nyetbox.data.db.ActiveServerGuard
@@ -11,6 +12,7 @@ import dev.pschmitt.nyetbox.data.db.ifStillActive
 import dev.pschmitt.nyetbox.data.db.requireStillActive
 import dev.pschmitt.nyetbox.data.db.staleOrNull
 import dev.pschmitt.nyetbox.sync.SyncIssueReporter
+import dev.pschmitt.nyetbox.ui.common.TextResolver
 import java.io.IOException
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -67,7 +69,7 @@ data class PendingSyncResult(
     val retryableFailure: Throwable? = null,
 )
 
-class StaleConflictException : Exception("The server changed again; review the conflict once more")
+class StaleConflictException(message: String) : Exception(message)
 
 /**
  * Durable edit outbox and three-way conflict store for generic NetBox objects (NBC-32).
@@ -88,6 +90,7 @@ constructor(
     private val genericObjectRepository: GenericObjectRepository,
     private val json: Json,
     private val syncIssueReporter: SyncIssueReporter,
+    private val text: TextResolver,
     private val serverGuard: ActiveServerGuard = NoActiveServerGuard,
 ) {
     private val outboxMutex = Mutex()
@@ -513,7 +516,7 @@ constructor(
         } catch (cancelled: CancellationException) {
             throw cancelled
         } catch (_: IOException) {
-            stop(IOException("Offline create upload failed"))
+            stop(IOException(text.string(R.string.pending_offline_create_upload_failed)))
         } catch (error: HttpException) {
             if (isRetryableHttpStatus(error.code())) {
                 stop(error)
@@ -542,7 +545,7 @@ constructor(
     ): ReconciledItem {
         val serverId =
             (server["id"] as? JsonPrimitive)?.contentOrNull?.toIntOrNull()
-                ?: error("NetBox returned no id for the created ${edit.endpointPath} object")
+                ?: error(text.string(R.string.pending_netbox_returned_no_id, edit.endpointPath))
         val rewrittenRows = mutableListOf<PendingEditEntity>()
         val rewrittenCache = mutableListOf<NetBoxObjectEntity>()
         for (row in pendingEditDao.getQueuedAndRejected()) {
@@ -585,7 +588,7 @@ constructor(
         } catch (cancelled: CancellationException) {
             throw cancelled
         } catch (_: IOException) {
-            stop(IOException("Queued delete upload failed"))
+            stop(IOException(text.string(R.string.pending_queued_delete_upload_failed)))
         } catch (error: HttpException) {
             when {
                 error.code() == 404 -> {
@@ -640,7 +643,7 @@ constructor(
             throw cancelled
         } catch (_: IOException) {
             // Leave the edit queued for the next scheduled/manual sync.
-            stop(IOException("Queued edit upload failed"))
+            stop(IOException(text.string(R.string.pending_queued_edit_upload_failed)))
         } catch (error: HttpException) {
             if (isRetryableHttpStatus(error.code())) {
                 stop(error)
@@ -724,13 +727,17 @@ constructor(
             val savedServer =
                 edit.serverJson
                     ?: return@withLock Result.failure(
-                        IllegalStateException("Conflict has no server snapshot")
+                        IllegalStateException(
+                            text.string(R.string.pending_conflict_has_no_server_snapshot)
+                        )
                     )
             try {
                 val currentServer = api.getObject("${edit.endpointPath}${edit.id}/")
                 if (hasChanged(decode(savedServer), currentServer)) {
                     pendingEditDao.upsert(edit.copy(serverJson = encode(currentServer)))
-                    return@withLock Result.failure(StaleConflictException())
+                    return@withLock Result.failure(
+                        StaleConflictException(text.string(R.string.pending_server_changed_again))
+                    )
                 }
                 val local = decode(edit.localJson)
                 val patch =
@@ -826,10 +833,13 @@ constructor(
             }
         )
 
-    private fun displayFor(value: JsonObject): String =
+    private fun displayOrNull(value: JsonObject): String? =
         sequenceOf("name", "model", "label", "serial", "asset_tag", "display")
             .mapNotNull { key -> (value[key] as? JsonPrimitive)?.contentOrNull }
-            .firstOrNull { it.isNotBlank() } ?: "Pending NetBox item"
+            .firstOrNull { it.isNotBlank() }
+
+    private fun displayFor(value: JsonObject): String =
+        displayOrNull(value) ?: text.string(R.string.pending_item_fallback)
 
     private fun reconciledItem(
         endpointPath: String,
@@ -844,9 +854,7 @@ constructor(
         return ReconciledItem(
             endpointPath = endpointPath,
             id = (server["id"] as? JsonPrimitive)?.contentOrNull?.toIntOrNull() ?: 0,
-            display =
-                displayFor(server).takeUnless { it == "Pending NetBox item" }
-                    ?: displayFor(fallback),
+            display = displayOrNull(server) ?: displayFor(fallback),
         )
     }
 }

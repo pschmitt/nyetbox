@@ -59,7 +59,7 @@ private fun shortLabelFor(item: NavBarItem): String =
         GestureAction.Scanner -> stringResource(R.string.common_scan)
         GestureAction.Add -> stringResource(R.string.settings_add)
         GestureAction.Settings -> stringResource(R.string.sidebar_settings)
-        else -> item.target?.label ?: item.action.label
+        else -> item.target?.label ?: stringResource(item.action.labelRes)
     }
 
 @Composable

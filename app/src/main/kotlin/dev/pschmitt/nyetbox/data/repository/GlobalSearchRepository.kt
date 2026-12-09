@@ -1,5 +1,6 @@
 package dev.pschmitt.nyetbox.data.repository
 
+import dev.pschmitt.nyetbox.R
 import dev.pschmitt.nyetbox.data.api.GenericNetBoxApi
 import dev.pschmitt.nyetbox.data.db.ActiveServerGuard
 import dev.pschmitt.nyetbox.data.db.DeviceDao
@@ -16,6 +17,7 @@ import dev.pschmitt.nyetbox.data.schema.assetTagState
 import dev.pschmitt.nyetbox.data.schema.jsonInt
 import dev.pschmitt.nyetbox.data.schema.jsonReference
 import dev.pschmitt.nyetbox.data.schema.jsonString
+import dev.pschmitt.nyetbox.ui.common.TextResolver
 import javax.inject.Inject
 import javax.inject.Singleton
 import kotlinx.coroutines.CancellationException
@@ -183,6 +185,7 @@ constructor(
     private val deviceDao: DeviceDao,
     private val genericObjectRepository: GenericObjectRepository,
     private val json: Json,
+    private val text: TextResolver,
     private val serverGuard: ActiveServerGuard = NoActiveServerGuard,
 ) {
 
@@ -440,15 +443,15 @@ constructor(
                                 devices
                                     .filter { it.entity.deviceTypeId in typeLabels.keys }
                                     .map { indexed ->
+                                        val deviceTypeHint =
+                                            text.string(
+                                                R.string.search_device_type_hint,
+                                                typeLabels[indexed.entity.deviceTypeId]
+                                                    ?: text.string(R.string.search_matching_type),
+                                            )
                                         indexed.entity.toSearchHit(
-                                            secondaryLine =
-                                                "Device type: " +
-                                                    (typeLabels[indexed.entity.deviceTypeId]
-                                                        ?: "matching type"),
-                                            matchHint =
-                                                "Device type: " +
-                                                    (typeLabels[indexed.entity.deviceTypeId]
-                                                        ?: "matching type"),
+                                            secondaryLine = deviceTypeHint,
+                                            matchHint = deviceTypeHint,
                                         )
                                     }
                             }
@@ -474,6 +477,7 @@ constructor(
                                                         INTERFACES_ENDPOINT_PATH,
                                                         it,
                                                         emptyMap(),
+                                                        text,
                                                     )
                                                 }
                                                 ?.let { indexed.id to it.deviceId }
@@ -490,6 +494,7 @@ constructor(
                                                     indexed.endpointPath,
                                                     it,
                                                     interfaceDeviceIds,
+                                                    text,
                                                 )
                                             }
                                         }
@@ -817,17 +822,26 @@ internal fun networkDeviceMatch(
     endpointPath: String,
     objectJson: JsonObject,
     interfaceDeviceIds: Map<Int, Int>,
+    text: TextResolver,
 ): NetworkDeviceMatch? {
     if (endpointPath == GlobalSearchRepository.INTERFACES_ENDPOINT_PATH) {
         val deviceId = objectJson.jsonReference("device")?.id
         if (deviceId != null) {
             val macAddress = objectJson.jsonString("mac_address") ?: objectJson.jsonString("mac")
             if (!macAddress.isNullOrBlank()) {
-                return NetworkDeviceMatch(deviceId, "MAC $macAddress")
+                return NetworkDeviceMatch(
+                    deviceId,
+                    text.string(R.string.search_match_mac, macAddress),
+                )
             }
             val display =
-                objectJson.jsonString("display") ?: objectJson.jsonString("name") ?: "interface"
-            return NetworkDeviceMatch(deviceId, "Interface $display")
+                objectJson.jsonString("display")
+                    ?: objectJson.jsonString("name")
+                    ?: text.string(R.string.search_match_interface_fallback)
+            return NetworkDeviceMatch(
+                deviceId,
+                text.string(R.string.search_match_interface, display),
+            )
         }
     }
     if (endpointPath == GlobalSearchRepository.IP_ADDRESSES_ENDPOINT_PATH) {
@@ -842,8 +856,10 @@ internal fun networkDeviceMatch(
                     ?.let(interfaceDeviceIds::get)
         if (deviceId != null) {
             val display =
-                objectJson.jsonString("address") ?: objectJson.jsonString("display") ?: "IP address"
-            return NetworkDeviceMatch(deviceId, "IP $display")
+                objectJson.jsonString("address")
+                    ?: objectJson.jsonString("display")
+                    ?: text.string(R.string.search_match_ip_address_fallback)
+            return NetworkDeviceMatch(deviceId, text.string(R.string.search_match_ip, display))
         }
     }
     return null
