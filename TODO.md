@@ -18,9 +18,19 @@ Status: **done**, 2026-12-09 - verified on the Zenfone 10 (release build).
 ## NBC-491: warm the settings store off Main
 
 - [x] `SettingsRepository.prefs` (Keystore `MasterKey` + `EncryptedSharedPreferences`) is opened lazily and thread-safely, and `NyetboxApp.onCreate` warms the whole repository (prefs plus the initial reads) on `Dispatchers.IO` right after Hilt injection, so it is normally built before the first screen asks for it. A Main-thread consumer that arrives first blocks on Dagger's singleton lock until the background construction finishes (rare first-launch race, no slower than constructing inline). Key names and stored formats are unchanged.
-- [ ] Not unit tested: the store needs the Android Keystore (no JVM seam without restructuring the class). Not measured on a device.
+- [x] Measured on the Zenfone 10 (release build, `am start -W`, 5 cold starts each):
+      v1.5.16 as shipped (store warmed on IO from `NyetboxApp.onCreate`, `MainActivity` injects it
+      directly) TotalTime 282/300/297/305/318 ms. Alternative tried: inject everything lazily in
+      `MainActivity`, build it on IO and hold the splash screen until ready - TotalTime
+      369/342/333/330/331 ms, i.e. ~35 ms slower, because the first frame needs the theme from
+      the store anyway and the extra dispatcher hop delays it. Kept the shipped approach (the
+      store is built concurrently with Application/Activity creation and the main thread only
+      waits for whatever remains); reverted the alternative.
+- [ ] Not unit tested: the store needs the Android Keystore (no JVM seam without restructuring
+      the class).
 
-Status: done, 2026-12-09 - compiled on the remote build host; not exercised on a physical device.
+Status: **done**, 2026-12-09 - compiled on the remote build host and measured on the Zenfone 10
+(see above).
 
 ## NBC-490: topology canvas draws from cached world geometry
 
