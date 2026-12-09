@@ -19,7 +19,7 @@
         errorLine2="    ~~~~~~~~">
         <location
             file="src/main/kotlin/dev/pschmitt/nyetbox/ui/devicedetail/DeviceDetailScreen.kt"
-            line="1579"
+            line="1628"
             column="5"/>
     </issue>
 
@@ -30,7 +30,7 @@
         errorLine2="    ~~~~~~~~">
         <location
             file="src/main/kotlin/dev/pschmitt/nyetbox/ui/devicedetail/DeviceDetailScreen.kt"
-            line="1579"
+            line="1628"
             column="5"/>
     </issue>
 
@@ -41,7 +41,7 @@
         errorLine2="    ~~~~~~~~">
         <location
             file="src/main/kotlin/dev/pschmitt/nyetbox/ui/devicedetail/DeviceDetailScreen.kt"
-            line="1641"
+            line="1690"
             column="5"/>
     </issue>
 
@@ -52,7 +52,7 @@
         errorLine2="    ~~~~~~~~">
         <location
             file="src/main/kotlin/dev/pschmitt/nyetbox/ui/devicedetail/DeviceDetailScreen.kt"
-            line="1641"
+            line="1690"
             column="5"/>
     </issue>
 
@@ -207,6 +207,39 @@
         <location
             file="src/main/res/values/strings.xml"
             line="951"
+            column="5"/>
+    </issue>
+
+    <issue
+        id="PluralsCandidate"
+        message="Formatting %d followed by words (&quot;record&quot;): This should probably be a plural rather than a string"
+        errorLine1="    &lt;string name=&quot;sync_skipped_records_without_id&quot;>Skipped %1$d record(s) from %2$s because they have no numeric id&lt;/string>"
+        errorLine2="    ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="src/main/res/values/strings.xml"
+            line="1219"
+            column="5"/>
+    </issue>
+
+    <issue
+        id="PluralsCandidate"
+        message="Formatting %d followed by words (&quot;recently&quot;): This should probably be a plural rather than a string"
+        errorLine1="    &lt;string name=&quot;dashboard_show_all_recently_viewed&quot;>Show all %1$d recently viewed&lt;/string>"
+        errorLine2="    ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="src/main/res/values/strings.xml"
+            line="1252"
+            column="5"/>
+    </issue>
+
+    <issue
+        id="PluralsCandidate"
+        message="Formatting %d followed by words (&quot;changes&quot;): This should probably be a plural rather than a string"
+        errorLine1="    &lt;string name=&quot;dashboard_show_all_changes&quot;>Show all %1$d changes&lt;/string>"
+        errorLine2="    ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="src/main/res/values/strings.xml"
+            line="1253"
             column="5"/>
     </issue>
 
