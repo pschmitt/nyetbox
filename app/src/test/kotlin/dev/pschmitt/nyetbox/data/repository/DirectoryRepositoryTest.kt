@@ -1,6 +1,7 @@
 package dev.pschmitt.nyetbox.data.repository
 
 import dev.pschmitt.nyetbox.data.api.GenericNetBoxApi
+import dev.pschmitt.nyetbox.data.api.ServerPin
 import dev.pschmitt.nyetbox.data.api.dto.PagedResponseDto
 import dev.pschmitt.nyetbox.data.db.NetBoxModelDao
 import dev.pschmitt.nyetbox.data.db.NetBoxModelEntity
@@ -127,6 +128,7 @@ private open class FakeDirectoryApi : GenericNetBoxApi {
     override suspend fun listObjects(
         url: String,
         query: Map<String, String>,
+        server: ServerPin?,
     ): PagedResponseDto<JsonObject> {
         probedPaths += url
         if (url == "api/dcim/background-queues/") {
@@ -138,20 +140,30 @@ private open class FakeDirectoryApi : GenericNetBoxApi {
         return PagedResponseDto()
     }
 
-    override suspend fun getObject(url: String): JsonObject = error("unused")
+    override suspend fun getObject(url: String, server: ServerPin?): JsonObject = error("unused")
 
     override suspend fun getObjectOptions(url: String): JsonObject = error("unused")
 
-    override suspend fun getJsonArray(url: String): kotlinx.serialization.json.JsonArray =
-        error("unused")
+    override suspend fun getJsonArray(
+        url: String,
+        server: ServerPin?,
+    ): kotlinx.serialization.json.JsonArray = error("unused")
 
     override suspend fun getSvg(url: String): okhttp3.ResponseBody = error("unused")
 
-    override suspend fun patchObject(url: String, body: JsonObject): JsonObject = error("unused")
+    override suspend fun patchObject(
+        url: String,
+        body: JsonObject,
+        server: ServerPin?,
+    ): JsonObject = error("unused")
 
-    override suspend fun createObject(url: String, body: JsonObject): JsonObject = error("unused")
+    override suspend fun createObject(
+        url: String,
+        body: JsonObject,
+        server: ServerPin?,
+    ): JsonObject = error("unused")
 
-    override suspend fun deleteObject(url: String) = error("unused")
+    override suspend fun deleteObject(url: String, server: ServerPin?) = error("unused")
 
     override suspend fun getJournalEntryOptions(): JsonObject = error("unused")
 }

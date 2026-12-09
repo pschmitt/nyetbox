@@ -113,6 +113,7 @@ constructor(
                     api.listObjects(
                         "api/extras/custom-fields/",
                         mapOf("limit" to PAGE_SIZE.toString(), "offset" to offset.toString()),
+                        server.server,
                     )
                 if (page.results.isEmpty()) break
                 page.results.mapNotNullTo(this) { it.toEntity() }

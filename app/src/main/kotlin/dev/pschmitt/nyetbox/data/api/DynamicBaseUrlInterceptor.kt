@@ -1,5 +1,7 @@
 package dev.pschmitt.nyetbox.data.api
 
+import dev.pschmitt.nyetbox.data.repository.NetBoxCredentials
+import dev.pschmitt.nyetbox.data.repository.ServerProfile
 import dev.pschmitt.nyetbox.data.repository.SettingsRepository
 import java.io.IOException
 import javax.inject.Inject
@@ -13,17 +15,32 @@ import okhttp3.Response
  * the whole Retrofit/OkHttp stack.
  */
 class DynamicBaseUrlInterceptor
-@Inject
-constructor(private val settingsRepository: SettingsRepository) : Interceptor {
+internal constructor(
+    private val offlineMode: () -> Boolean,
+    private val activeCredentials: () -> NetBoxCredentials,
+    private val profiles: () -> List<ServerProfile>,
+) : Interceptor {
+    @Inject
+    constructor(
+        settingsRepository: SettingsRepository
+    ) : this(
+        { settingsRepository.offlineMode.value },
+        { settingsRepository.credentials.value },
+        { settingsRepository.serverProfiles.value },
+    )
 
     override fun intercept(chain: Interceptor.Chain): Response {
-        if (settingsRepository.offlineMode.value) {
+        if (offlineMode()) {
             throw IOException("Offline mode is enabled")
         }
         val request = chain.request()
         val configured =
-            settingsRepository.credentials.value.baseUrl.toHttpUrlOrNull()
-                ?: return chain.proceed(request)
+            resolveCredentials(request, activeCredentials(), profiles()).baseUrl.toHttpUrlOrNull()
+                ?: if (request.tag(ServerPin::class.java) != null) {
+                    throw ServerChangedIOException("The pinned server has no valid URL")
+                } else {
+                    return chain.proceed(request)
+                }
 
         val rewrittenUrl =
             request.url

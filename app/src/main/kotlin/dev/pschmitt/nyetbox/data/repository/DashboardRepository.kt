@@ -79,7 +79,7 @@ constructor(
                 )
             )
         val server = serverGuard.capture()
-        val created = api.createObject("api/extras/bookmarks/", body)
+        val created = api.createObject("api/extras/bookmarks/", body, server.server)
         created.toBookmarkEntity(syncedAt = System.currentTimeMillis())?.let {
             dropIfClosed("cache of created bookmark") {
                 server.dao(CacheDaos::bookmarkDao, bookmarkDao).upsert(it)
@@ -89,7 +89,7 @@ constructor(
 
     suspend fun removeBookmark(bookmarkId: Int): Result<Unit> = runCatching {
         val server = serverGuard.capture()
-        api.deleteObject("api/extras/bookmarks/$bookmarkId/")
+        api.deleteObject("api/extras/bookmarks/$bookmarkId/", server.server)
         dropIfClosed("cache of deleted bookmark") {
             server.dao(CacheDaos::bookmarkDao, bookmarkDao).delete(bookmarkId)
         }
@@ -116,7 +116,7 @@ constructor(
                 }
                 ?.takeIf(JsonObject::hasChangeSnapshots)
         cached
-            ?: api.getObject("$OBJECT_CHANGE_ENDPOINT$id/").also {
+            ?: api.getObject("$OBJECT_CHANGE_ENDPOINT$id/", server.server).also {
                 dropIfClosed("cache of object change $id") {
                     cacheObjectChange(it, server)
                 }
@@ -148,6 +148,7 @@ constructor(
             api.listObjects(
                 "api/extras/bookmarks/",
                 mapOf("limit" to "50", "ordering" to "-created"),
+                server.server,
             )
         val entities =
             page.results.mapNotNull { it.toBookmarkEntity(syncedAt = System.currentTimeMillis()) }
@@ -163,6 +164,7 @@ constructor(
             api.listObjects(
                 "api/core/object-changes/",
                 mapOf("limit" to "25", "ordering" to "-time"),
+                server.server,
             )
         runCatching { changeNotificationRepository.process(page.results) }
             .onFailure { Timber.w(it, "Couldn't process NetBox change notifications") }
@@ -187,7 +189,7 @@ constructor(
                 if (summary.hasChangeSnapshots()) {
                     summary
                 } else {
-                    runCatching { api.getObject("$OBJECT_CHANGE_ENDPOINT$id/") }
+                    runCatching { api.getObject("$OBJECT_CHANGE_ENDPOINT$id/", server.server) }
                         .onFailure { Timber.w(it, "Couldn't cache object change %d", id) }
                         .getOrNull()
                 }
@@ -207,7 +209,9 @@ constructor(
     suspend fun refreshStats(): Result<Int> = runCatching {
         val server = serverGuard.capture()
         val entities = STAT_ENDPOINTS.mapNotNull { (endpointPath, label) ->
-            runCatching { api.listObjects(endpointPath, mapOf("limit" to "1")).count }
+            runCatching {
+                    api.listObjects(endpointPath, mapOf("limit" to "1"), server.server).count
+                }
                 // A stopped sync is not a stat that failed to load: let it propagate (NBC-465).
                 .onFailure { if (it is CancellationException) throw it }
                 .getOrNull()

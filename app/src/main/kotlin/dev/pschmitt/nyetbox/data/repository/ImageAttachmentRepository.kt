@@ -34,7 +34,7 @@ constructor(
         runCatching {
             val server = serverGuard.capture()
             val entities =
-                api.listImageAttachments(objectType, objectId).results.map {
+                api.listImageAttachments(objectType, objectId, server = server.server).results.map {
                     it.toEntity(objectType, objectId)
                 }
             dropIfClosed("image attachment refresh") {
@@ -51,7 +51,13 @@ constructor(
         val entities = mutableListOf<ImageAttachmentEntity>()
         var offset = 0
         while (true) {
-            val page = api.listImageAttachments(objectType, limit = 200, offset = offset)
+            val page =
+                api.listImageAttachments(
+                    objectType,
+                    limit = 200,
+                    offset = offset,
+                    server = server.server,
+                )
             page.results.forEach { attachment ->
                 attachment.objectId?.let { objectId ->
                     entities += attachment.toEntity(objectType, objectId)

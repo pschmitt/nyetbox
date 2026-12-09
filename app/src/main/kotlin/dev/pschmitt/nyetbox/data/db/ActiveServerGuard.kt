@@ -1,6 +1,7 @@
 package dev.pschmitt.nyetbox.data.db
 
 import android.database.sqlite.SQLiteException
+import dev.pschmitt.nyetbox.data.api.ServerPin
 import kotlin.coroutines.cancellation.CancellationException
 import timber.log.Timber
 
@@ -49,8 +50,15 @@ interface CacheDaos {
  * arrives and whatever the user switched to in the meantime. [daos] is `null` for
  * [NoActiveServerGuard] (single-server tests), in which case [dao] falls back to the repository's
  * injected DAO. [epoch] still detects a switch for side effects that are not database writes.
+ * [server] pins the outgoing request itself to the same server (see [ServerPin]), so the request
+ * and the write can never target different servers.
  */
-class ActiveServerToken(val epoch: Long, private val daos: CacheDaos?) {
+class ActiveServerToken(
+    val epoch: Long,
+    private val daos: CacheDaos?,
+    /** Tag for the API calls of this request, so they are sent to this very server. */
+    val server: ServerPin? = null,
+) {
     /** The DAO of the captured database selected by [selector], or [fallback] without one. */
     fun <T> dao(selector: (CacheDaos) -> T, fallback: T): T = daos?.let(selector) ?: fallback
 }

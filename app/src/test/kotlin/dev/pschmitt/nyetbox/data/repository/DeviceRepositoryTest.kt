@@ -1,6 +1,7 @@
 package dev.pschmitt.nyetbox.data.repository
 
 import dev.pschmitt.nyetbox.data.api.NetBoxApi
+import dev.pschmitt.nyetbox.data.api.ServerPin
 import dev.pschmitt.nyetbox.data.api.dto.DeviceDto
 import dev.pschmitt.nyetbox.data.api.dto.DeviceTypeDto
 import dev.pschmitt.nyetbox.data.api.dto.ImageAttachmentDto
@@ -206,16 +207,18 @@ private class FakeNetBoxApi : NetBoxApi {
         offset: Int,
         search: String?,
         lastUpdatedGte: String?,
+        server: ServerPin?,
     ): PagedResponseDto<DeviceDto> = error("unused")
 
-    override suspend fun getDevice(id: Int): DeviceDto = error("unused")
+    override suspend fun getDevice(id: Int, server: ServerPin?): DeviceDto = error("unused")
 
-    override suspend fun getDeviceType(id: Int): DeviceTypeDto = error("unused")
+    override suspend fun getDeviceType(id: Int, server: ServerPin?): DeviceTypeDto = error("unused")
 
     override suspend fun listImageAttachments(
         objectType: String,
         objectId: Int?,
         limit: Int,
         offset: Int,
+        server: ServerPin?,
     ): PagedResponseDto<ImageAttachmentDto> = error("unused")
 }

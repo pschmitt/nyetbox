@@ -41,7 +41,7 @@ constructor(
     /** Refreshes the cached trace while leaving the existing Room snapshot intact on failure. */
     suspend fun refresh(endpointPath: String, objectId: Int): Result<Int> = runCatching {
         val server = serverGuard.capture()
-        val segments = api.getJsonArray("$endpointPath$objectId/trace/")
+        val segments = api.getJsonArray("$endpointPath$objectId/trace/", server.server)
         val entities = segments.mapIndexedNotNull { index, element ->
             (element as? JsonArray)?.let {
                 CableTraceEntity(

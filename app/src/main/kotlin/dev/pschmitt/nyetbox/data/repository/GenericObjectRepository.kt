@@ -200,7 +200,8 @@ constructor(
         val server = serverGuard.capture()
         val target = server.dao(CacheDaos::netBoxObjectDao, dao)
         return try {
-            val entity = api.getObject("$endpointPath$id/").toEntity(endpointPath)
+            val entity =
+                api.getObject("$endpointPath$id/", server = server.server).toEntity(endpointPath)
             Result.success(
                 dropIfClosed("refresh of $endpointPath$id") {
                     if (target.upsertRespectingPending(entity)) entity
@@ -236,7 +237,8 @@ constructor(
         pageSize: Int = 200,
         filters: Map<String, String> = emptyMap(),
     ): Result<ListSyncStats> = runCatching {
-        val target = serverGuard.capture().dao(CacheDaos::netBoxObjectDao, dao)
+        val server = serverGuard.capture()
+        val target = server.dao(CacheDaos::netBoxObjectDao, dao)
         var offset = 0
         var upserted = 0
         var fetched = 0
@@ -251,6 +253,7 @@ constructor(
                             put("offset", offset.toString())
                             putAll(filters)
                         },
+                        server = server.server,
                     )
                 }
             reported = page.count
@@ -462,7 +465,7 @@ constructor(
     suspend fun createObject(endpointPath: String, body: JsonObject): Result<JsonObject> =
         runCatching {
             val server = serverGuard.capture()
-            api.createObject(endpointPath, body).also {
+            api.createObject(endpointPath, body, server = server.server).also {
                 cacheLocalObject(endpointPath, it, server)
             }
         }

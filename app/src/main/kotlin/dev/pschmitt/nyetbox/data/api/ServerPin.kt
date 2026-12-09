@@ -1,0 +1,40 @@
+package dev.pschmitt.nyetbox.data.api
+
+import dev.pschmitt.nyetbox.data.repository.NetBoxCredentials
+import dev.pschmitt.nyetbox.data.repository.ServerProfile
+import java.io.IOException
+import okhttp3.Request
+
+/**
+ * Identifies the saved server a request was issued for (NBC-493). Passed to the API methods as a
+ * Retrofit `@Tag` and read back from the OkHttp request, so [DynamicBaseUrlInterceptor] and
+ * [AuthInterceptor] send the request to exactly that server instead of whichever one is active when
+ * the request is finally sent.
+ */
+data class ServerPin(val serverId: String)
+
+/**
+ * Thrown for a pinned request whose server no longer exists or has no usable URL. It is an
+ * [IOException] so it travels through OkHttp, but callers must treat it like
+ * [dev.pschmitt.nyetbox.data.db.ActiveServerChangedException] (drop; never queue it offline).
+ */
+class ServerChangedIOException(message: String) : IOException(message)
+
+/**
+ * The credentials [request] must be sent with: those of the pinned server's profile for a tagged
+ * request, or [active] for an untagged request.
+ */
+internal fun resolveCredentials(
+    request: Request,
+    active: NetBoxCredentials,
+    profiles: List<ServerProfile>,
+): NetBoxCredentials {
+    val pin = request.tag(ServerPin::class.java) ?: return active
+    val profile =
+        profiles.firstOrNull { it.id == pin.serverId }
+            ?: throw ServerChangedIOException("The server this request was issued for was removed")
+    if (profile.baseUrl.isBlank()) {
+        throw ServerChangedIOException("The server this request was issued for has no URL")
+    }
+    return profile.credentials
+}

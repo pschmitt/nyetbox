@@ -45,6 +45,7 @@ constructor(
             api.listObjects(
                     "api/dcim/racks/$rackId/elevation/",
                     mapOf("face" to face.apiValue, "limit" to "1000"),
+                    server.server,
                 )
                 .results
                 .mapNotNull { it.toRackElevationEntity(rackId, face.apiValue) }

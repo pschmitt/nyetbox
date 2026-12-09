@@ -7,6 +7,7 @@ import dev.pschmitt.nyetbox.data.api.dto.PagedResponseDto
 import retrofit2.http.GET
 import retrofit2.http.Path
 import retrofit2.http.Query
+import retrofit2.http.Tag
 
 interface NetBoxApi {
     @GET("api/dcim/devices/")
@@ -16,12 +17,14 @@ interface NetBoxApi {
         @Query("q") search: String? = null,
         /** Incremental-sync filter - only devices changed at or after this ISO-8601 timestamp. */
         @Query("last_updated__gte") lastUpdatedGte: String? = null,
+        @Tag server: ServerPin? = null,
     ): PagedResponseDto<DeviceDto>
 
-    @GET("api/dcim/devices/{id}/") suspend fun getDevice(@Path("id") id: Int): DeviceDto
+    @GET("api/dcim/devices/{id}/")
+    suspend fun getDevice(@Path("id") id: Int, @Tag server: ServerPin? = null): DeviceDto
 
     @GET("api/dcim/device-types/{id}/")
-    suspend fun getDeviceType(@Path("id") id: Int): DeviceTypeDto
+    suspend fun getDeviceType(@Path("id") id: Int, @Tag server: ServerPin? = null): DeviceTypeDto
 
     @GET("api/extras/image-attachments/")
     suspend fun listImageAttachments(
@@ -29,5 +32,6 @@ interface NetBoxApi {
         @Query("object_id") objectId: Int? = null,
         @Query("limit") limit: Int = 200,
         @Query("offset") offset: Int = 0,
+        @Tag server: ServerPin? = null,
     ): PagedResponseDto<ImageAttachmentDto>
 }

@@ -1,6 +1,7 @@
 package dev.pschmitt.nyetbox.data.repository
 
 import dev.pschmitt.nyetbox.data.api.GenericNetBoxApi
+import dev.pschmitt.nyetbox.data.api.ServerPin
 import dev.pschmitt.nyetbox.data.api.dto.PagedResponseDto
 import dev.pschmitt.nyetbox.data.db.MediaCandidateRow
 import dev.pschmitt.nyetbox.data.db.NetBoxObjectDao
@@ -369,12 +370,13 @@ internal class FakeApi(
     override suspend fun listObjects(
         url: String,
         query: Map<String, String>,
+        pin: ServerPin?,
     ): PagedResponseDto<JsonObject> {
         listQueries += query
         return PagedResponseDto(count = listResults.size, results = listResults)
     }
 
-    override suspend fun getObject(url: String): JsonObject {
+    override suspend fun getObject(url: String, pin: ServerPin?): JsonObject {
         failures[FakeApiOperation.Get]?.let { throw it }
         if (failGets) throw IOException("offline")
         return server
@@ -382,12 +384,18 @@ internal class FakeApi(
 
     override suspend fun getObjectOptions(url: String): JsonObject = error("unused")
 
-    override suspend fun getJsonArray(url: String): kotlinx.serialization.json.JsonArray =
-        error("unused")
+    override suspend fun getJsonArray(
+        url: String,
+        pin: ServerPin?,
+    ): kotlinx.serialization.json.JsonArray = error("unused")
 
     override suspend fun getSvg(url: String): okhttp3.ResponseBody = error("unused")
 
-    override suspend fun patchObject(url: String, body: JsonObject): JsonObject {
+    override suspend fun patchObject(
+        url: String,
+        body: JsonObject,
+        pin: ServerPin?,
+    ): JsonObject {
         patchGate?.await()
         failures[FakeApiOperation.Patch]?.let { throw it }
         lastPatch = body
@@ -402,7 +410,11 @@ internal class FakeApi(
         return server
     }
 
-    override suspend fun createObject(url: String, body: JsonObject): JsonObject {
+    override suspend fun createObject(
+        url: String,
+        body: JsonObject,
+        pin: ServerPin?,
+    ): JsonObject {
         createCalls++
         failures[FakeApiOperation.Create]?.let { throw it }
         lastCreate = body
@@ -416,7 +428,7 @@ internal class FakeApi(
         )
     }
 
-    override suspend fun deleteObject(url: String) {
+    override suspend fun deleteObject(url: String, pin: ServerPin?) {
         failures[FakeApiOperation.Delete]?.let { throw it }
         lastDelete = url
     }

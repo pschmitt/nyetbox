@@ -62,6 +62,7 @@ constructor(
                         "assigned_object_id" to objectId.toString(),
                         "ordering" to "-created",
                     ),
+                    server.server,
                 )
                 .results
                 .onEach {

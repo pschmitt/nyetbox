@@ -39,7 +39,7 @@ constructor(
 
     suspend fun refresh(id: Int): Result<DeviceTypeEntity> = runCatching {
         val server = serverGuard.capture()
-        val entity = api.getDeviceType(id).toEntity()
+        val entity = api.getDeviceType(id, server = server.server).toEntity()
         dropIfClosed("refresh of device type $id") {
             server.dao(CacheDaos::deviceTypeDao, dao).upsert(entity)
         }

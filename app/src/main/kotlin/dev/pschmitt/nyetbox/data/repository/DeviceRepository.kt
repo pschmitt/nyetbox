@@ -68,7 +68,7 @@ constructor(
         val server = serverGuard.capture()
         val target = server.dao(CacheDaos::deviceDao, dao)
         return try {
-            val entity = api.getDevice(id).toEntity()
+            val entity = api.getDevice(id, server = server.server).toEntity()
             Result.success(
                 dropIfClosed("refresh of device $id") {
                     if (target.upsertRespectingPending(entity)) entity
@@ -99,7 +99,7 @@ constructor(
         }
         val server = serverGuard.capture()
         return runCatching {
-                api.listDevices(limit = 50, search = withoutPrefix)
+                api.listDevices(limit = 50, search = withoutPrefix, server = server.server)
                     .results
                     .firstOrNull { normalizeAssetTag(it.assetTag) == normalizeAssetTag(trimmed) }
                     ?.toEntity()
@@ -124,7 +124,8 @@ constructor(
         pageSize: Int = 200,
         lastUpdatedGte: String? = null,
     ): Result<ListSyncStats> = runCatching {
-        val target = serverGuard.capture().dao(CacheDaos::deviceDao, dao)
+        val server = serverGuard.capture()
+        val target = server.dao(CacheDaos::deviceDao, dao)
         var offset = 0
         var total = 0
         var reported = 0
@@ -135,6 +136,7 @@ constructor(
                         limit = limit,
                         offset = offset,
                         lastUpdatedGte = lastUpdatedGte,
+                        server = server.server,
                     )
                 }
             reported = page.count

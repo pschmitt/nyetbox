@@ -554,6 +554,7 @@ constructor(
                 api.listObjects(
                         endpointPath,
                         mapOf("q" to queryText, "limit" to limitPerModel.toString()),
+                        server.server,
                     )
                     .results
             genericObjectRepository.cacheSearchResults(endpointPath, results, server)

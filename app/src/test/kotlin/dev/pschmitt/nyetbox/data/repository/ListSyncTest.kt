@@ -1,6 +1,7 @@
 package dev.pschmitt.nyetbox.data.repository
 
 import dev.pschmitt.nyetbox.data.api.GenericNetBoxApi
+import dev.pschmitt.nyetbox.data.api.ServerPin
 import dev.pschmitt.nyetbox.data.api.dto.PagedResponseDto
 import dev.pschmitt.nyetbox.sync.SyncIssueReporter
 import java.io.IOException
@@ -146,6 +147,7 @@ private class PagingApi(
     override suspend fun listObjects(
         url: String,
         query: Map<String, String>,
+        server: ServerPin?,
     ): PagedResponseDto<JsonObject> {
         val limit = query.getValue("limit").toInt()
         val offset = query.getValue("offset").toInt()
@@ -166,7 +168,7 @@ private class PagingApi(
         )
     }
 
-    override suspend fun getObject(url: String): JsonObject =
+    override suspend fun getObject(url: String, server: ServerPin?): JsonObject =
         getFails?.let { throw it } ?: error("unused")
 
     override suspend fun getAuthenticationCheck(): JsonObject = error("unused")
@@ -177,15 +179,23 @@ private class PagingApi(
 
     override suspend fun getObjectOptions(url: String): JsonObject = error("unused")
 
-    override suspend fun patchObject(url: String, body: JsonObject): JsonObject = error("unused")
+    override suspend fun patchObject(
+        url: String,
+        body: JsonObject,
+        server: ServerPin?,
+    ): JsonObject = error("unused")
 
-    override suspend fun createObject(url: String, body: JsonObject): JsonObject = error("unused")
+    override suspend fun createObject(
+        url: String,
+        body: JsonObject,
+        server: ServerPin?,
+    ): JsonObject = error("unused")
 
-    override suspend fun deleteObject(url: String) = error("unused")
+    override suspend fun deleteObject(url: String, server: ServerPin?) = error("unused")
 
     override suspend fun getJournalEntryOptions(): JsonObject = error("unused")
 
-    override suspend fun getJsonArray(url: String): JsonArray = error("unused")
+    override suspend fun getJsonArray(url: String, server: ServerPin?): JsonArray = error("unused")
 
     override suspend fun getSvg(url: String): ResponseBody = error("unused")
 }

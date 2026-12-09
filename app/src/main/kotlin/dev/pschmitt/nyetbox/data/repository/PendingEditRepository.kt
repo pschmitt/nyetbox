@@ -2,6 +2,8 @@ package dev.pschmitt.nyetbox.data.repository
 
 import dev.pschmitt.nyetbox.R
 import dev.pschmitt.nyetbox.data.api.GenericNetBoxApi
+import dev.pschmitt.nyetbox.data.api.ServerChangedIOException
+import dev.pschmitt.nyetbox.data.api.ServerPin
 import dev.pschmitt.nyetbox.data.db.ActiveServerChangedException
 import dev.pschmitt.nyetbox.data.db.ActiveServerGuard
 import dev.pschmitt.nyetbox.data.db.ActiveServerToken
@@ -170,7 +172,7 @@ constructor(
         val pending = server.dao(CacheDaos::pendingEditDao, pendingEditDao)
         if (!offline) {
             try {
-                val created = api.createObject(endpointPath, body)
+                val created = api.createObject(endpointPath, body, server.server)
                 // The object exists server-side now: a cache failure must not turn into a failed
                 // create that the user then retries into a duplicate.
                 runCatching {
@@ -180,6 +182,9 @@ constructor(
                 return Result.success(CreateSubmission.Created(created))
             } catch (cancelled: CancellationException) {
                 throw cancelled
+            } catch (_: ServerChangedIOException) {
+                // The request was never sent to a server it was not issued for: do not queue it.
+                return Result.failure(ActiveServerChangedException("create of $endpointPath"))
             } catch (_: IOException) {
                 // A transient connectivity loss is exactly the same durable outbox case as
                 // explicitly enabled offline mode. Keep the form result usable immediately.
@@ -265,7 +270,7 @@ constructor(
 
         var patchSent = false
         return try {
-            val current = api.getObject("$endpointPath$id/")
+            val current = api.getObject("$endpointPath$id/", server.server)
             if (patchApplied(effectivePatch, current)) {
                 // The server already holds these values (e.g. an earlier PATCH whose response was
                 // lost): adopt its copy instead of re-patching or flagging a bogus conflict.
@@ -287,7 +292,7 @@ constructor(
                 Result.success(EditSubmission.ConflictDetected)
             } else {
                 patchSent = true
-                val updated = api.patchObject("$endpointPath$id/", effectivePatch)
+                val updated = api.patchObject("$endpointPath$id/", effectivePatch, server.server)
                 // The PATCH landed on its server: the local copy goes to that server's own cache,
                 // whichever server is active by now (NBC-493).
                 dropIfClosed("cache of edited $endpointPath$id") {
@@ -301,11 +306,14 @@ constructor(
             }
         } catch (cancelled: CancellationException) {
             throw cancelled
+        } catch (_: ServerChangedIOException) {
+            Result.failure(ActiveServerChangedException("edit of $endpointPath$id"))
         } catch (_: IOException) {
             // The PATCH may have been applied with only its response lost: check the server
             // before queuing, so the queued edit is not later mistaken for a conflict.
             val applied =
-                if (patchSent) fetchIfPatchApplied(endpointPath, id, effectivePatch) else null
+                if (patchSent) fetchIfPatchApplied(endpointPath, id, effectivePatch, server.server)
+                else null
             if (applied != null) {
                 dropIfClosed("cache of edited $endpointPath$id") {
                     pending.dropPendingAndCache(
@@ -348,9 +356,10 @@ constructor(
         endpointPath: String,
         id: Int,
         patch: JsonObject,
+        pin: ServerPin? = null,
     ): JsonObject? =
         try {
-            api.getObject("$endpointPath$id/").takeIf { patchApplied(patch, it) }
+            api.getObject("$endpointPath$id/", pin).takeIf { patchApplied(patch, it) }
         } catch (cancelled: CancellationException) {
             throw cancelled
         } catch (_: Exception) {
@@ -396,13 +405,15 @@ constructor(
         }
 
         return try {
-            api.deleteObject("$endpointPath$id/")
+            api.deleteObject("$endpointPath$id/", server.server)
             dropIfClosed("cache of deleted $endpointPath$id") {
                 pending.dropPendingRemoveCache(endpointPath, id)
             }
             Result.success(DeleteSubmission.Deleted)
         } catch (cancelled: CancellationException) {
             throw cancelled
+        } catch (_: ServerChangedIOException) {
+            Result.failure(ActiveServerChangedException("delete of $endpointPath$id"))
         } catch (_: IOException) {
             dropIfClosed("queued delete of $endpointPath$id") {
                 queueDelete(endpointPath, id, baseJson, existing, pending)
