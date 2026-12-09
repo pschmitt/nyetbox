@@ -369,7 +369,7 @@ internal constructor(
                 forceFullSync = forceFullSync,
                 now = passStartedAt,
                 lastSuccessfulSyncAt = settingsRepository.lastSuccessfulSyncAt.value,
-                hasQueuedMutations = pendingEditRepository.hasQueuedMutations(),
+                hasQueuedMutations = pendingEditRepository.hasQueuedMutations(pass),
             )
         ) {
             return Result.success(
@@ -447,7 +447,7 @@ internal constructor(
 
             reportProgress(text.string(R.string.sync_step_device_types))
             deviceRepository
-                .cachedDevices()
+                .cachedDevices(pass)
                 .asSequence()
                 .mapNotNull { it.deviceTypeId }
                 .distinct()
@@ -591,7 +591,7 @@ internal constructor(
             val genericObjects = genericObjectsTotal.get()
 
             reportProgress(text.string(R.string.sync_step_rack_elevations))
-            val racks = genericObjectRepository.cachedObjects(NetBoxRef.RACKS_ENDPOINT_PATH)
+            val racks = genericObjectRepository.cachedObjects(NetBoxRef.RACKS_ENDPOINT_PATH, pass)
             // NBC-432: an elevation only changes when the rack itself changes or a device in it is
             // (re)placed/removed - both bump last_updated, which the incremental fetches above
             // already picked up (syncedAt >= passStartedAt). Computed once and shared with the
@@ -603,12 +603,13 @@ internal constructor(
                         rackSyncedAt = rack.syncedAt,
                         passStartedAt = passStartedAt,
                         changedDeviceCountInRack =
-                            deviceRepository.countChangedInRack(rack.id, passStartedAt),
+                            deviceRepository.countChangedInRack(rack.id, passStartedAt, pass),
                     )
             }
             racks.syncConcurrently(pass, concurrency) { rack ->
                 val needsRefresh =
-                    rackDataChanged.getValue(rack.id) || !rackElevationRepository.hasCached(rack.id)
+                    rackDataChanged.getValue(rack.id) ||
+                        !rackElevationRepository.hasCached(rack.id, pass)
                 if (!needsRefresh) return@syncConcurrently
                 rackElevationRepository.refresh(rack.id, RackFace.FRONT, pass).onFailure {
                     recordFailure(
@@ -637,7 +638,7 @@ internal constructor(
                         // (a freshly-enabled "sync attachments to disk", or a cleared cache).
                         val needsRefresh =
                             rackDataChanged.getValue(rack.id) ||
-                                !svgDiagramRepository.isCached(cacheKey)
+                                !svgDiagramRepository.isCached(cacheKey, pass)
                         if (!needsRefresh) continue
                         svgDiagramRepository
                             .refresh(
@@ -657,7 +658,8 @@ internal constructor(
                             }
                     }
                 }
-                val cables = genericObjectRepository.cachedObjects(NetBoxRef.CABLES_ENDPOINT_PATH)
+                val cables =
+                    genericObjectRepository.cachedObjects(NetBoxRef.CABLES_ENDPOINT_PATH, pass)
                 cables.syncConcurrently(pass, concurrency) { cable ->
                     val cableJson =
                         runCatching {
@@ -675,7 +677,7 @@ internal constructor(
                                 isFullSyncPass,
                                 cable.syncedAt,
                                 passStartedAt,
-                            ) || !svgDiagramRepository.isCached(cacheKey)
+                            ) || !svgDiagramRepository.isCached(cacheKey, pass)
                         if (!needsRefresh) return@syncConcurrently
                         svgDiagramRepository
                             .refresh("$endpointPath$id/trace/?render=svg", cacheKey, pass)
@@ -920,8 +922,8 @@ internal constructor(
 
         val attachments =
             buildList {
-                    addAll(genericObjectRepository.cachedMediaAttachments())
-                    deviceTypeRepository.cachedAll().forEach { deviceType ->
+                    addAll(genericObjectRepository.cachedMediaAttachments(pass))
+                    deviceTypeRepository.cachedAll(pass).forEach { deviceType ->
                         deviceType.frontImageUrl?.let {
                             add(OfflineAttachment(it, "device-type-${deviceType.id}-front"))
                         }
@@ -929,7 +931,7 @@ internal constructor(
                             add(OfflineAttachment(it, "device-type-${deviceType.id}-rear"))
                         }
                     }
-                    imageAttachmentRepository.cachedAll().forEach { attachment ->
+                    imageAttachmentRepository.cachedAll(pass).forEach { attachment ->
                         attachment.imageUrl?.let {
                             add(
                                 OfflineAttachment(

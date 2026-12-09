@@ -29,7 +29,9 @@ constructor(
 
     fun observe(id: Int): Flow<DeviceTypeEntity?> = dao.observeById(id)
 
-    suspend fun cachedAll(): List<DeviceTypeEntity> = dao.getAll()
+    suspend fun cachedAll(
+        server: ActiveServerToken = serverGuard.capture()
+    ): List<DeviceTypeEntity> = server.dao(CacheDaos::deviceTypeDao, dao).getAll()
 
     /**
      * Fetches and caches [id] only if it isn't already cached - device-type photos rarely change.

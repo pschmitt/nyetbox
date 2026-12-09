@@ -37,7 +37,10 @@ constructor(
         dao.observe(rackId, face.apiValue)
 
     /** Whether this rack has any cached elevation slots at all, either face (NBC-432). */
-    suspend fun hasCached(rackId: Int): Boolean = dao.count(rackId) > 0
+    suspend fun hasCached(
+        rackId: Int,
+        server: ActiveServerToken = serverGuard.capture(),
+    ): Boolean = server.dao(CacheDaos::rackElevationDao, dao).count(rackId) > 0
 
     /** Refreshes one face while leaving the existing Room snapshot intact on failure. */
     suspend fun refresh(

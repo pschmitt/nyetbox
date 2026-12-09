@@ -33,9 +33,12 @@ constructor(
         }
 
     /** Whether a diagram is already persisted for [cacheKey] (NBC-433) - no network/read cost. */
-    suspend fun isCached(cacheKey: String): Boolean =
+    suspend fun isCached(
+        cacheKey: String,
+        server: ActiveServerToken = serverGuard.capture(),
+    ): Boolean =
         withContext(Dispatchers.IO) {
-            fileDownloadRepository.persistentFile(cacheKey, FILENAME) != null
+            fileDownloadRepository.persistentFile(cacheKey, FILENAME, server) != null
         }
 
     /**

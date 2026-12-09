@@ -825,6 +825,47 @@ internal class ServerSide : CacheDaos {
     }
 }
 
+/** Rows only server B has, to prove a decision is made from the pass's server, not from B. */
+internal suspend fun ServerSide.seedDistinct() {
+    val now = System.currentTimeMillis()
+    devices.upsert(
+        DeviceDto(id = 55, name = "b-only", rack = NestedRefDto(id = 1))
+            .toEntity()
+            .copy(syncedAt = now)
+    )
+    deviceTypes.upsert(DeviceTypeEntity(66, "b-model", "${NB}media/b-front.png", null, now))
+    objects.upsert(NetBoxObjectEntity(RACKS_PATH, 77, "b-rack", null, "{}", now))
+    objects.upsert(
+        NetBoxObjectEntity(
+            SITES_PATH,
+            78,
+            "b-site",
+            null,
+            """{"image":"${NB}media/b-site.png"}""",
+            now,
+        )
+    )
+    imageAttachments.upsertAll(
+        listOf(
+            ImageAttachmentEntity(
+                id = 5,
+                objectType = "dcim.device",
+                objectId = 55,
+                name = "b.png",
+                display = null,
+                imageUrl = "${NB}media/b-photo.png",
+                description = null,
+                imageHeight = null,
+                imageWidth = null,
+                created = null,
+                lastUpdated = null,
+                syncedAt = now,
+            )
+        )
+    )
+    elevations.upsertAll(listOf(RackElevationEntity(1, "front", "U1", 1.0, null, null, false, now)))
+}
+
 internal val SEED_TOKENS =
     setOf(
         "device:99",
@@ -849,7 +890,17 @@ internal class FullPassHarness(val root: File) {
     val cursorRecords = mutableListOf<Int>()
     var lockEntries = 0
     val settings: SettingsRepository
+    val files: FileDownloadRepository
     val repository: OfflineSyncRepository
+
+    // The collaborators of the pass, for tests of one gating read.
+    lateinit var deviceRepository: DeviceRepository
+    lateinit var genericObjectRepository: GenericObjectRepository
+    lateinit var deviceTypeRepository: DeviceTypeRepository
+    lateinit var imageAttachmentRepository: ImageAttachmentRepository
+    lateinit var rackElevationRepository: RackElevationRepository
+    lateinit var svgDiagramRepository: SvgDiagramRepository
+    lateinit var pendingEditRepository: PendingEditRepository
 
     private val profiles =
         listOf(
@@ -916,7 +967,7 @@ internal class FullPassHarness(val root: File) {
         settings.setSyncAttachmentsToDisk(true)
         // One item at a time, so "the in-flight item" is exactly one item per step.
         settings.setSyncConcurrency(1)
-        val files =
+        files =
             FileDownloadRepository(
                 okHttpClient = downloads,
                 filesDir = { File(root, "files") },
@@ -944,7 +995,10 @@ internal class FullPassHarness(val root: File) {
         repository =
             OfflineSyncRepository(
                 deviceRepository =
-                    DeviceRepository(api, active(DeviceDao::class.java) { it.devices }, guard),
+                    DeviceRepository(api, active(DeviceDao::class.java) { it.devices }, guard)
+                        .also {
+                            deviceRepository = it
+                        },
                 dashboardRepository =
                     DashboardRepository(
                         api,
@@ -976,38 +1030,43 @@ internal class FullPassHarness(val root: File) {
                         reporter,
                         guard,
                     ),
-                genericObjectRepository = genericObjects,
+                genericObjectRepository = genericObjects.also { genericObjectRepository = it },
                 deviceTypeRepository =
                     DeviceTypeRepository(
-                        api,
-                        active(DeviceTypeDao::class.java) { it.deviceTypes },
-                        guard,
-                    ),
+                            api,
+                            active(DeviceTypeDao::class.java) { it.deviceTypes },
+                            guard,
+                        )
+                        .also { deviceTypeRepository = it },
                 imageAttachmentRepository =
                     ImageAttachmentRepository(
-                        api,
-                        active(ImageAttachmentDao::class.java) { it.imageAttachments },
-                        guard,
-                    ),
+                            api,
+                            active(ImageAttachmentDao::class.java) { it.imageAttachments },
+                            guard,
+                        )
+                        .also { imageAttachmentRepository = it },
                 rackElevationRepository =
                     RackElevationRepository(
-                        api,
-                        active(RackElevationDao::class.java) { it.elevations },
-                        guard,
-                    ),
-                svgDiagramRepository = SvgDiagramRepository(api, files, guard),
+                            api,
+                            active(RackElevationDao::class.java) { it.elevations },
+                            guard,
+                        )
+                        .also { rackElevationRepository = it },
+                svgDiagramRepository =
+                    SvgDiagramRepository(api, files, guard).also { svgDiagramRepository = it },
                 fileDownloadRepository = files,
                 settingsRepository = settings,
                 pendingEditRepository =
                     PendingEditRepository(
-                        api,
-                        pendingDao,
-                        genericObjects,
-                        Json,
-                        reporter,
-                        TestText,
-                        guard,
-                    ),
+                            api,
+                            pendingDao,
+                            genericObjects,
+                            Json,
+                            reporter,
+                            TestText,
+                            guard,
+                        )
+                        .also { pendingEditRepository = it },
                 topologyRepository = TopologyRepository(api, files, guard),
                 syncIssueReporter = reporter,
                 serverGuard = guard,

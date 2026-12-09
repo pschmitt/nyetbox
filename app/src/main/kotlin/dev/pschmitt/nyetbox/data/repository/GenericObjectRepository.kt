@@ -333,8 +333,10 @@ constructor(
 
     suspend fun cachedCount(endpointPath: String): Int = dao.count(endpointPath)
 
-    suspend fun cachedObjects(endpointPath: String): List<NetBoxObjectEntity> =
-        dao.getAll(endpointPath)
+    suspend fun cachedObjects(
+        endpointPath: String,
+        server: ActiveServerToken = serverGuard.capture(),
+    ): List<NetBoxObjectEntity> = server.dao(CacheDaos::netBoxObjectDao, dao).getAll(endpointPath)
 
     /**
      * Returns content-type choices from the cache for metadata such as custom-field `object_types`.
@@ -370,11 +372,14 @@ constructor(
      * scan would produce (a media URL necessarily contains the literal `/media/`), so incremental
      * passes still retry attachments that failed earlier.
      */
-    suspend fun cachedMediaAttachments(): List<OfflineAttachment> {
+    suspend fun cachedMediaAttachments(
+        server: ActiveServerToken = serverGuard.capture()
+    ): List<OfflineAttachment> {
+        val target = server.dao(CacheDaos::netBoxObjectDao, dao)
         val found = LinkedHashMap<String, OfflineAttachment>()
         var afterRowId = Long.MIN_VALUE
         while (true) {
-            val page = dao.mediaCandidatePage(afterRowId, MEDIA_SCAN_PAGE_SIZE)
+            val page = target.mediaCandidatePage(afterRowId, MEDIA_SCAN_PAGE_SIZE)
             if (page.isEmpty()) break
             page.forEach { row ->
                 runCatching { json.decodeFromString(JsonObject.serializer(), row.json) }

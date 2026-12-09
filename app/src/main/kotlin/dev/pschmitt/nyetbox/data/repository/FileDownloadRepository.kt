@@ -230,12 +230,19 @@ internal constructor(
      * Resolve the URL hash independently of the requested display name so those callers still find
      * `hash.png`/`hash.avif` in the offline cache.
      */
-    fun persistentFile(url: String, filename: String): File? {
+    fun persistentFile(url: String, filename: String): File? =
+        persistentFileIn(persistentDirectory(), url, filename)
+
+    /** Like [persistentFile], in the namespace directory [server] was captured for (NBC-500). */
+    fun persistentFile(url: String, filename: String, server: ActiveServerToken): File? =
+        persistentFileIn(persistentDirectoryFor(server), url, filename)
+
+    private fun persistentFileIn(directory: File, url: String, filename: String): File? {
         // NBC-480: answered from an in-memory index of the persistent directory (built by one
         // listing per directory per process, then maintained by every write below) plus a memoized
         // URL hash - no SHA-256, no directory listing and no `isFile` probe per call, which used to
         // happen once per document on every composition of a detail screen.
-        val candidates = indexFor(persistentDirectory()).byHash[persistentHash(url)] ?: return null
+        val candidates = indexFor(directory).byHash[persistentHash(url)] ?: return null
         val exactName = persistentPath(url, filename).name
         val hit = candidates.firstOrNull { it.name == exactName } ?: candidates.firstOrNull()
         // One cheap stat on the hit guards against a file removed behind our back.

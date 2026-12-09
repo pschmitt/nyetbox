@@ -29,7 +29,9 @@ constructor(
     fun observeFor(objectType: String, objectId: Int): Flow<List<ImageAttachmentEntity>> =
         dao.observeFor(objectType, objectId)
 
-    suspend fun cachedAll(): List<ImageAttachmentEntity> = dao.getAll()
+    suspend fun cachedAll(
+        server: ActiveServerToken = serverGuard.capture()
+    ): List<ImageAttachmentEntity> = server.dao(CacheDaos::imageAttachmentDao, dao).getAll()
 
     suspend fun refresh(objectType: String, objectId: Int): Result<List<ImageAttachmentEntity>> =
         runCatching {

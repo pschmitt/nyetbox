@@ -248,6 +248,19 @@ internal class OfflineSyncSwitchDuringStepTest(private val step: Step) {
     fun `a switch during the step aborts the pass without touching the new server`() = runTest {
         val harness = FullPassHarness(root)
         harness.seedBothServers()
+        // B differs from A (own devices, racks, media, elevations and a cached SVG), so a gating
+        // read that followed the active server would decide differently.
+        harness.sideB.seedDistinct()
+        harness.files
+            .writeToPersistent(
+                "rack-elevation:1:front",
+                "diagram.svg",
+                "<svg/>",
+                File(root, "files/offline-attachments/$DIR_B"),
+            )
+            .getOrThrow()
+        val bInventory = harness.sideB.inventory()
+        val bFiles = harness.filesOf(DIR_B)
         val fired = AtomicBoolean(false)
         harness.log.onCall = { call ->
             if (step.matches(call) && fired.compareAndSet(false, true)) harness.switchToB()
@@ -268,10 +281,13 @@ internal class OfflineSyncSwitchDuringStepTest(private val step: Step) {
             harness.log.calls.all { it.pin == harness.a },
         )
         // b) nothing was written to B: rows and directory.
-        assertEquals(SEED_TOKENS, harness.sideB.inventory())
-        assertTrue(harness.filesOf(DIR_B).isEmpty())
+        assertEquals(bInventory, harness.sideB.inventory())
+        assertEquals(bFiles, harness.filesOf(DIR_B))
         val directoryA = File(root, "files/offline-attachments/$DIR_A")
-        assertTrue(harness.allFiles().all { it.parentFile == directoryA })
+        val directoryB = File(root, "files/offline-attachments/$DIR_B")
+        assertTrue(
+            harness.allFiles().all { it.parentFile == directoryA || it.parentFile == directoryB }
+        )
         // c) A has the steps before and the in-flight item(s) of this step, nothing later.
         assertEquals(expectedInventory(step), harness.sideA.inventory())
         assertEquals(expectedFiles(step), harness.filesOf(DIR_A))

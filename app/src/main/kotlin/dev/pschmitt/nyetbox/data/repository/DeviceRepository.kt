@@ -164,15 +164,20 @@ constructor(
 
     fun observeCount(): Flow<Int> = dao.observeCount()
 
-    suspend fun cachedDevices(): List<DeviceEntity> = dao.getAll()
+    suspend fun cachedDevices(
+        server: ActiveServerToken = serverGuard.capture()
+    ): List<DeviceEntity> = server.dao(CacheDaos::deviceDao, dao).getAll()
 
     suspend fun removeCachedDevice(id: Int) {
         dao.deleteById(id)
     }
 
     /** See [dev.pschmitt.nyetbox.data.db.DeviceDao.countChangedInRack]. */
-    suspend fun countChangedInRack(rackId: Int, cutoff: Long): Int =
-        dao.countChangedInRack(rackId, cutoff)
+    suspend fun countChangedInRack(
+        rackId: Int,
+        cutoff: Long,
+        server: ActiveServerToken = serverGuard.capture(),
+    ): Int = server.dao(CacheDaos::deviceDao, dao).countChangedInRack(rackId, cutoff)
 }
 
 internal fun DeviceDto.toEntity(): DeviceEntity =

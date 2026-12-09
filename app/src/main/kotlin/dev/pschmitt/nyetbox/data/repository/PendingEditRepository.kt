@@ -120,7 +120,8 @@ constructor(
      * that uploads a queued mutation. A server-rejected row is deliberately not counted: it is
      * never retried, so it must not keep every pass from short-circuiting (NBC-459).
      */
-    suspend fun hasQueuedMutations(): Boolean = pendingEditDao.getQueuedMutations().isNotEmpty()
+    suspend fun hasQueuedMutations(pass: ActiveServerToken = serverGuard.capture()): Boolean =
+        pass.dao(CacheDaos::pendingEditDao, pendingEditDao).getQueuedMutations().isNotEmpty()
 
     /**
      * Drops one local mutation and restores the last server-backed snapshot when it was an edit.
