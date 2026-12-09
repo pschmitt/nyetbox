@@ -2,7 +2,6 @@ package dev.pschmitt.nyetbox.ui.topology
 
 import android.graphics.Paint
 import android.text.format.DateUtils
-import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.focusable
@@ -15,6 +14,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -62,6 +62,7 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
@@ -69,6 +70,7 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
+import androidx.compose.ui.graphics.drawscope.withTransform
 import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.input.key.Key
@@ -439,7 +441,7 @@ private fun TopologyGraphCanvas(
                     contentDescription = graphDescription
                 }
     ) {
-        Canvas(
+        Spacer(
             modifier =
                 Modifier.fillMaxSize()
                     .pointerInput(renderData) {
@@ -503,90 +505,142 @@ private fun TopologyGraphCanvas(
                         )
                     }
                     .transformable(transformState)
-        ) {
-            val availableWidth = (size.width - 32f).coerceAtLeast(1f)
-            val availableHeight = (size.height - 32f).coerceAtLeast(1f)
-            val fitScale = topologyFitScale(graphBounds, availableWidth, availableHeight)
-            val totalScale = fitScale * zoom
-            val graphCenter = graphBounds.center
-            val screenCenter = Offset(size.width / 2f, size.height / 2f) + pan
+                    // NBC-490: the cache block depends only on the graph data, the colors and the
+                    // viewport size - it never reads zoom / pan / drag state - so a pan or zoom
+                    // frame re-runs only the (cheap) draw block below and neither recomposes nor
+                    // rebuilds the cached geometry. Edges and node boxes are drawn in untransformed
+                    // world coordinates under one canvas transform; strokes and corner radii are
+                    // divided by the scale so they keep their former screen-space widths.
+                    .drawWithCache {
+                        val availableWidth = (size.width - 32f).coerceAtLeast(1f)
+                        val availableHeight = (size.height - 32f).coerceAtLeast(1f)
+                        val fitScale =
+                            topologyFitScale(graphBounds, availableWidth, availableHeight)
+                        val graphCenter = graphBounds.center
+                        val screenOrigin = Offset(size.width / 2f, size.height / 2f)
+                        val edgeCount = renderData.edges.size
+                        // Undragged world-space edge endpoints: sx, sy, tx, ty per edge.
+                        val edgeEnds = FloatArray(edgeCount * 4)
+                        renderData.edges.forEachIndexed { index, edge ->
+                            val source = renderData.nodes[edge.sourceIndex].node
+                            val target = renderData.nodes[edge.targetIndex].node
+                            edgeEnds[index * 4] = source.x + source.width / 2f
+                            edgeEnds[index * 4 + 1] = source.y + source.height / 2f
+                            edgeEnds[index * 4 + 2] = target.x + target.width / 2f
+                            edgeEnds[index * 4 + 3] = target.y + target.height / 2f
+                        }
+                        val fill = colorScheme.surfaceContainerHighest
+                        val border = colorScheme.primary
+                        val focusedBorder = colorScheme.tertiary
 
-            fun map(x: Float, y: Float): Offset =
-                screenCenter + (Offset(x, y) - graphCenter) * totalScale
+                        onDrawBehind {
+                            val totalScale = fitScale * zoom
+                            val screenCenter = screenOrigin + pan
+                            val safeScale = totalScale.coerceAtLeast(0.0001f)
+                            val corner = 8f * totalScale.coerceAtLeast(0.5f) / safeScale
 
-            renderData.edges.forEach { edge ->
-                val source = renderData.nodes[edge.sourceIndex]
-                val target = renderData.nodes[edge.targetIndex]
-                val sourceOffset = dragOffsets[source.node.id] ?: Offset.Zero
-                val targetOffset = dragOffsets[target.node.id] ?: Offset.Zero
-                drawLine(
-                    color = edge.color,
-                    start =
-                        map(
-                            source.node.x + sourceOffset.x + source.node.width / 2f,
-                            source.node.y + sourceOffset.y + source.node.height / 2f,
-                        ),
-                    end =
-                        map(
-                            target.node.x + targetOffset.x + target.node.width / 2f,
-                            target.node.y + targetOffset.y + target.node.height / 2f,
-                        ),
-                    strokeWidth = max(1.5f, 2.5f * totalScale),
-                )
-            }
+                            fun map(x: Float, y: Float): Offset =
+                                screenCenter + (Offset(x, y) - graphCenter) * totalScale
 
-            val fill = colorScheme.surfaceContainerHighest
-            val border = colorScheme.primary
-            val focusedBorder = colorScheme.tertiary
-            renderData.nodes.forEach { renderNode ->
-                val node = renderNode.node
-                val offset = dragOffsets[node.id] ?: Offset.Zero
-                val topLeft = map(node.x + offset.x, node.y + offset.y)
-                val nodeSize = Size(node.width * totalScale, node.height * totalScale)
-                drawRoundRect(
-                    color = fill,
-                    topLeft = topLeft,
-                    size = nodeSize,
-                    cornerRadius = CornerRadius(8f * totalScale.coerceAtLeast(0.5f)),
-                )
-                drawRoundRect(
-                    color = if (node.id == focusedNodeId) focusedBorder else border,
-                    topLeft = topLeft,
-                    size = nodeSize,
-                    cornerRadius = CornerRadius(8f * totalScale.coerceAtLeast(0.5f)),
-                    style = Stroke(width = max(1f, 1.5f * totalScale)),
-                )
-                drawTopologyNodeIcon(
-                    kind = renderNode.iconKind,
-                    center = topLeft + Offset(nodeSize.width / 2f, nodeSize.height / 2f),
-                    radius = max(3f, min(nodeSize.width, nodeSize.height) * 0.26f),
-                    color = border,
-                )
-            }
+                            withTransform({
+                                translate(screenCenter.x, screenCenter.y)
+                                scale(totalScale, totalScale, pivot = Offset.Zero)
+                                translate(-graphCenter.x, -graphCenter.y)
+                            }) {
+                                val noDrags = dragOffsets.isEmpty()
+                                val edgeStroke = max(1.5f, 2.5f * totalScale) / safeScale
+                                renderData.edges.forEachIndexed { index, edge ->
+                                    var start = Offset(edgeEnds[index * 4], edgeEnds[index * 4 + 1])
+                                    var end =
+                                        Offset(edgeEnds[index * 4 + 2], edgeEnds[index * 4 + 3])
+                                    if (!noDrags) {
+                                        dragOffsets[renderData.nodes[edge.sourceIndex].node.id]
+                                            ?.let { start += it }
+                                        dragOffsets[renderData.nodes[edge.targetIndex].node.id]
+                                            ?.let { end += it }
+                                    }
+                                    drawLine(
+                                        color = edge.color,
+                                        start = start,
+                                        end = end,
+                                        strokeWidth = edgeStroke,
+                                    )
+                                }
+                                val boxStroke = max(1f, 1.5f * totalScale) / safeScale
+                                renderData.nodes.forEach { renderNode ->
+                                    val node = renderNode.node
+                                    val offset = if (noDrags) null else dragOffsets[node.id]
+                                    val topLeft =
+                                        Offset(
+                                            node.x + (offset?.x ?: 0f),
+                                            node.y + (offset?.y ?: 0f),
+                                        )
+                                    val nodeSize = Size(node.width, node.height)
+                                    drawRoundRect(
+                                        color = fill,
+                                        topLeft = topLeft,
+                                        size = nodeSize,
+                                        cornerRadius = CornerRadius(corner),
+                                    )
+                                    drawRoundRect(
+                                        color =
+                                            if (node.id == focusedNodeId) focusedBorder else border,
+                                        topLeft = topLeft,
+                                        size = nodeSize,
+                                        cornerRadius = CornerRadius(corner),
+                                        style = Stroke(width = boxStroke),
+                                    )
+                                }
+                            }
 
-            if (totalScale >= TOPOLOGY_LABEL_SCALE) {
-                drawIntoCanvas { canvas ->
-                    labelPaint.textSize = (10f * density.density * totalScale).coerceIn(8f, 24f)
-                    renderData.nodes.forEach { renderNode ->
-                        val node = renderNode.node
-                        val offset = dragOffsets[node.id] ?: Offset.Zero
-                        val topLeft = map(node.x + offset.x, node.y + offset.y)
-                        val nodeSize = Size(node.width * totalScale, node.height * totalScale)
-                        val lineCount =
-                            if (totalScale < TOPOLOGY_DETAIL_SCALE) 1
-                            else renderNode.labelLines.size
-                        repeat(lineCount.coerceAtMost(renderNode.labelLines.size)) { index ->
-                            canvas.nativeCanvas.drawText(
-                                renderNode.labelLines[index],
-                                topLeft.x + nodeSize.width / 2f,
-                                topLeft.y + nodeSize.height + labelPaint.textSize * (index + 1.2f),
-                                labelPaint,
-                            )
+                            // Icons and labels keep their screen-space sizing rules, so they are
+                            // drawn outside the world transform at mapped positions.
+                            renderData.nodes.forEach { renderNode ->
+                                val node = renderNode.node
+                                val offset = dragOffsets[node.id] ?: Offset.Zero
+                                val topLeft = map(node.x + offset.x, node.y + offset.y)
+                                val nodeSize =
+                                    Size(node.width * totalScale, node.height * totalScale)
+                                drawTopologyNodeIcon(
+                                    kind = renderNode.iconKind,
+                                    center =
+                                        topLeft + Offset(nodeSize.width / 2f, nodeSize.height / 2f),
+                                    radius = max(3f, min(nodeSize.width, nodeSize.height) * 0.26f),
+                                    color = border,
+                                )
+                            }
+
+                            if (totalScale >= TOPOLOGY_LABEL_SCALE) {
+                                drawIntoCanvas { canvas ->
+                                    labelPaint.textSize =
+                                        (10f * density.density * totalScale).coerceIn(8f, 24f)
+                                    renderData.nodes.forEach { renderNode ->
+                                        val node = renderNode.node
+                                        val offset = dragOffsets[node.id] ?: Offset.Zero
+                                        val topLeft = map(node.x + offset.x, node.y + offset.y)
+                                        val nodeSize =
+                                            Size(node.width * totalScale, node.height * totalScale)
+                                        val lineCount =
+                                            if (totalScale < TOPOLOGY_DETAIL_SCALE) 1
+                                            else renderNode.labelLines.size
+                                        repeat(
+                                            lineCount.coerceAtMost(renderNode.labelLines.size)
+                                        ) { index ->
+                                            canvas.nativeCanvas.drawText(
+                                                renderNode.labelLines[index],
+                                                topLeft.x + nodeSize.width / 2f,
+                                                topLeft.y +
+                                                    nodeSize.height +
+                                                    labelPaint.textSize * (index + 1.2f),
+                                                labelPaint,
+                                            )
+                                        }
+                                    }
+                                }
+                            }
                         }
                     }
-                }
-            }
-        }
+        )
 
         visibleImageNodeIds.forEach { nodeId ->
             val renderNode = renderNodesById[nodeId] ?: return@forEach
