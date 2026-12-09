@@ -2,6 +2,7 @@ package dev.pschmitt.nyetbox.data.repository
 
 import dev.pschmitt.nyetbox.data.api.GenericNetBoxApi
 import dev.pschmitt.nyetbox.data.db.ActiveServerGuard
+import dev.pschmitt.nyetbox.data.db.ActiveServerToken
 import dev.pschmitt.nyetbox.data.db.CacheDaos
 import dev.pschmitt.nyetbox.data.db.CustomFieldDao
 import dev.pschmitt.nyetbox.data.db.CustomFieldEntity
@@ -105,28 +106,28 @@ constructor(
         dao.delete(name)
     }
 
-    suspend fun refresh(): Result<Int> = runCatching {
-        val server = serverGuard.capture()
-        val fields = buildList {
-            var offset = 0
-            while (true) {
-                val page =
-                    api.listObjects(
-                        "api/extras/custom-fields/",
-                        mapOf("limit" to PAGE_SIZE.toString(), "offset" to offset.toString()),
-                        server.server,
-                    )
-                if (page.results.isEmpty()) break
-                page.results.mapNotNullTo(this) { it.toEntity() }
-                offset += PAGE_SIZE
-                if (page.next == null) break
+    suspend fun refresh(server: ActiveServerToken = serverGuard.capture()): Result<Int> =
+        runCatching {
+            val fields = buildList {
+                var offset = 0
+                while (true) {
+                    val page =
+                        api.listObjects(
+                            "api/extras/custom-fields/",
+                            mapOf("limit" to PAGE_SIZE.toString(), "offset" to offset.toString()),
+                            server.server,
+                        )
+                    if (page.results.isEmpty()) break
+                    page.results.mapNotNullTo(this) { it.toEntity() }
+                    offset += PAGE_SIZE
+                    if (page.next == null) break
+                }
             }
+            dropIfClosed("custom field refresh") {
+                server.dao(CacheDaos::customFieldDao, dao).replaceAll(fields)
+            }
+            fields.size
         }
-        dropIfClosed("custom field refresh") {
-            server.dao(CacheDaos::customFieldDao, dao).replaceAll(fields)
-        }
-        fields.size
-    }
 
     private fun JsonObject.toEntity(): CustomFieldEntity? {
         val name =

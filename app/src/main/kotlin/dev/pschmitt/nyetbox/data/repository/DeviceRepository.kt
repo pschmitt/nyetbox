@@ -124,8 +124,8 @@ constructor(
     suspend fun syncAllWithStats(
         pageSize: Int = 200,
         lastUpdatedGte: String? = null,
+        server: ActiveServerToken = serverGuard.capture(),
     ): Result<ListSyncStats> = runCatching {
-        val server = serverGuard.capture()
         val target = server.dao(CacheDaos::deviceDao, dao)
         var offset = 0
         var total = 0

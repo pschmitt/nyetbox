@@ -421,11 +421,11 @@ internal constructor(
                 recordFailure(text.string(R.string.sync_scope_queued_mutation), it)
             }
             reportProgress(text.string(R.string.sync_step_dashboard))
-            dashboardRepository.refresh().onFailure {
+            dashboardRepository.refresh(pass).onFailure {
                 recordFailure(text.string(R.string.sync_scope_dashboard), it)
             }
             reportProgress(text.string(R.string.sync_step_custom_fields))
-            customFieldRepository.refresh().onFailure {
+            customFieldRepository.refresh(pass).onFailure {
                 recordFailure(text.string(R.string.sync_scope_custom_field), it)
             }
 
@@ -458,8 +458,8 @@ internal constructor(
                     // re-fetches every one, catching a changed photo within a day like everything
                     // else in the incremental contract.
                     val result =
-                        if (isFullSyncPass) deviceTypeRepository.refresh(deviceTypeId).map {}
-                        else deviceTypeRepository.ensureCached(deviceTypeId)
+                        if (isFullSyncPass) deviceTypeRepository.refresh(deviceTypeId, pass).map {}
+                        else deviceTypeRepository.ensureCached(deviceTypeId, pass)
                     result.onFailure { error ->
                         recordFailure(
                             text.string(R.string.sync_scope_device_type, deviceTypeId),
@@ -472,16 +472,21 @@ internal constructor(
             // installed/removed or NetBox itself is upgraded - re-discovering it every pass costs
             // ~100+ probe requests to re-learn something that almost never changes, so incremental
             // passes reuse the existing cache and only full passes (or an empty cache) re-discover.
-            if (shouldRediscoverDirectory(isFullSyncPass, directoryRepository.cachedModelCount())) {
+            if (
+                shouldRediscoverDirectory(
+                    isFullSyncPass,
+                    directoryRepository.cachedModelCount(pass),
+                )
+            ) {
                 reportProgress(text.string(R.string.sync_step_discovering_models))
-                directoryRepository.refresh().onFailure {
+                directoryRepository.refresh(pass).onFailure {
                     recordFailure(text.string(R.string.sync_scope_directory), it)
                 }
             } else {
                 reportProgress(text.string(R.string.sync_step_cached_directory))
             }
 
-            val models = directoryRepository.cachedModels()
+            val models = directoryRepository.cachedModels(pass)
             val topologyAvailable = models.any { it.appKey == TopologyRepository.PLUGIN_APP_KEY }
             totalSteps =
                 8 +
@@ -605,13 +610,13 @@ internal constructor(
                 val needsRefresh =
                     rackDataChanged.getValue(rack.id) || !rackElevationRepository.hasCached(rack.id)
                 if (!needsRefresh) return@syncConcurrently
-                rackElevationRepository.refresh(rack.id, RackFace.FRONT).onFailure {
+                rackElevationRepository.refresh(rack.id, RackFace.FRONT, pass).onFailure {
                     recordFailure(
                         text.string(R.string.sync_scope_rack_front_elevation, rack.id),
                         it,
                     )
                 }
-                rackElevationRepository.refresh(rack.id, RackFace.REAR).onFailure {
+                rackElevationRepository.refresh(rack.id, RackFace.REAR, pass).onFailure {
                     recordFailure(
                         text.string(R.string.sync_scope_rack_rear_elevation, rack.id),
                         it,
@@ -638,6 +643,7 @@ internal constructor(
                             .refresh(
                                 "api/dcim/racks/${rack.id}/elevation/?face=${face.apiValue}&render=svg",
                                 cacheKey,
+                                pass,
                             )
                             .onFailure {
                                 recordFailure(
@@ -672,7 +678,7 @@ internal constructor(
                             ) || !svgDiagramRepository.isCached(cacheKey)
                         if (!needsRefresh) return@syncConcurrently
                         svgDiagramRepository
-                            .refresh("$endpointPath$id/trace/?render=svg", cacheKey)
+                            .refresh("$endpointPath$id/trace/?render=svg", cacheKey, pass)
                             .onFailure {
                                 recordFailure(
                                     text.string(
@@ -695,7 +701,7 @@ internal constructor(
                     shouldRefreshTopology(isFullSyncPass, devices, cablesChangedCount.get())
                 if (topologyInputsChanged) {
                     reportProgress(text.string(R.string.sync_step_topology))
-                    topologyRepository.refresh().onFailure {
+                    topologyRepository.refresh(pass).onFailure {
                         recordFailure(text.string(R.string.sync_scope_topology), it)
                     }
                 } else {
@@ -832,10 +838,10 @@ internal constructor(
         val watermark =
             if (isFullSyncPass) null
             else syncState(pass).get(SyncStateEntity.DEVICES_KEY)?.watermark
-        var result = deviceRepository.syncAllWithStats(lastUpdatedGte = watermark)
+        var result = deviceRepository.syncAllWithStats(lastUpdatedGte = watermark, server = pass)
         var wasFullFetch = watermark == null
         if (watermark != null && result.exceptionOrNull()?.isFilterRejection() == true) {
-            result = deviceRepository.syncAllWithStats()
+            result = deviceRepository.syncAllWithStats(server = pass)
             wasFullFetch = true
         }
         if (result.getOrNull()?.isComplete == true) {
@@ -853,10 +859,11 @@ internal constructor(
         val startedAt = System.currentTimeMillis()
         val watermark = if (isFullSyncPass) null else syncState(pass).get(endpointPath)?.watermark
         val filters = watermark?.let { mapOf("last_updated__gte" to it) } ?: emptyMap()
-        var result = genericObjectRepository.syncAllWithStats(endpointPath, filters = filters)
+        var result =
+            genericObjectRepository.syncAllWithStats(endpointPath, filters = filters, server = pass)
         var wasFullFetch = watermark == null
         if (watermark != null && result.exceptionOrNull()?.isFilterRejection() == true) {
-            result = genericObjectRepository.syncAllWithStats(endpointPath)
+            result = genericObjectRepository.syncAllWithStats(endpointPath, server = pass)
             wasFullFetch = true
         }
         if (result.getOrNull()?.isComplete == true) {
@@ -902,7 +909,7 @@ internal constructor(
         isFullSyncPass: Boolean,
         onProgress: (completed: Int, total: Int, bytesDownloaded: Long) -> Unit,
     ): Int {
-        imageAttachmentRepository.refreshAll("dcim.device").onFailure { error ->
+        imageAttachmentRepository.refreshAll("dcim.device", pass).onFailure { error ->
             syncIssueReporter.report(
                 text.string(
                     R.string.sync_image_attachments_failed,

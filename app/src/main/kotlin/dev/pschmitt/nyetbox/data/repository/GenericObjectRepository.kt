@@ -238,8 +238,8 @@ constructor(
         endpointPath: String,
         pageSize: Int = 200,
         filters: Map<String, String> = emptyMap(),
+        server: ActiveServerToken = serverGuard.capture(),
     ): Result<ListSyncStats> = runCatching {
-        val server = serverGuard.capture()
         val target = server.dao(CacheDaos::netBoxObjectDao, dao)
         var offset = 0
         var upserted = 0

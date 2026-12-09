@@ -6,6 +6,7 @@ import dev.pschmitt.nyetbox.data.api.ServerChangedIOException
 import dev.pschmitt.nyetbox.data.api.ServerPin
 import dev.pschmitt.nyetbox.data.db.ActiveServerChangedException
 import dev.pschmitt.nyetbox.data.db.ActiveServerGuard
+import dev.pschmitt.nyetbox.data.db.ActiveServerToken
 import dev.pschmitt.nyetbox.data.db.CacheDaos
 import dev.pschmitt.nyetbox.data.db.NetBoxModelDao
 import dev.pschmitt.nyetbox.data.db.NetBoxModelEntity
@@ -52,54 +53,58 @@ constructor(
     fun observePinned(endpointPaths: Set<String>): Flow<List<NetBoxModelEntity>> =
         dao.observeByPaths(endpointPaths)
 
-    suspend fun cachedModelCount(): Int = dao.count()
+    /** [server]: the database a sync pass is bound to (NBC-500), else the active one. */
+    suspend fun cachedModelCount(server: ActiveServerToken = serverGuard.capture()): Int =
+        server.dao(CacheDaos::netBoxModelDao, dao).count()
 
-    suspend fun cachedModels(): List<NetBoxModelEntity> = dao.getAll()
+    suspend fun cachedModels(
+        server: ActiveServerToken = serverGuard.capture()
+    ): List<NetBoxModelEntity> = server.dao(CacheDaos::netBoxModelDao, dao).getAll()
 
     /**
      * NBC-497: the whole walk (root, app maps, collection probes) is pinned to the server captured
      * here, and the result replaces that server's directory only - never the one active when the
      * walk finishes.
      */
-    suspend fun refresh(): Result<Int> = runCatching {
-        val server = serverGuard.capture()
-        val pin = server.server
-        val root = api.getApiRoot(pin)
-        val models = mutableListOf<NetBoxModelEntity>()
-        val failedApps = mutableListOf<String>()
-        for ((appKey, appUrl) in root) {
-            if (appKey in SKIPPED_ROOT_KEYS) continue
-            runCatching { discoverApp(appKey, appUrl, models, pin) }
-                .onFailure {
-                    // A stopped sync is not a discovery failure (NBC-454).
-                    if (it.mustAbortDiscovery()) throw it
-                    Timber.w(it, "Failed to discover NetBox app '%s'", appKey)
-                    failedApps += appKey
-                    syncIssueReporter.report(
-                        UiText.of(
-                            R.string.directory_discovery_failed_for_app,
-                            appKey,
-                            it.displayText(),
+    suspend fun refresh(server: ActiveServerToken = serverGuard.capture()): Result<Int> =
+        runCatching {
+            val pin = server.server
+            val root = api.getApiRoot(pin)
+            val models = mutableListOf<NetBoxModelEntity>()
+            val failedApps = mutableListOf<String>()
+            for ((appKey, appUrl) in root) {
+                if (appKey in SKIPPED_ROOT_KEYS) continue
+                runCatching { discoverApp(appKey, appUrl, models, pin) }
+                    .onFailure {
+                        // A stopped sync is not a discovery failure (NBC-454).
+                        if (it.mustAbortDiscovery()) throw it
+                        Timber.w(it, "Failed to discover NetBox app '%s'", appKey)
+                        failedApps += appKey
+                        syncIssueReporter.report(
+                            UiText.of(
+                                R.string.directory_discovery_failed_for_app,
+                                appKey,
+                                it.displayText(),
+                            )
                         )
-                    )
-                }
+                    }
+            }
+            if (failedApps.isNotEmpty()) {
+                // Keep the last complete directory available to the cache-first sync. Replacing it
+                // with a partial result would silently skip whole model families (notably plugin
+                // documents) whenever one app is temporarily unavailable.
+                val failed = failedApps.joinToString(", ")
+                throw UserFacingException(
+                    R.string.directory_discovery_failed_for,
+                    "Directory discovery failed for: $failed",
+                    failed,
+                )
+            }
+            dropIfClosed("directory refresh") {
+                server.dao(CacheDaos::netBoxModelDao, dao).replaceAll(models)
+            } ?: throw ActiveServerChangedException("directory refresh")
+            models.size
         }
-        if (failedApps.isNotEmpty()) {
-            // Keep the last complete directory available to the cache-first sync. Replacing it
-            // with a partial result would silently skip whole model families (notably plugin
-            // documents) whenever one app is temporarily unavailable.
-            val failed = failedApps.joinToString(", ")
-            throw UserFacingException(
-                R.string.directory_discovery_failed_for,
-                "Directory discovery failed for: $failed",
-                failed,
-            )
-        }
-        dropIfClosed("directory refresh") {
-            server.dao(CacheDaos::netBoxModelDao, dao).replaceAll(models)
-        } ?: throw ActiveServerChangedException("directory refresh")
-        models.size
-    }
 
     private suspend fun discoverApp(
         appKey: String,
