@@ -7,8 +7,9 @@ set shell := ["bash", "-euo", "pipefail", "-c"]
 
 application_id := "dev.pschmitt.nyetbox"
 
-# Build host and device names come from the private Android dev config
+# The build host comes from the private Android dev config
 # (.just/android-app-ci/scripts/android-dev-env, ~/.config/android/devices.env); environment variables still win.
+# Test devices are reached through adbhub (device-*/deploy recipes), no device settings needed.
 remote_host := env_var_or_default("NBC_REMOTE_HOST", `.just/android-app-ci/scripts/android-dev-env ANDROID_REMOTE_HOST 2>/dev/null || true`)
 
 # Empty for the main checkout; "-<worktree-dirname>" when run from a linked git worktree (e.g. one
@@ -21,14 +22,6 @@ local_dist := env_var_or_default("NBC_DIST_DIR", "./dist")
 
 default_abi := env_var_or_default("NBC_ABI", "arm64-v8a")
 gradle_extra_props := ""
-
-zenfone_serial := `.just/android-app-ci/scripts/android-dev-env ZENFONE_SERIAL 2>/dev/null || true`
-
-mipad_host := `.just/android-app-ci/scripts/android-dev-env MIPAD_HOST 2>/dev/null || true`
-mipad_ssh_port := env_var_or_default("MIPAD_SSH_PORT", "8022")
-mipad_adb_port := env_var_or_default("MIPAD_ADB_PORT", "5555")
-
-px5_host := `.just/android-app-ci/scripts/android-dev-env PX5_HOST 2>/dev/null || true`
 
 # Release builds are signed with the persistent CI keystore, fetched from this rbw entry and
 # staged on the build host only for the duration of the build. Without CI_KEYSTORE_*, Gradle
@@ -49,7 +42,7 @@ default:
 
 # Recipes shared across the app fleet: format/nix-fmt/nix-lint/screenshots-upload (common.just, all
 # 4 apps) and the remote sync/build/deploy pipeline - sync/gradle/build/fetch/build-fetch/clean/
-# lint/test plus the zenfone-*/mipad-*/px5-*/deploy-all device recipes (single-module.just, the 3
+# lint/test plus the device-*/deploy/deploy-all adbhub recipes (devices.just + single-module.just, the 3
 # single-Gradle-module apps). See pschmitt/ci-workflows's just/ for the source of truth.
 # Pulled in via a git submodule at .just/android-app-ci (tracking that repo's main branch);
 # `just update-common` (defined at the bottom of this file) refreshes it. The devShell's shellHook

@@ -61,7 +61,9 @@ not instead of it.
 ## Physical test devices
 
 See `.just/android-app-ci/AGENTS-shared.md` - this app has recipes for all three fleet devices
-(<phone>, <tablet>, <phone>), default to `just deploy-all [variant]`.
+(<phone>, <tablet>, <phone>), default to `just deploy-all [variant]`. Devices are reached through
+adbhub (`adbhub devices`, `adbhub connect DEV`, `adbhub logcat DEV --app <package>`); `just deploy DEV`
+targets one, `just device-serial DEV` prints the serial for raw `adb -s`.
 
 ## Architecture
 

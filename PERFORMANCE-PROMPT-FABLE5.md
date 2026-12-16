@@ -132,16 +132,15 @@ apply in full, and live testing may well turn up something none of these five pr
 **Do real, hands-on performance testing on the physical devices — this is expected, not optional
 if a device is reachable.** Nyetbox is already installed on both:
 
-- **Mi Pad 4** (SSH at `$MIPAD_HOST:8022`, via `just mipad-connect` then the `mipad-*` recipes) —
+- **Mi Pad 4** (`mp4` in adbhub, via the `mipad-*` recipes or `adbhub shell mp4`) —
   **this is by far the slowest device the project has, and therefore the most important one.** If
   the app is smooth here, it's smooth everywhere; if it's sluggish anywhere, it'll show up worst
   here. Prioritize it as your primary test target.
-- **Zenfone 10** — wired directly over USB adb to this machine, no discovery step needed
-  (`just zenfone-logcat`, `just zenfone-install`, etc.). Use it as a faster secondary device to
+- **Zenfone 10** (`zf10` in adbhub) — `just zenfone-logcat`, `just zenfone-install`, etc. Use it as a faster secondary device to
   confirm whether a given jank source is universal or specific to weaker hardware.
 
-**Do not touch the Pixel 5 (`$PX5_HOST`) without asking first.** It's also reachable via
-`just px5-connect`/`px5-*` and has the app installed, but it's the user's actual daily-driver
+**Do not touch the Pixel 5 (`px5`) without asking first.** It's also reachable via
+`px5-*` recipes and has the app installed, but it's the user's actual daily-driver
 phone — it may be in active use (in their pocket, on their lap, mid-call) when you'd run adb
 against it. Any `px5-*` recipe (install, uninstall, logcat, an interactive shell, anything that
 touches the screen or reinstalls the app) needs an explicit go-ahead from the user first, each
@@ -185,8 +184,8 @@ requirement for every single one.
     dev.pschmitt.nyetbox.debug reset`, then reproduce the interaction (e.g. scroll the directory
     for a few seconds), then `adb -s <serial> shell dumpsys gfxinfo dev.pschmitt.nyetbox.debug
     framestats` for per-frame timing you can compare against the 16.6ms (60fps) budget directly,
-    rather than relying on logcat alone. (Use `just mipad-connect`'s printed `host:port` as the
-    `-s` target for the Mi Pad 4; the Zenfone 10 shows up directly in `adb devices`.)
+    rather than relying on logcat alone. (Use `just device-serial mp4` / `just device-serial zf10`, i.e.
+    `adbhub connect DEV`, to get the `-s` serial.)
   - `adb -s <serial> shell dumpsys meminfo dev.pschmitt.nyetbox.debug` and/or `top -m 10` can
     surface memory pressure or CPU hogs correlated with a sluggish interaction.
 - If neither device is reachable in your environment, say so plainly in your final report and fall
