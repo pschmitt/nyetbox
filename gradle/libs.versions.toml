@@ -1,7 +1,7 @@
 [versions]
 aboutlibraries = "15.3.0"
 android-plugin = "9.5.3"
-androidx-activity = "1.13.0"
+androidx-activity = "1.13.1"
 # Shared by the :baselineprofile macrobenchmark module and androidx.profileinstaller in :app -
 # both are versioned together upstream (NBC-426).
 androidx-baselineprofile = "1.5.0"
