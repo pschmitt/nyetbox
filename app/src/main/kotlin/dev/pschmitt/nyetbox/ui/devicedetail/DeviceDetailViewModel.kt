@@ -37,6 +37,7 @@ import dev.pschmitt.nyetbox.data.repository.hiddenFieldPreferenceKey
 import dev.pschmitt.nyetbox.data.repository.isDocumentsPluginModel
 import dev.pschmitt.nyetbox.data.repository.isTopologyPluginModel
 import dev.pschmitt.nyetbox.data.schema.NetBoxRef
+import dev.pschmitt.nyetbox.sync.SyncScheduler
 import dev.pschmitt.nyetbox.sync.TargetedSyncEngine
 import dev.pschmitt.nyetbox.ui.common.DocumentMediaState
 import dev.pschmitt.nyetbox.ui.common.OFFLINE_REFRESH_MESSAGE
@@ -177,6 +178,7 @@ constructor(
     private val pendingEditRepository: PendingEditRepository,
     private val recentVisitRepository: RecentVisitRepository,
     private val settingsRepository: SettingsRepository,
+    private val syncScheduler: SyncScheduler,
     private val directoryRepository: DirectoryRepository,
     private val topologyRepository: TopologyRepository,
     private val targetedSyncEngine: TargetedSyncEngine,
@@ -612,6 +614,11 @@ constructor(
                 )
                 .onSuccess { result ->
                     deviceRepository.removeCachedDevice(deviceId)
+                    if (
+                        result == DeleteSubmission.Queued && !settingsRepository.offlineMode.value
+                    ) {
+                        syncScheduler.scheduleOutboxFlush()
+                    }
                     _deleteResult.value = result
                 }
                 .onFailure {

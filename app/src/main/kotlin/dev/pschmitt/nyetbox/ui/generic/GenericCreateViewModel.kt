@@ -21,6 +21,7 @@ import dev.pschmitt.nyetbox.data.repository.SettingsRepository
 import dev.pschmitt.nyetbox.data.repository.buildCreateBody
 import dev.pschmitt.nyetbox.data.repository.createChoiceSearchFields
 import dev.pschmitt.nyetbox.data.repository.fallbackCreateFieldDefinitions
+import dev.pschmitt.nyetbox.sync.EditedObjectRefresher
 import dev.pschmitt.nyetbox.sync.SyncScheduler
 import dev.pschmitt.nyetbox.ui.common.displayMessage
 import dev.pschmitt.nyetbox.ui.common.textResolver
@@ -53,6 +54,7 @@ constructor(
     private val settingsRepository: SettingsRepository,
     private val pendingEditRepository: PendingEditRepository,
     private val syncScheduler: SyncScheduler,
+    private val editedObjectRefresher: EditedObjectRefresher,
 ) : ViewModel() {
     val route: Route.GenericCreate = savedStateHandle.toRoute()
 
@@ -172,16 +174,13 @@ constructor(
                                         .firstOrNull { it.isNotBlank() }
                                 _createdId.value = id
                                 if (submission is CreateSubmission.Created) {
-                                    when (route.endpointPath) {
-                                        "api/dcim/devices/" -> deviceRepository.refreshDevice(id)
-                                        "api/dcim/device-types/" -> deviceTypeRepository.refresh(id)
-                                    }
-                                    syncScheduler.syncNow()
+                                    // NetBox's answer is already cached (NBC-503).
+                                    editedObjectRefresher.refresh(route.endpointPath, id)
                                 } else if (!settingsRepository.offlineMode.value) {
                                     // A connection may have disappeared between the form and the
-                                    // POST. Keep a constrained one-shot worker waiting for it to
-                                    // return instead of relying only on the six-hour periodic run.
-                                    syncScheduler.syncNow()
+                                    // POST. Keep a constrained upload waiting for it to return
+                                    // instead of relying only on the six-hour periodic run.
+                                    syncScheduler.scheduleOutboxFlush()
                                 }
                             }
                         }

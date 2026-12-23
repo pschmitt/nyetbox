@@ -90,6 +90,22 @@ constructor(
         }
     }
 
+    /**
+     * Uploads queued local changes as soon as the network allows, without a sync pass (NBC-503).
+     * Appended to an upload that is already waiting or running, so a change queued while one runs
+     * is not missed; an upload that finds the queue empty ends at once.
+     */
+    fun scheduleOutboxFlush() {
+        workManager.enqueueUniqueWork(
+            OUTBOX_WORK_NAME,
+            ExistingWorkPolicy.APPEND_OR_REPLACE,
+            OneTimeWorkRequestBuilder<OutboxFlushWorker>()
+                .setConstraints(syncConstraints())
+                .setSyncBackoffCriteria()
+                .build(),
+        )
+    }
+
     /** Queues the first refresh without making app startup wait for network or disk work. */
     fun scheduleStartup() {
         if (
@@ -126,6 +142,7 @@ constructor(
         workManager.cancelUniqueWork(ONE_TIME_WORK_NAME)
         workManager.cancelUniqueWork(STARTUP_WORK_NAME)
         workManager.cancelUniqueWork(PERIODIC_WORK_NAME)
+        workManager.cancelUniqueWork(OUTBOX_WORK_NAME)
     }
 
     // WorkManager's own default backoff for an unconfigured retry is BackoffPolicy.EXPONENTIAL
@@ -158,6 +175,8 @@ constructor(
         const val PERIODIC_WORK_NAME = "netbox-periodic-sync"
         const val ONE_TIME_WORK_NAME = "netbox-manual-sync"
         const val STARTUP_WORK_NAME = "netbox-startup-sync"
+
+        private const val OUTBOX_WORK_NAME = "netbox-outbox-flush"
 
         const val STARTUP_SYNC_DELAY_SECONDS = 10L
 

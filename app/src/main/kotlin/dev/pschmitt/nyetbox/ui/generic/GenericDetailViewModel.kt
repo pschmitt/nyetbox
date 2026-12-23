@@ -44,6 +44,7 @@ import dev.pschmitt.nyetbox.data.repository.rackElevationSvgCacheKey
 import dev.pschmitt.nyetbox.data.schema.AssetTagState
 import dev.pschmitt.nyetbox.data.schema.NetBoxRef
 import dev.pschmitt.nyetbox.data.schema.assetTagState
+import dev.pschmitt.nyetbox.sync.EditedObjectRefresher
 import dev.pschmitt.nyetbox.sync.SyncScheduler
 import dev.pschmitt.nyetbox.sync.SyncStatusRepository
 import dev.pschmitt.nyetbox.sync.TargetedSyncEngine
@@ -115,6 +116,7 @@ constructor(
     private val cableTraceRepository: CableTraceRepository,
     private val svgDiagramRepository: SvgDiagramRepository,
     private val syncScheduler: SyncScheduler,
+    private val editedObjectRefresher: EditedObjectRefresher,
     syncStatusRepository: SyncStatusRepository,
     private val targetedSyncEngine: TargetedSyncEngine,
     private val json: Json,
@@ -714,6 +716,11 @@ constructor(
                         deviceRepository.removeCachedDevice(route.id)
                     }
                     customFieldName?.let { customFieldRepository.removeDefinition(it) }
+                    if (
+                        result == DeleteSubmission.Queued && !settingsRepository.offlineMode.value
+                    ) {
+                        syncScheduler.scheduleOutboxFlush()
+                    }
                     _deleteResult.value = result
                 }
                 .onFailure {
@@ -837,14 +844,16 @@ constructor(
                                         R.string.generic_updated,
                                         title.value ?: context.getString(R.string.generic_item),
                                     )
-                                // Refreshes the wider offline cache (and, if enabled, synced
-                                // attachments) so an edit's side effects elsewhere in NetBox
-                                // aren't only reflected here.
-                                syncScheduler.syncNow()
+                                // NetBox's answer is already cached; no sync pass (NBC-503).
+                                editedObjectRefresher.refresh(route.endpointPath, route.id)
                             }
-                            EditSubmission.Queued ->
+                            EditSubmission.Queued -> {
                                 _refreshedMessage.value =
                                     context.getString(R.string.generic_saved_locally_will_sync_when)
+                                if (!settingsRepository.offlineMode.value) {
+                                    syncScheduler.scheduleOutboxFlush()
+                                }
+                            }
                             EditSubmission.ConflictDetected ->
                                 _errorMessage.value =
                                     context.getString(R.string.generic_conflict_detected_review_it)

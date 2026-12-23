@@ -10,6 +10,13 @@ numbered sequentially (never reuse or renumber an id). See `AGENTS.md` for the f
 
 Status: done, 2026-12-24 - unit tests and lint on a remote worker.
 
+## NBC-503: an edit no longer starts an app-wide sync
+
+- [x] After an online create or edit only that object's typed copy is refreshed (`EditedObjectRefresher`); NetBox's answer is already in the cache.
+- [x] Queued creates, edits and deletes are uploaded by their own small job (`OutboxFlushWorker`) as soon as the network allows.
+
+Status: done, 2026-12-24 - unit tests and lint on a remote worker.
+
 ## NBC-501: measure topology pinch-zoom frame times on a device
 
 - [x] `baselineprofile/.../TopologyPinchFrames.kt`: opt-in UiAutomator test (self-instrumenting

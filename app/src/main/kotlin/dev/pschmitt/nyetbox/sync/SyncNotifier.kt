@@ -196,6 +196,11 @@ class SyncNotifier @Inject constructor(@ApplicationContext private val context: 
         syncActive = false
         lastProgress = null
         NotificationManagerCompat.from(context).cancel(NOTIFICATION_ID)
+        notifyChangesUploaded(reconciliation)
+    }
+
+    /** Tells the user which queued local changes just reached NetBox; silent when none did. */
+    fun notifyChangesUploaded(reconciliation: ReconciliationSummary) {
         if (reconciliation.total > 0) postReconciliation(reconciliation)
     }
 
