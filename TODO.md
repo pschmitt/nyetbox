@@ -3,6 +3,13 @@
 Running backlog/changelog for Nyetbox. One `## NBC-N:` entry per feature or fix,
 numbered sequentially (never reuse or renumber an id). See `AGENTS.md` for the full convention.
 
+## NBC-507: name the object, and let a rejected change be sent again
+
+- [x] Conflicts, pending changes and rejection reports show the object's name and type instead of its API path.
+- [x] A change NetBox rejected has a retry button next to discard (`PendingEditRepository.retryRejected`).
+
+Status: done, 2026-12-24 - unit tests and lint on a remote worker.
+
 ## NBC-504: pull-to-refresh on an object without a request per child
 
 - [x] `TargetedSyncEngine` reuses the JSON of a child listing (also for the typed device table) instead of requesting every listed child again. A cached child missing from the listing is still requested, so a deleted or moved one is noticed.

@@ -90,10 +90,38 @@ class PendingEditOutboxTest {
         assertTrue(rejected.errorMessage!!.contains("bad request body"))
         assertEquals(PendingEditEntity.CREATE_QUEUED, rejected.originalKind)
         assertFalse(repository.hasQueuedMutations())
-        assertTrue(reporter.drain(TestText).single().contains("rejected"))
+        val report = reporter.drain(TestText).single()
+        assertTrue(report.contains("rejected"))
+        // NBC-507: the object's type and name, not its API path.
+        assertTrue(report, report.contains("dup"))
+        assertFalse(report, report.contains("api/"))
 
         repository.syncPending()
         assertEquals("a rejected row must never be retried", 1, api.createCalls)
+    }
+
+    // NBC-507
+    @Test
+    fun `a rejected change can be sent again`() = runTest {
+        val pending = FakePendingEditDao()
+        val objectDao = FakeNetBoxObjectDao()
+        val refusing = FakeApi(server("x"), failures = mapOf(FakeApiOperation.Create to http(403)))
+        repository(refusing, pending, objectDao).run {
+            submitCreate(devices, body("name" to "dup"), offline = true)
+            syncPending()
+        }
+        val rejected = pending.getQueuedAndRejected().single()
+        val api = FakeApi(server("x"))
+        val repository = repository(api, pending, objectDao)
+
+        assertTrue(repository.retryRejected(rejected))
+
+        val queued = pending.getQueuedCreates().single()
+        assertNull(queued.errorMessage)
+        assertFalse("only a rejected change can be retried", repository.retryRejected(queued))
+        assertNull(repository.syncPending().retryableFailure)
+        assertEquals(1, api.createCalls)
+        assertTrue(pending.getQueuedAndRejected().isEmpty())
     }
 
     @Test

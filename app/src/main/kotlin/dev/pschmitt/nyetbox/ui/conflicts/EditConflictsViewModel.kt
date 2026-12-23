@@ -9,6 +9,7 @@ import dev.pschmitt.nyetbox.R
 import dev.pschmitt.nyetbox.data.db.PendingEditEntity
 import dev.pschmitt.nyetbox.data.repository.PendingEditRepository
 import dev.pschmitt.nyetbox.ui.common.displayMessage
+import dev.pschmitt.nyetbox.ui.common.objectName
 import dev.pschmitt.nyetbox.ui.generic.ConflictChoice
 import dev.pschmitt.nyetbox.ui.generic.ConflictField
 import dev.pschmitt.nyetbox.ui.generic.buildConflictFields
@@ -43,6 +44,9 @@ constructor(
 
     private val _resolvedMessage = MutableStateFlow<String?>(null)
     val resolvedMessage: StateFlow<String?> = _resolvedMessage.asStateFlow()
+
+    fun display(edit: PendingEditEntity): String =
+        edit.objectName(json) ?: context.getString(R.string.pending_netbox_item, edit.id)
 
     fun fields(edit: PendingEditEntity): List<ConflictField> =
         buildConflictFields(

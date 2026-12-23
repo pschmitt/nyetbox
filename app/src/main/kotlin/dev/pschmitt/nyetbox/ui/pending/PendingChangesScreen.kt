@@ -3,6 +3,7 @@ package dev.pschmitt.nyetbox.ui.pending
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
@@ -15,6 +16,7 @@ import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.DeleteSweep
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.ErrorOutline
+import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -44,6 +46,7 @@ import dev.pschmitt.nyetbox.R
 import dev.pschmitt.nyetbox.data.db.PendingEditEntity
 import dev.pschmitt.nyetbox.ui.common.NyetboxCard
 import dev.pschmitt.nyetbox.ui.common.NyetboxListItem
+import dev.pschmitt.nyetbox.ui.common.objectType
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -142,7 +145,7 @@ fun PendingChangesScreen(
                             supportingContent = {
                                 Text(
                                     buildString {
-                                        append("${viewModel.kind(change)} · ${change.endpointPath}")
+                                        append("${viewModel.kind(change)} · ${change.objectType()}")
                                         change.errorMessage?.let { append("\n$it") }
                                     },
                                     color =
@@ -152,19 +155,31 @@ fun PendingChangesScreen(
                                 )
                             },
                             trailingContent = {
-                                IconButton(onClick = { selected = change }) {
-                                    Icon(
-                                        Icons.AutoMirrored.Filled.Undo,
-                                        contentDescription =
-                                            if (change.state == PendingEditEntity.REJECTED) {
+                                val rejected = change.state == PendingEditEntity.REJECTED
+                                Row {
+                                    if (rejected) {
+                                        IconButton(onClick = { viewModel.retry(change) }) {
+                                            Icon(
+                                                Icons.Default.Refresh,
+                                                contentDescription =
+                                                    stringResource(
+                                                        R.string.pending_retry_this_change
+                                                    ),
+                                            )
+                                        }
+                                    }
+                                    IconButton(onClick = { selected = change }) {
+                                        Icon(
+                                            Icons.AutoMirrored.Filled.Undo,
+                                            contentDescription =
                                                 stringResource(
-                                                    R.string.pending_discard_this_rejected_change
-                                                )
-                                            } else
-                                                stringResource(
-                                                    R.string.pending_revert_this_change_2
+                                                    if (rejected)
+                                                        R.string
+                                                            .pending_discard_this_rejected_change
+                                                    else R.string.pending_revert_this_change_2
                                                 ),
-                                    )
+                                        )
+                                    }
                                 }
                             },
                         )

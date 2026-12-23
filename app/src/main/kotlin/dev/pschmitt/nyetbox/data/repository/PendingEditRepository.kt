@@ -17,6 +17,8 @@ import dev.pschmitt.nyetbox.data.db.staleOrNull
 import dev.pschmitt.nyetbox.sync.SyncIssueReporter
 import dev.pschmitt.nyetbox.ui.common.TextResolver
 import dev.pschmitt.nyetbox.ui.common.displayMessage
+import dev.pschmitt.nyetbox.ui.common.objectName
+import dev.pschmitt.nyetbox.ui.common.objectType
 import java.io.IOException
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -131,6 +133,25 @@ constructor(
 
     suspend fun revertAllPending() = outboxMutex.withLock {
         pendingEditDao.getQueuedAndRejected().forEach { revertLocked(it) }
+    }
+
+    /**
+     * Queues a change the server rejected once more, e.g. after a permission was fixed in NetBox
+     * (NBC-507). Returns whether it was still there to retry.
+     */
+    suspend fun retryRejected(edit: PendingEditEntity): Boolean = outboxMutex.withLock {
+        val current =
+            pendingEditDao.get(edit.endpointPath, edit.id)?.takeIf {
+                it.state == PendingEditEntity.REJECTED
+            } ?: return@withLock false
+        val queued = current.copy(state = current.originalKind, errorMessage = null)
+        // The rejection brought the object back into view; hide it again while its delete waits.
+        if (queued.state == PendingEditEntity.DELETE_QUEUED) {
+            pendingEditDao.putPendingRemoveCache(queued)
+        } else {
+            pendingEditDao.upsert(queued)
+        }
+        true
     }
 
     private suspend fun revertLocked(edit: PendingEditEntity) {
@@ -780,7 +801,7 @@ constructor(
         syncIssueReporter.report(
             text.string(
                 R.string.pending_report_change_rejected,
-                "${edit.endpointPath}${edit.id}",
+                listOfNotNull(edit.objectType(), edit.objectName(json)).joinToString(" "),
                 message,
             )
         )
@@ -930,10 +951,7 @@ constructor(
             }
         )
 
-    private fun displayOrNull(value: JsonObject): String? =
-        sequenceOf("name", "model", "label", "serial", "asset_tag", "display")
-            .mapNotNull { key -> (value[key] as? JsonPrimitive)?.contentOrNull }
-            .firstOrNull { it.isNotBlank() }
+    private fun displayOrNull(value: JsonObject): String? = value.objectName()
 
     private fun displayFor(value: JsonObject): String =
         displayOrNull(value) ?: text.string(R.string.pending_item_fallback)

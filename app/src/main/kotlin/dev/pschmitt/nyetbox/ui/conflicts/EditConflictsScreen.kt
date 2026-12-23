@@ -42,6 +42,7 @@ import dev.pschmitt.nyetbox.R
 import dev.pschmitt.nyetbox.data.db.PendingEditEntity
 import dev.pschmitt.nyetbox.ui.common.NyetboxCard
 import dev.pschmitt.nyetbox.ui.common.NyetboxListItem
+import dev.pschmitt.nyetbox.ui.common.objectType
 import dev.pschmitt.nyetbox.ui.generic.ConflictChoice
 import dev.pschmitt.nyetbox.ui.generic.ConflictField
 
@@ -115,10 +116,14 @@ fun EditConflictsScreen(
                                     tint = MaterialTheme.colorScheme.error,
                                 )
                             },
-                            headlineContent = { Text("${conflict.endpointPath} #${conflict.id}") },
+                            headlineContent = { Text(viewModel.display(conflict)) },
                             supportingContent = {
                                 Text(
-                                    stringResource(R.string.conflicts_choose_which_changes_to_keep)
+                                    conflict.objectType() +
+                                        " · " +
+                                        stringResource(
+                                            R.string.conflicts_choose_which_changes_to_keep
+                                        )
                                 )
                             },
                             modifier =
@@ -138,7 +143,9 @@ fun EditConflictsScreen(
         AlertDialog(
             onDismissRequest = { if (!isResolving) selected = null },
             icon = { Icon(Icons.Default.Warning, contentDescription = null) },
-            title = { Text(stringResource(R.string.conflicts_resolve, conflict.id)) },
+            title = {
+                Text(stringResource(R.string.conflicts_resolve, viewModel.display(conflict)))
+            },
             text = {
                 LazyColumn(
                     modifier = Modifier.height(420.dp),

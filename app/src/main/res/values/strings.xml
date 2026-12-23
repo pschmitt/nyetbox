@@ -97,7 +97,7 @@
     <string name="conflicts_keep_server">Keep server</string>
     <string name="conflicts_local">Local: %1$s</string>
     <string name="conflicts_no_unresolved_edit_conflicts">No unresolved edit conflicts</string>
-    <string name="conflicts_resolve">Resolve #%1$s</string>
+    <string name="conflicts_resolve">Resolve %1$s</string>
     <string name="conflicts_server">Server: %1$s</string>
     <string name="conflicts_the_app_kept_your_local">The app kept your local values and the newer server values. Open a conflict to choose field by field.</string>
 
@@ -1254,4 +1254,20 @@
     <string name="dashboard_show_all_changes">Show all %1$d changes</string>
     <string name="shared_media_upload_attachment">Upload attachment</string>
     <string name="error_active_server_changed">The active NetBox server changed while this request was in progress</string>
+
+    <!-- Results of a refresh the user asked for. -->
+    <string name="sync_result_up_to_date">Already up to date</string>
+    <string name="sync_result_with_warnings">Synced, but some items had problems</string>
+    <string name="sync_result_retrying">Couldn\'t reach NetBox. Trying again shortly.</string>
+    <string name="sync_result_postponed">Sync was interrupted. It will continue later.</string>
+    <string name="sync_result_waiting">Sync is waiting for a connection your sync settings allow</string>
+    <plurals name="sync_result_updated">
+        <item quantity="one">Synced, %1$d item refreshed</item>
+        <item quantity="other">Synced, %1$d items refreshed</item>
+    </plurals>
+    <string name="pending_retry_this_change">Send this change again</string>
+    <string name="pending_retrying">Sending the change again</string>
+    <string name="pending_retry_when_online">Queued again. It will be sent when offline mode is off.</string>
+    <string name="refresh_list_updated">List updated</string>
+    <string name="refresh_list_not_kept_offline">This list isn\'t stored on the device</string>
 </resources>

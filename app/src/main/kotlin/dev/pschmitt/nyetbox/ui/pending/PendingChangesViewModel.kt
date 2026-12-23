@@ -8,6 +8,9 @@ import dagger.hilt.android.qualifiers.ApplicationContext
 import dev.pschmitt.nyetbox.R
 import dev.pschmitt.nyetbox.data.db.PendingEditEntity
 import dev.pschmitt.nyetbox.data.repository.PendingEditRepository
+import dev.pschmitt.nyetbox.data.repository.SettingsRepository
+import dev.pschmitt.nyetbox.sync.SyncScheduler
+import dev.pschmitt.nyetbox.ui.common.objectName
 import javax.inject.Inject
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -15,9 +18,6 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import kotlinx.serialization.json.Json
-import kotlinx.serialization.json.JsonObject
-import kotlinx.serialization.json.JsonPrimitive
-import kotlinx.serialization.json.contentOrNull
 
 @HiltViewModel
 class PendingChangesViewModel
@@ -26,6 +26,8 @@ constructor(
     @ApplicationContext private val context: Context,
     private val repository: PendingEditRepository,
     private val json: Json,
+    private val settingsRepository: SettingsRepository,
+    private val syncScheduler: SyncScheduler,
 ) : ViewModel() {
     val changes: StateFlow<List<PendingEditEntity>> =
         repository
@@ -44,13 +46,8 @@ constructor(
     private val _message = kotlinx.coroutines.flow.MutableStateFlow<String?>(null)
     val message: StateFlow<String?> = _message
 
-    fun display(edit: PendingEditEntity): String {
-        val objectJson = decode(edit.localJson)
-        return sequenceOf("name", "model", "label", "serial", "asset_tag", "display")
-            .mapNotNull { key -> (objectJson[key] as? JsonPrimitive)?.contentOrNull }
-            .firstOrNull { it.isNotBlank() }
-            ?: context.getString(R.string.pending_netbox_item, edit.id)
-    }
+    fun display(edit: PendingEditEntity): String =
+        edit.objectName(json) ?: context.getString(R.string.pending_netbox_item, edit.id)
 
     fun kind(edit: PendingEditEntity): String =
         when (edit.state) {
@@ -66,6 +63,19 @@ constructor(
                 }
             else -> context.getString(R.string.pending_edited_offline)
         }
+
+    /** Sends a rejected change again, or keeps it queued while offline mode is on. */
+    fun retry(edit: PendingEditEntity) {
+        viewModelScope.launch {
+            if (!repository.retryRejected(edit)) return@launch
+            val offline = settingsRepository.offlineMode.value
+            if (!offline) syncScheduler.scheduleOutboxFlush()
+            _message.value =
+                context.getString(
+                    if (offline) R.string.pending_retry_when_online else R.string.pending_retrying
+                )
+        }
+    }
 
     fun revert(edit: PendingEditEntity) {
         viewModelScope.launch {
@@ -85,10 +95,4 @@ constructor(
     fun messageShown() {
         _message.value = null
     }
-
-    private fun decode(raw: String): JsonObject =
-        runCatching {
-                json.decodeFromString(JsonObject.serializer(), raw)
-            }
-            .getOrDefault(JsonObject(emptyMap()))
 }
