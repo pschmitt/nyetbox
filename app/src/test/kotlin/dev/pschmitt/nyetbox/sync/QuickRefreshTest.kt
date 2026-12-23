@@ -55,6 +55,8 @@ class QuickRefreshTest {
             harness.deviceRepository,
             harness.pendingEditRepository,
             harness.guard,
+            harness.settings,
+            { harness.unmetered },
         )
 
     @Test
@@ -134,6 +136,25 @@ class QuickRefreshTest {
         assertEquals(
             ListRefreshOutcome.NotKeptOffline,
             listRefresher().refresh(CHANGES_PATH).getOrThrow(),
+        )
+        assertTrue(harness.log.calls.isEmpty())
+    }
+
+    // NBC-508
+    @Test
+    fun `a list refresh uses mobile data only when allowed`() = runTest {
+        afterFullPass()
+        harness.unmetered = false
+        assertEquals(
+            ListRefreshOutcome.UpToDate,
+            listRefresher().refresh(RACKS_PATH).getOrThrow(),
+        )
+
+        harness.log.calls.clear()
+        harness.settings.setUseMobileData(false)
+        assertEquals(
+            ListRefreshOutcome.NeedsWifi,
+            listRefresher().refresh(RACKS_PATH).getOrThrow(),
         )
         assertTrue(harness.log.calls.isEmpty())
     }

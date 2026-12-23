@@ -4,6 +4,7 @@ import androidx.work.BackoffPolicy
 import androidx.work.Constraints
 import androidx.work.ExistingPeriodicWorkPolicy
 import androidx.work.ExistingWorkPolicy
+import androidx.work.NetworkType
 import androidx.work.OneTimeWorkRequestBuilder
 import androidx.work.PeriodicWorkRequestBuilder
 import androidx.work.WorkInfo
@@ -32,7 +33,7 @@ constructor(
     fun schedulePeriodic() {
         val request =
             PeriodicWorkRequestBuilder<SyncWorker>(
-                    settingsRepository.syncIntervalHours.value.toLong(),
+                    SYNC_INTERVAL_HOURS,
                     TimeUnit.HOURS,
                 )
                 .setConstraints(syncConstraints())
@@ -110,14 +111,7 @@ constructor(
 
     /** Queues the first refresh without making app startup wait for network or disk work. */
     fun scheduleStartup() {
-        if (
-            !shouldScheduleStartup(
-                syncOnAppLaunch = settingsRepository.syncOnAppLaunch.value,
-                offlineMode = settingsRepository.offlineMode.value,
-            )
-        ) {
-            return
-        }
+        if (settingsRepository.offlineMode.value) return
         val request =
             OneTimeWorkRequestBuilder<SyncWorker>()
                 .setConstraints(syncConstraints())
@@ -135,8 +129,22 @@ constructor(
         workManager.enqueueUniqueWork(STARTUP_WORK_NAME, ExistingWorkPolicy.REPLACE, request)
     }
 
-    fun cancelStartup() {
-        workManager.cancelUniqueWork(STARTUP_WORK_NAME)
+    /**
+     * Fetches the photos and files a pass on a metered network left out (NBC-508), once an
+     * unmetered one is available. [SyncWorker] asks for this after such a pass.
+     */
+    fun scheduleFiles() {
+        workManager.enqueueUniqueWork(
+            FILES_WORK_NAME,
+            ExistingWorkPolicy.KEEP,
+            OneTimeWorkRequestBuilder<SyncWorker>()
+                .setConstraints(
+                    Constraints.Builder().setRequiredNetworkType(NetworkType.UNMETERED).build()
+                )
+                .setSyncBackoffCriteria()
+                .setInputData(workDataOf(KEY_TRIGGER to SyncTrigger.Files.name))
+                .build(),
+        )
     }
 
     /** Stops work that could otherwise continue writing into the profile being left. */
@@ -145,6 +153,7 @@ constructor(
         workManager.cancelUniqueWork(STARTUP_WORK_NAME)
         workManager.cancelUniqueWork(PERIODIC_WORK_NAME)
         workManager.cancelUniqueWork(OUTBOX_WORK_NAME)
+        workManager.cancelUniqueWork(FILES_WORK_NAME)
     }
 
     // WorkManager's own default backoff for an unconfigured retry is BackoffPolicy.EXPONENTIAL
@@ -158,16 +167,12 @@ constructor(
     private fun syncConstraints(): Constraints =
         Constraints.Builder()
             .setRequiredNetworkType(
-                SyncNetworkPolicy.requiredNetworkType(
-                    syncOnlyOnWifi = settingsRepository.syncOnlyOnWifi.value,
-                    syncWhileRoaming = settingsRepository.syncWhileRoaming.value,
-                )
+                SyncNetworkPolicy.requiredNetworkType(settingsRepository.useMobileData.value)
             )
             // No setRequiresBatteryNotLow(): WorkManager re-evaluates constraints while work runs
             // and cancels it when one stops holding, so a sync in progress was killed the moment
             // the battery-low broadcast arrived (NBC-454). SyncWorker checks Battery Saver and
             // low battery once, when a run starts, instead.
-            .setRequiresCharging(settingsRepository.syncOnlyWhenCharging.value)
             .build()
 
     companion object {
@@ -177,6 +182,7 @@ constructor(
         const val PERIODIC_WORK_NAME = "netbox-periodic-sync"
         const val ONE_TIME_WORK_NAME = "netbox-manual-sync"
         const val STARTUP_WORK_NAME = "netbox-startup-sync"
+        const val FILES_WORK_NAME = "netbox-files-sync"
 
         private const val OUTBOX_WORK_NAME = "netbox-outbox-flush"
 
@@ -192,8 +198,7 @@ constructor(
         const val KEY_TRIGGER = "trigger"
 
         private const val SYNC_RETRY_BACKOFF_MINUTES = 1L
+
+        private const val SYNC_INTERVAL_HOURS = 6L
     }
 }
-
-internal fun shouldScheduleStartup(syncOnAppLaunch: Boolean, offlineMode: Boolean): Boolean =
-    syncOnAppLaunch && !offlineMode

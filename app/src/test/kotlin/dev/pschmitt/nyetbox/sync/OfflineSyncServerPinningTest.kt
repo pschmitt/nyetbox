@@ -210,6 +210,7 @@ class OfflineSyncServerPinningTest {
                     },
                 syncStateDao = unusedStub<SyncStateDao>(),
                 text = TestText,
+                networkMeter = { true },
             )
     }
 

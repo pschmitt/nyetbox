@@ -44,6 +44,7 @@ internal fun buildSyncOverview(
     periodic: List<WorkInfo>,
     manual: List<WorkInfo>,
     startup: List<WorkInfo>,
+    files: List<WorkInfo> = emptyList(),
 ): SyncOverview {
     val currentRun =
         history.firstOrNull { it.outcome == SyncRunOutcome.Running }.takeIf { isSyncing }
@@ -63,6 +64,9 @@ internal fun buildSyncOverview(
         }
         startup.lastOrNull()?.let {
             add(it.toScheduledSync(UiText.Resource(SyncTrigger.Startup.labelRes)))
+        }
+        files.lastOrNull()?.let {
+            add(it.toScheduledSync(UiText.Resource(SyncTrigger.Files.labelRes)))
         }
         manual.lastOrNull()?.let {
             add(it.toScheduledSync(UiText.Resource(R.string.sync_scheduled_sync_now_refresh)))

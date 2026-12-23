@@ -454,32 +454,12 @@ constructor(
 
     fun setSyncAttachmentsToDisk(enabled: Boolean) {
         settingsRepository.setSyncAttachmentsToDisk(enabled)
-        if (enabled) syncNow()
+        if (enabled) syncScheduler.scheduleFiles()
     }
 
-    fun setSyncOnlyOnWifi(enabled: Boolean) {
-        settingsRepository.setSyncOnlyOnWifi(enabled)
+    fun setUseMobileData(enabled: Boolean) {
+        settingsRepository.setUseMobileData(enabled)
         syncScheduler.schedulePeriodic()
-    }
-
-    fun setSyncWhileRoaming(enabled: Boolean) {
-        settingsRepository.setSyncWhileRoaming(enabled)
-        syncScheduler.schedulePeriodic()
-    }
-
-    fun setSyncOnlyWhenCharging(enabled: Boolean) {
-        settingsRepository.setSyncOnlyWhenCharging(enabled)
-        syncScheduler.schedulePeriodic()
-    }
-
-    fun setSyncIntervalHours(hours: Int) {
-        settingsRepository.setSyncIntervalHours(hours)
-        syncScheduler.schedulePeriodic()
-    }
-
-    fun setSyncOnAppLaunch(enabled: Boolean) {
-        settingsRepository.setSyncOnAppLaunch(enabled)
-        if (!enabled) syncScheduler.cancelStartup()
     }
 
     fun setChangeNotificationsEnabled(enabled: Boolean) {
@@ -591,15 +571,6 @@ constructor(
 
     fun updatePrintSettings(transform: (PrintSettings) -> PrintSettings) {
         settingsRepository.updatePrintSettings(transform(settingsRepository.printSettings.value))
-    }
-
-    fun setOfflineMode(enabled: Boolean) {
-        settingsRepository.setOfflineMode(enabled)
-        if (!enabled) {
-            refreshCurrentUser()
-            syncScheduler.syncNow()
-        }
-        viewModelScope.launch { widgetUpdater.updateAll() }
     }
 
     fun addHiddenField(key: String) {

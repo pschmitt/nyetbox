@@ -6,7 +6,6 @@ import dev.pschmitt.nyetbox.data.db.NoActiveServerGuard
 import dev.pschmitt.nyetbox.data.repository.DeviceRepository
 import dev.pschmitt.nyetbox.data.repository.DeviceTypeRepository
 import dev.pschmitt.nyetbox.data.repository.GenericObjectRepository
-import dev.pschmitt.nyetbox.data.repository.SettingsRepository
 import dev.pschmitt.nyetbox.data.schema.NetBoxRef
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -136,7 +135,6 @@ constructor(
     private val genericObjectRepository: GenericObjectRepository,
     private val deviceRepository: DeviceRepository,
     private val deviceTypeRepository: DeviceTypeRepository,
-    private val settingsRepository: SettingsRepository,
     private val json: Json,
     private val serverGuard: ActiveServerGuard = NoActiveServerGuard,
 ) {
@@ -148,7 +146,7 @@ constructor(
         // to the old server's database, NBC-493); stop walking instead of issuing doomed requests.
         val epoch = serverGuard.currentEpoch()
         val visited = mutableSetOf(rootEndpointPath to rootId)
-        val semaphore = Semaphore(settingsRepository.syncConcurrency.value.coerceAtLeast(1))
+        val semaphore = Semaphore(SYNC_CONCURRENCY)
 
         var rootSucceeded = false
         var otherFailureCount = 0

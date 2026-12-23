@@ -136,12 +136,7 @@ internal data class SettingsCategoryState(
     val persistentCacheBytes: Long,
     val persistentCacheFiles: Int,
     val syncAttachmentsToDisk: Boolean,
-    val syncOnlyOnWifi: Boolean,
-    val syncWhileRoaming: Boolean,
-    val syncOnAppLaunch: Boolean,
-    val syncConcurrency: Int = 3,
-    val syncOnlyWhenCharging: Boolean = false,
-    val syncIntervalHours: Int = 6,
+    val useMobileData: Boolean,
     val changeNotificationsEnabled: Boolean,
     val changeNotificationFilters: Set<String>,
     val gestureActions: Map<GestureShortcut, GestureAction>,
@@ -182,12 +177,7 @@ internal data class SettingsCategoryActions(
     val onShareSetup: () -> Unit,
     val onSync: () -> Unit,
     val onSetSyncAttachmentsToDisk: (Boolean) -> Unit,
-    val onSetSyncOnlyOnWifi: (Boolean) -> Unit,
-    val onSetSyncWhileRoaming: (Boolean) -> Unit,
-    val onSetSyncOnAppLaunch: (Boolean) -> Unit,
-    val onSetSyncConcurrency: (Int) -> Unit = {},
-    val onSetSyncOnlyWhenCharging: (Boolean) -> Unit = {},
-    val onSetSyncIntervalHours: (Int) -> Unit = {},
+    val onSetUseMobileData: (Boolean) -> Unit,
     val onSetThemeMode: (ThemeMode) -> Unit,
     val onSetThemeAccent: (ThemeAccent) -> Unit,
     val onShowObjectTypeColors: () -> Unit,
@@ -584,16 +574,11 @@ private fun ConnectionSettingsContent(
     }
 }
 
-private val SYNC_CONCURRENCY_PRESETS = listOf(1, 2, 3, 4, 6, 8)
-private val SYNC_INTERVAL_HOUR_PRESETS = listOf(1, 3, 6, 12, 24)
-
 @Composable
 private fun SyncSettingsContent(
     state: SettingsCategoryState,
     actions: SettingsCategoryActions,
 ) {
-    var concurrencyMenuExpanded by remember { mutableStateOf(false) }
-    var intervalMenuExpanded by remember { mutableStateOf(false) }
     Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
         // A single consolidated sync-status indicator (NBC-334) - SyncIssueCard and SyncStatusCard
         // are mutually exclusive, mirroring DashboardScreen's shouldShowSyncIssue/
@@ -624,137 +609,28 @@ private fun SyncSettingsContent(
             icon = Icons.Default.Sync,
         ) {
             SettingsToggleItem(
-                checked = state.syncAttachmentsToDisk,
-                onCheckedChange = actions.onSetSyncAttachmentsToDisk,
-                leadingContent = { Icon(Icons.Default.Download, contentDescription = null) },
-                headlineContent = {
-                    Text(stringResource(R.string.settings_sync_attachments_to_disk))
-                },
-                supportingContent = {
-                    Text(stringResource(R.string.settings_download_documents_and_images_on))
-                },
-            )
-            SettingsToggleItem(
-                checked = state.syncOnlyOnWifi,
-                onCheckedChange = actions.onSetSyncOnlyOnWifi,
-                leadingContent = { Icon(Icons.Default.Wifi, contentDescription = null) },
-                headlineContent = { Text(stringResource(R.string.settings_sync_only_on_wi_fi)) },
-                supportingContent = {
-                    Text(stringResource(R.string.settings_use_an_unmetered_connection_for))
-                },
-            )
-            SettingsToggleItem(
-                checked = state.syncWhileRoaming,
-                onCheckedChange = actions.onSetSyncWhileRoaming,
-                enabled = !state.syncOnlyOnWifi,
+                checked = state.useMobileData,
+                onCheckedChange = actions.onSetUseMobileData,
                 leadingContent = {
                     Icon(Icons.Default.SignalCellularAlt, contentDescription = null)
                 },
-                headlineContent = { Text(stringResource(R.string.settings_sync_while_roaming)) },
+                headlineContent = { Text(stringResource(R.string.settings_use_mobile_data)) },
                 supportingContent = {
                     Text(
-                        if (state.syncOnlyOnWifi) {
-                            stringResource(R.string.settings_no_effect_while_wi_fi)
-                        } else {
-                            stringResource(R.string.settings_allow_sync_over_a_roaming)
-                        }
+                        stringResource(
+                            if (state.useMobileData) R.string.settings_use_mobile_data_on
+                            else R.string.settings_use_mobile_data_off
+                        )
                     )
                 },
             )
             SettingsToggleItem(
-                checked = state.syncOnAppLaunch,
-                onCheckedChange = actions.onSetSyncOnAppLaunch,
-                leadingContent = { Icon(Icons.Default.PlayArrow, contentDescription = null) },
-                headlineContent = { Text(stringResource(R.string.settings_sync_on_app_launch)) },
+                checked = state.syncAttachmentsToDisk,
+                onCheckedChange = actions.onSetSyncAttachmentsToDisk,
+                leadingContent = { Icon(Icons.Default.Download, contentDescription = null) },
+                headlineContent = { Text(stringResource(R.string.settings_keep_files)) },
                 supportingContent = {
-                    Text(stringResource(R.string.settings_refresh_netbox_in_the_background))
-                },
-            )
-            SettingsToggleItem(
-                checked = state.syncOnlyWhenCharging,
-                onCheckedChange = actions.onSetSyncOnlyWhenCharging,
-                leadingContent = {
-                    Icon(Icons.Default.BatteryChargingFull, contentDescription = null)
-                },
-                headlineContent = {
-                    Text(stringResource(R.string.settings_sync_only_while_charging))
-                },
-                supportingContent = {
-                    Text(stringResource(R.string.settings_restrict_background_and_manual_sync))
-                },
-            )
-            SettingsListItem(
-                modifier = Modifier.clickable { intervalMenuExpanded = true },
-                leadingContent = { Icon(Icons.Default.Schedule, contentDescription = null) },
-                headlineContent = {
-                    Text(stringResource(R.string.settings_background_sync_interval))
-                },
-                supportingContent = {
-                    Text(
-                        stringResource(
-                            R.string.settings_check_for_changes_every_hour,
-                            state.syncIntervalHours,
-                        )
-                    )
-                },
-                trailingContent = {
-                    Box {
-                        Icon(Icons.Default.ExpandMore, contentDescription = null)
-                        DropdownMenu(
-                            expanded = intervalMenuExpanded,
-                            onDismissRequest = { intervalMenuExpanded = false },
-                        ) {
-                            SYNC_INTERVAL_HOUR_PRESETS.forEach { hours ->
-                                DropdownMenuItem(
-                                    text = {
-                                        Text(stringResource(R.string.settings_hour_s, hours))
-                                    },
-                                    leadingIcon = {
-                                        Icon(Icons.Default.Schedule, contentDescription = null)
-                                    },
-                                    onClick = {
-                                        actions.onSetSyncIntervalHours(hours)
-                                        intervalMenuExpanded = false
-                                    },
-                                )
-                            }
-                        }
-                    }
-                },
-            )
-            SettingsListItem(
-                modifier = Modifier.clickable { concurrencyMenuExpanded = true },
-                leadingContent = { Icon(Icons.Default.Speed, contentDescription = null) },
-                headlineContent = { Text(stringResource(R.string.settings_sync_concurrency)) },
-                supportingContent = {
-                    Text(
-                        stringResource(
-                            R.string.settings_endpoint_s_at_once_higher,
-                            state.syncConcurrency,
-                        )
-                    )
-                },
-                trailingContent = {
-                    Box {
-                        Icon(Icons.Default.ExpandMore, contentDescription = null)
-                        DropdownMenu(
-                            expanded = concurrencyMenuExpanded,
-                            onDismissRequest = { concurrencyMenuExpanded = false },
-                        ) {
-                            SYNC_CONCURRENCY_PRESETS.forEach { concurrency ->
-                                DropdownMenuItem(
-                                    text = { Text(concurrency.toString()) },
-                                    leadingIcon = {
-                                        Icon(Icons.Default.Speed, contentDescription = null)
-                                    },
-                                    onClick = {
-                                        actions.onSetSyncConcurrency(concurrency)
-                                        concurrencyMenuExpanded = false
-                                    },
-                                )
-                            }
-                        }
-                    }
+                    Text(stringResource(R.string.settings_keep_files_description))
                 },
             )
         }

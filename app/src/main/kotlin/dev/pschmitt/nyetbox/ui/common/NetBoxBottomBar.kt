@@ -4,7 +4,6 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.AddCircle
 import androidx.compose.material.icons.filled.Block
-import androidx.compose.material.icons.filled.CloudOff
 import androidx.compose.material.icons.filled.Dashboard
 import androidx.compose.material.icons.filled.QrCodeScanner
 import androidx.compose.material.icons.filled.Search
@@ -42,8 +41,6 @@ internal fun iconForGestureAction(action: GestureAction): ImageVector =
         GestureAction.Add -> Icons.Default.AddCircle
         GestureAction.AddSpecific -> Icons.Default.Add
         GestureAction.Sync -> Icons.Default.Sync
-        GestureAction.OfflineOn,
-        GestureAction.OfflineOff -> Icons.Default.CloudOff
         GestureAction.SwitchServer -> Icons.Default.SwapHoriz
         GestureAction.DeviceList,
         GestureAction.ListSpecific,

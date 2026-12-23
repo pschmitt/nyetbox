@@ -58,7 +58,7 @@ Managing apps declaratively with [declaroid](https://github.com/pschmitt/declaro
 - Opening a device-sticker link from any other app (share sheet, or the "Open with" chooser on
   the link itself) deep-links straight into the app
 - Background sync via WorkManager, plus manual pull-to-refresh
-- Optional Sentry crash reports, controlled in Settings and paused in offline mode
+- Optional Sentry crash reports, controlled in Settings
 - Token-only auth against the NetBox REST API - the base URL and token are stored encrypted
   on-device (`EncryptedSharedPreferences`) and never leave your device except to talk to your own
   NetBox instance (see [PRIVACY.md](PRIVACY.md))

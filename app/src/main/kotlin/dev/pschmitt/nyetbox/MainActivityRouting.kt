@@ -121,9 +121,7 @@ internal fun routeForGesture(action: GestureAction, target: GestureTarget?): Rou
                 }
             }
         GestureAction.Off,
-        GestureAction.Sync,
-        GestureAction.OfflineOn,
-        GestureAction.OfflineOff -> null
+        GestureAction.Sync -> null
     }
 
 /**

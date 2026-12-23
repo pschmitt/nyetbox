@@ -12,7 +12,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ArrowDownward
 import androidx.compose.material.icons.filled.ArrowUpward
-import androidx.compose.material.icons.filled.CloudOff
 import androidx.compose.material.icons.filled.Done
 import androidx.compose.material.icons.filled.ExpandLess
 import androidx.compose.material.icons.filled.ExpandMore
@@ -27,11 +26,9 @@ import androidx.compose.material3.Checkbox
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.ListItem
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalDrawerSheet
 import androidx.compose.material3.NavigationDrawerItem
-import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -119,7 +116,6 @@ fun Sidebar(
     val sidebarAppOrder by viewModel.sidebarAppOrder.collectAsStateWithLifecycle()
     val sidebarModelOrders by viewModel.sidebarModelOrders.collectAsStateWithLifecycle()
     val hiddenSidebarApps by viewModel.hiddenSidebarApps.collectAsStateWithLifecycle()
-    val offlineMode by viewModel.settingsRepository.offlineMode.collectAsStateWithLifecycle()
     val credentials by viewModel.settingsRepository.credentials.collectAsStateWithLifecycle()
     val objectTypeAccents by
         viewModel.settingsRepository.objectTypeAccents.collectAsStateWithLifecycle()
@@ -498,26 +494,6 @@ fun Sidebar(
                     }
                 }
             }
-            HorizontalDivider()
-            // Static (non-scrolling), like SidebarFooter below it - always visible above the
-            // footer rather than the last, easy-to-miss item in the scrolling model list.
-            ListItem(
-                leadingContent = { Icon(Icons.Default.CloudOff, contentDescription = null) },
-                headlineContent = { Text(stringResource(R.string.dashboard_offline_mode)) },
-                supportingContent = {
-                    Text(
-                        if (offlineMode) stringResource(R.string.sidebar_cached_data_only)
-                        else stringResource(R.string.sidebar_allow_network_sync)
-                    )
-                },
-                trailingContent = {
-                    Switch(
-                        checked = offlineMode,
-                        onCheckedChange = viewModel::setOfflineMode,
-                        modifier = Modifier.testTag("e2e-offline-toggle"),
-                    )
-                },
-            )
             HorizontalDivider()
             SidebarFooter(
                 appVersion = BuildConfig.VERSION_NAME,

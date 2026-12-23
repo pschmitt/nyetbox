@@ -27,6 +27,9 @@ enum class SyncTrigger(@StringRes val labelRes: Int) {
     /** An explicit "Sync now"/pull-to-refresh/"Retry" from the user. */
     Manual(R.string.sync_trigger_sync_now),
 
+    /** Photos and files that waited for an unmetered network (NBC-508). */
+    Files(R.string.sync_trigger_files),
+
     /** An incidental refresh, e.g. after an edit or a gesture shortcut. */
     Auto(R.string.sync_trigger_automatic_refresh),
 }

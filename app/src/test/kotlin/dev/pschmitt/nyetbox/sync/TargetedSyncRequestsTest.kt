@@ -57,7 +57,6 @@ class TargetedSyncRequestsTest {
                 harness.genericObjectRepository,
                 harness.deviceRepository,
                 harness.deviceTypeRepository,
-                harness.settings,
                 Json { ignoreUnknownKeys = true },
                 harness.guard,
             )

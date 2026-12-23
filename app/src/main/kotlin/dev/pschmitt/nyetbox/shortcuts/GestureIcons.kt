@@ -29,9 +29,7 @@ fun drawableResForGestureAction(action: GestureAction): Int =
         // buttons pick from) - unreachable in practice, but exhaustive for the compiler.
         GestureAction.Off,
         GestureAction.Dashboard,
-        GestureAction.Sync,
-        GestureAction.OfflineOn,
-        GestureAction.OfflineOff -> R.drawable.ic_shortcut_device_list
+        GestureAction.Sync -> R.drawable.ic_shortcut_device_list
     }
 
 /**
@@ -53,7 +51,5 @@ fun drawableResForGestureActionGlyph(action: GestureAction): Int =
         GestureAction.DetailSpecific -> R.drawable.ic_object_category
         GestureAction.Off,
         GestureAction.Dashboard,
-        GestureAction.Sync,
-        GestureAction.OfflineOn,
-        GestureAction.OfflineOff -> R.drawable.ic_object_category
+        GestureAction.Sync -> R.drawable.ic_object_category
     }

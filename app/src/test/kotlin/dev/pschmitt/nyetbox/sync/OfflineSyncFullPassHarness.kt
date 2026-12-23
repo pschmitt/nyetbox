@@ -911,6 +911,9 @@ internal class FullPassHarness(val root: File) {
     val api = PassApi(log)
     val cursorRecords = mutableListOf<Int>()
     var lockEntries = 0
+
+    /** Whether the fake network is Wi-Fi rather than mobile data. */
+    var unmetered = true
     val settings: SettingsRepository
     val files: FileDownloadRepository
     val repository: OfflineSyncRepository
@@ -987,8 +990,6 @@ internal class FullPassHarness(val root: File) {
                 TestText,
             )
         settings.setSyncAttachmentsToDisk(true)
-        // One item at a time, so "the in-flight item" is exactly one item per step.
-        settings.setSyncConcurrency(1)
         files =
             FileDownloadRepository(
                 okHttpClient = downloads,
@@ -1101,7 +1102,10 @@ internal class FullPassHarness(val root: File) {
                     },
                 syncStateDao = active(SyncStateDao::class.java) { it.syncState },
                 text = TestText,
+                networkMeter = { unmetered },
             )
+        // One item at a time, so "the in-flight item" is exactly one item per step.
+        repository.concurrency = 1
     }
 
     suspend fun seedBothServers() {

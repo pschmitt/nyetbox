@@ -3,6 +3,15 @@
 Running backlog/changelog for Nyetbox. One `## NBC-N:` entry per feature or fix,
 numbered sequentially (never reuse or renumber an id). See `AGENTS.md` for the full convention.
 
+## NBC-508: two sync switches instead of eight
+
+- [x] Sync settings are now "Use mobile data" and "Keep photos and files on this phone". Offline mode (settings, sidebar, gestures), Wi-Fi only, roaming, sync on launch, concurrency, charging and the interval are gone. Fixed instead: every 6 hours, 3 requests at once, on every launch, regardless of charging, never while roaming.
+- [x] Photos and files wait for an unmetered network. A pass on mobile data leaves them out and remembers since when (`filesDeferredSince`); a job of its own fetches them on Wi-Fi.
+- [x] Upgrade (`migrateSyncSettings`): Wi-Fi only or Offline mode turned on becomes "Use mobile data" off, so nobody starts using mobile data by updating. The choice about files carries over. Backups from before are read the same way.
+- [x] Offline mode survives in memory only, for the end-to-end journey that checks the cache without a network.
+
+Status: done, 2026-12-24 - unit tests and lint on a remote worker; the end-to-end journey was only compiled.
+
 ## NBC-507: name the object, and let a rejected change be sent again
 
 - [x] Conflicts, pending changes and rejection reports show the object's name and type instead of its API path.

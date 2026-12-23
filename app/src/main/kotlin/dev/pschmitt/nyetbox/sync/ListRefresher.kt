@@ -4,6 +4,7 @@ import dev.pschmitt.nyetbox.data.db.ActiveServerGuard
 import dev.pschmitt.nyetbox.data.repository.DeviceRepository
 import dev.pschmitt.nyetbox.data.repository.GenericObjectRepository
 import dev.pschmitt.nyetbox.data.repository.PendingEditRepository
+import dev.pschmitt.nyetbox.data.repository.SettingsRepository
 import dev.pschmitt.nyetbox.data.schema.NetBoxRef
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -16,6 +17,8 @@ enum class ListRefreshOutcome {
     Updated,
     /** This collection is deliberately not kept in the cache, see [isSyncExcluded]. */
     NotKeptOffline,
+    /** Only a metered network is available and sync may not use it. */
+    NeedsWifi,
 }
 
 /**
@@ -33,9 +36,19 @@ constructor(
     private val deviceRepository: DeviceRepository,
     private val pendingEditRepository: PendingEditRepository,
     private val serverGuard: ActiveServerGuard,
+    private val settingsRepository: SettingsRepository,
+    private val networkMeter: NetworkMeter,
 ) {
     suspend fun refresh(endpointPath: String): Result<ListRefreshOutcome> {
         if (isSyncExcluded(endpointPath)) return Result.success(ListRefreshOutcome.NotKeptOffline)
+        if (
+            !SyncNetworkPolicy.mayUseNetwork(
+                settingsRepository.useMobileData.value,
+                networkMeter.isUnmetered(),
+            )
+        ) {
+            return Result.success(ListRefreshOutcome.NeedsWifi)
+        }
         return try {
             Result.success(refreshFromServer(endpointPath))
         } catch (cancelled: CancellationException) {

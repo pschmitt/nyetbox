@@ -9,7 +9,6 @@ import dev.pschmitt.nyetbox.BuildConfig
 import dev.pschmitt.nyetbox.R
 import dev.pschmitt.nyetbox.data.repository.BackupFrequency
 import dev.pschmitt.nyetbox.data.repository.DEFAULT_SYNC_ATTACHMENTS_TO_DISK
-import dev.pschmitt.nyetbox.data.repository.DEFAULT_SYNC_INTERVAL_HOURS
 import dev.pschmitt.nyetbox.data.repository.GestureTarget
 import dev.pschmitt.nyetbox.data.repository.NavBarItem
 import dev.pschmitt.nyetbox.data.repository.PrintSettings
@@ -49,12 +48,12 @@ data class SettingsBackupSettings(
     val serverProfiles: List<ServerProfile> = emptyList(),
     val activeServerId: String? = null,
     val syncAttachmentsToDisk: Boolean = DEFAULT_SYNC_ATTACHMENTS_TO_DISK,
+    /** Null in backups from before NBC-508: derived from the next two then. */
+    val useMobileData: Boolean? = null,
+    /** Read from old backups, and still written so an older app restores the same behavior. */
     val syncOnlyOnWifi: Boolean = false,
-    val syncWhileRoaming: Boolean = true,
-    val syncOnAppLaunch: Boolean = true,
-    val syncConcurrency: Int = 3,
-    val syncOnlyWhenCharging: Boolean = false,
-    val syncIntervalHours: Int = DEFAULT_SYNC_INTERVAL_HOURS,
+    /** Only read from old backups. */
+    val offlineMode: Boolean = false,
     val changeNotificationsEnabled: Boolean = false,
     val changeNotificationFilters: Set<String> = emptySet(),
     val gestureActions: Map<String, String> = emptyMap(),
@@ -67,7 +66,6 @@ data class SettingsBackupSettings(
     val themeAccent: String = ThemeAccent.System.storageKey,
     val objectTypeAccents: Map<String, String> = emptyMap(),
     val printSettings: PrintSettings = PrintSettings(),
-    val offlineMode: Boolean = false,
     val hiddenFieldKeys: Set<String> = emptySet(),
     val pinnedModelPaths: Set<String> = emptySet(),
     val sidebarAppOrder: List<String> = emptyList(),
@@ -217,12 +215,8 @@ constructor(
                     serverProfiles = settingsRepository.serverProfilesWithTokens(),
                     activeServerId = settingsRepository.activeServerId.value,
                     syncAttachmentsToDisk = settingsRepository.syncAttachmentsToDisk.value,
-                    syncOnlyOnWifi = settingsRepository.syncOnlyOnWifi.value,
-                    syncWhileRoaming = settingsRepository.syncWhileRoaming.value,
-                    syncOnAppLaunch = settingsRepository.syncOnAppLaunch.value,
-                    syncConcurrency = settingsRepository.syncConcurrency.value,
-                    syncOnlyWhenCharging = settingsRepository.syncOnlyWhenCharging.value,
-                    syncIntervalHours = settingsRepository.syncIntervalHours.value,
+                    useMobileData = settingsRepository.useMobileData.value,
+                    syncOnlyOnWifi = !settingsRepository.useMobileData.value,
                     changeNotificationsEnabled =
                         settingsRepository.changeNotificationsEnabled.value,
                     changeNotificationFilters = settingsRepository.changeNotificationFilters.value,
@@ -243,7 +237,6 @@ constructor(
                             it.value.storageKey
                         },
                     printSettings = settingsRepository.printSettings.value,
-                    offlineMode = settingsRepository.offlineMode.value,
                     hiddenFieldKeys = settingsRepository.hiddenFieldKeys.value,
                     pinnedModelPaths = settingsRepository.pinnedModelPaths.value,
                     sidebarAppOrder = settingsRepository.sidebarAppOrder.value,

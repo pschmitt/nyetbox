@@ -3,6 +3,7 @@ package dev.pschmitt.nyetbox.data.repository
 import android.content.Context
 import android.content.SharedPreferences
 import androidx.annotation.StringRes
+import androidx.annotation.VisibleForTesting
 import dagger.hilt.android.qualifiers.ApplicationContext
 import dev.pschmitt.nyetbox.R
 import dev.pschmitt.nyetbox.data.backup.SettingsBackupSettings
@@ -38,9 +39,6 @@ internal const val DEFAULT_SYNC_ATTACHMENTS_TO_DISK = true
 
 internal fun resolveSyncAttachmentsToDisk(stored: Boolean?): Boolean =
     stored ?: DEFAULT_SYNC_ATTACHMENTS_TO_DISK
-
-/** Matches the interval periodic sync used before it became user-configurable. */
-internal const val DEFAULT_SYNC_INTERVAL_HOURS = 6
 
 data class NetBoxCredentials(val baseUrl: String, val token: String) {
     val isValid: Boolean
@@ -173,8 +171,6 @@ enum class GestureAction(val storageKey: String, @StringRes val labelRes: Int) {
     Add("add", R.string.gesture_action_add),
     AddSpecific("add_specific", R.string.gesture_action_add_specific),
     Sync("sync", R.string.gesture_action_sync),
-    OfflineOn("offline_on", R.string.gesture_action_offline_on),
-    OfflineOff("offline_off", R.string.gesture_action_offline_off),
     SwitchServer("switch_server", R.string.gesture_action_switch_server),
     DeviceList("device_list", R.string.gesture_action_device_list),
     ListSpecific("list_specific", R.string.gesture_action_list_specific),
@@ -200,7 +196,7 @@ enum class GestureAction(val storageKey: String, @StringRes val labelRes: Int) {
          */
         val navigational: List<GestureAction>
             get() = entries.filterNot {
-                it == Off || it == Sync || it == OfflineOn || it == OfflineOff
+                it == Off || it == Sync
             }
 
         /**
@@ -320,6 +316,7 @@ internal constructor(
     // the Keystore-backed store (blocking, exactly once per install); afterwards it is a flag read.
     init {
         storage.ensureMigrated()
+        migrateSyncSettings(prefs)
     }
 
     private val secretLock = Any()
@@ -457,36 +454,20 @@ internal constructor(
         )
     val syncAttachmentsToDisk: StateFlow<Boolean> = _syncAttachmentsToDisk.asStateFlow()
 
-    // Preserve the existing connected-network behavior by default; users can opt into the safer
-    // Wi-Fi-only policy when a full cache (especially attachments) should never use mobile data.
-    private val _syncOnlyOnWifi = MutableStateFlow(prefs.getBoolean(KEY_SYNC_ONLY_ON_WIFI, false))
-    val syncOnlyOnWifi: StateFlow<Boolean> = _syncOnlyOnWifi.asStateFlow()
+    // Data only: photos and files wait for an unmetered network either way (NBC-508).
+    private val _useMobileData =
+        MutableStateFlow(prefs.getBoolean(KEY_USE_MOBILE_DATA, DEFAULT_USE_MOBILE_DATA))
+    val useMobileData: StateFlow<Boolean> = _useMobileData.asStateFlow()
 
-    private val _syncWhileRoaming = MutableStateFlow(prefs.getBoolean(KEY_SYNC_WHILE_ROAMING, true))
-    val syncWhileRoaming: StateFlow<Boolean> = _syncWhileRoaming.asStateFlow()
-
-    // Preserve the existing behavior for existing installs; users can opt out when startup
-    // refreshes are undesirable on metered or otherwise constrained devices.
-    private val _syncOnAppLaunch = MutableStateFlow(prefs.getBoolean(KEY_SYNC_ON_APP_LAUNCH, true))
-    val syncOnAppLaunch: StateFlow<Boolean> = _syncOnAppLaunch.asStateFlow()
-
-    // Conservative by default: a small home-lab NetBox instance may only run a handful of
-    // application-server workers, so syncing too many endpoints at once can saturate it rather
-    // than actually finishing sooner.
-    private val _syncConcurrency =
-        MutableStateFlow(prefs.getInt(KEY_SYNC_CONCURRENCY, DEFAULT_SYNC_CONCURRENCY))
-    val syncConcurrency: StateFlow<Int> = _syncConcurrency.asStateFlow()
-
-    // Off by default, preserving existing behavior - background/manual sync already respects
-    // requiresBatteryNotLow; restricting it to only while charging is an extra opt-in for
-    // battery-sensitive devices.
-    private val _syncOnlyWhenCharging =
-        MutableStateFlow(prefs.getBoolean(KEY_SYNC_ONLY_WHEN_CHARGING, false))
-    val syncOnlyWhenCharging: StateFlow<Boolean> = _syncOnlyWhenCharging.asStateFlow()
-
-    private val _syncIntervalHours =
-        MutableStateFlow(prefs.getInt(KEY_SYNC_INTERVAL_HOURS, DEFAULT_SYNC_INTERVAL_HOURS))
-    val syncIntervalHours: StateFlow<Int> = _syncIntervalHours.asStateFlow()
+    /**
+     * Start of the oldest pass that left photos and files for later because the network was metered
+     * (0: none). What changed since then is what the next pass on Wi-Fi has to fetch.
+     */
+    var filesDeferredSince: Long
+        get() = prefs.getLong(serverScopedKey(KEY_FILES_DEFERRED_SINCE), 0L)
+        set(value) {
+            prefs.edit().putLong(serverScopedKey(KEY_FILES_DEFERRED_SINCE), value).apply()
+        }
 
     private val _changeNotificationsEnabled =
         MutableStateFlow(prefs.getBoolean(KEY_CHANGE_NOTIFICATIONS_ENABLED, false))
@@ -556,7 +537,11 @@ internal constructor(
     private val _printSettings = MutableStateFlow(loadPrintSettings())
     val printSettings: StateFlow<PrintSettings> = _printSettings.asStateFlow()
 
-    private val _offlineMode = MutableStateFlow(prefs.getBoolean(KEY_OFFLINE_MODE, false))
+    /**
+     * Pauses all network access. No longer a setting (NBC-508): it lives in memory only, for the
+     * end-to-end journey that proves the cache works without a network.
+     */
+    private val _offlineMode = MutableStateFlow(false)
     val offlineMode: StateFlow<Boolean> = _offlineMode.asStateFlow()
 
     private val _syncIssue = MutableStateFlow(loadSyncIssue())
@@ -633,40 +618,18 @@ internal constructor(
     val backupError: StateFlow<String?> = _backupError.asStateFlow()
 
     fun setSyncAttachmentsToDisk(enabled: Boolean) {
+        // Newly enabled: everything is still missing, so the next pass on Wi-Fi must not be
+        // skipped.
+        if (enabled != _syncAttachmentsToDisk.value) {
+            filesDeferredSince = if (enabled) System.currentTimeMillis() else 0L
+        }
         prefs.edit().putBoolean(KEY_SYNC_ATTACHMENTS, enabled).apply()
         _syncAttachmentsToDisk.value = enabled
     }
 
-    fun setSyncOnlyOnWifi(enabled: Boolean) {
-        prefs.edit().putBoolean(KEY_SYNC_ONLY_ON_WIFI, enabled).apply()
-        _syncOnlyOnWifi.value = enabled
-    }
-
-    fun setSyncWhileRoaming(enabled: Boolean) {
-        prefs.edit().putBoolean(KEY_SYNC_WHILE_ROAMING, enabled).apply()
-        _syncWhileRoaming.value = enabled
-    }
-
-    fun setSyncOnAppLaunch(enabled: Boolean) {
-        prefs.edit().putBoolean(KEY_SYNC_ON_APP_LAUNCH, enabled).apply()
-        _syncOnAppLaunch.value = enabled
-    }
-
-    fun setSyncConcurrency(concurrency: Int) {
-        val clamped = concurrency.coerceIn(1, 8)
-        prefs.edit().putInt(KEY_SYNC_CONCURRENCY, clamped).apply()
-        _syncConcurrency.value = clamped
-    }
-
-    fun setSyncOnlyWhenCharging(enabled: Boolean) {
-        prefs.edit().putBoolean(KEY_SYNC_ONLY_WHEN_CHARGING, enabled).apply()
-        _syncOnlyWhenCharging.value = enabled
-    }
-
-    fun setSyncIntervalHours(hours: Int) {
-        val clamped = hours.coerceIn(1, 24)
-        prefs.edit().putInt(KEY_SYNC_INTERVAL_HOURS, clamped).apply()
-        _syncIntervalHours.value = clamped
+    fun setUseMobileData(enabled: Boolean) {
+        prefs.edit().putBoolean(KEY_USE_MOBILE_DATA, enabled).apply()
+        _useMobileData.value = enabled
     }
 
     fun setChangeNotificationsEnabled(enabled: Boolean) {
@@ -809,8 +772,8 @@ internal constructor(
         _printSettings.value = normalized
     }
 
+    @VisibleForTesting
     fun setOfflineMode(enabled: Boolean) {
-        prefs.edit().putBoolean(KEY_OFFLINE_MODE, enabled).apply()
         _offlineMode.value = enabled
         if (enabled) clearSyncIssue()
     }
@@ -1284,12 +1247,7 @@ internal constructor(
         _changeNotificationsEnabled.value = false
         _changeNotificationFilters.value = setOf(ChangeNotificationFilter.All.storageKey)
         _syncAttachmentsToDisk.value = DEFAULT_SYNC_ATTACHMENTS_TO_DISK
-        _syncOnlyOnWifi.value = false
-        _syncWhileRoaming.value = true
-        _syncOnAppLaunch.value = true
-        _syncConcurrency.value = DEFAULT_SYNC_CONCURRENCY
-        _syncOnlyWhenCharging.value = false
-        _syncIntervalHours.value = DEFAULT_SYNC_INTERVAL_HOURS
+        _useMobileData.value = DEFAULT_USE_MOBILE_DATA
         _scheduledBackupEnabled.value = false
         _scheduledBackupFrequency.value = BackupFrequency.Weekly
         _scheduledBackupFolderUri.value = null
@@ -1316,12 +1274,10 @@ internal constructor(
             _credentials.value = _activeServer.value?.credentials ?: NetBoxCredentials("", "")
         }
         setSyncAttachmentsToDisk(settings.syncAttachmentsToDisk)
-        setSyncOnlyOnWifi(settings.syncOnlyOnWifi)
-        setSyncWhileRoaming(settings.syncWhileRoaming)
-        setSyncOnAppLaunch(settings.syncOnAppLaunch)
-        setSyncConcurrency(settings.syncConcurrency)
-        setSyncOnlyWhenCharging(settings.syncOnlyWhenCharging)
-        setSyncIntervalHours(settings.syncIntervalHours)
+        setUseMobileData(
+            settings.useMobileData
+                ?: useMobileDataFrom(settings.syncOnlyOnWifi, settings.offlineMode)
+        )
         setChangeNotificationsEnabled(settings.changeNotificationsEnabled)
         settings.changeNotificationFilters.forEach { key ->
             ChangeNotificationFilter.fromStorage(key)?.let { setChangeNotificationFilter(it, true) }
@@ -1346,7 +1302,6 @@ internal constructor(
             setObjectTypeAccent(path, ThemeAccent.fromStorage(accentKey))
         }
         updatePrintSettings(settings.printSettings)
-        setOfflineMode(settings.offlineMode)
         settings.hiddenFieldKeys.forEach(::addHiddenField)
         setPinnedModelPaths(settings.pinnedModelPaths)
         setSidebarAppOrder(settings.sidebarAppOrder)
@@ -1770,13 +1725,7 @@ internal constructor(
         const val KEY_SHORTCUT_ITEMS = "shortcut_items"
         const val MAX_SHORTCUT_ITEMS = 4
         const val KEY_SYNC_ATTACHMENTS = "sync_attachments_to_disk"
-        const val KEY_SYNC_ONLY_ON_WIFI = "sync_only_on_wifi"
-        const val KEY_SYNC_WHILE_ROAMING = "sync_while_roaming"
-        const val KEY_SYNC_ON_APP_LAUNCH = "sync_on_app_launch"
-        const val KEY_SYNC_CONCURRENCY = "sync_concurrency"
-        const val DEFAULT_SYNC_CONCURRENCY = 3
-        const val KEY_SYNC_ONLY_WHEN_CHARGING = "sync_only_when_charging"
-        const val KEY_SYNC_INTERVAL_HOURS = "sync_interval_hours"
+        const val KEY_FILES_DEFERRED_SINCE = "sync_files_deferred_since"
         const val KEY_LAST_FULL_SYNC_AT = "last_full_sync_at"
         const val KEY_SYNC_STATE_VERSION = "sync_state_version"
         /** Bump when a Room migration needs every profile re-synced in full (see NBC-466). */
@@ -1799,7 +1748,6 @@ internal constructor(
         const val KEY_PRINT_LONG_LABEL = "print_long_label"
         const val KEY_PRINT_COPIES = "print_copies"
         const val KEY_PRINT_QR_SIZE = "print_qr_size"
-        const val KEY_OFFLINE_MODE = "offline_mode"
         const val KEY_SYNC_ISSUE_MESSAGE = "sync_issue_message"
         const val KEY_SYNC_ISSUE_TIME = "sync_issue_time"
         const val KEY_SYNC_ISSUE_DETAILS = "sync_issue_details"

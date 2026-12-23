@@ -146,17 +146,16 @@ class NetBoxE2eTest : NetBoxJourneyTest() {
         // above, after the deep-link/reconciliation round-trips.)
         dismissKeyboard()
 
-        // Go back through the same UI and turn on Offline mode from the navigation drawer. The
-        // device list must remain available without any network refresh once this is enabled.
+        // Go back through the same UI and pause all network access (no longer a setting, NBC-508).
+        // The device list must remain available without any network refresh once this is enabled.
         composeRule.onNodeWithContentDescription("Back").performClick()
         composeRule.onNodeWithText("Home").performClick()
-        // "e2e-offline-toggle" is now a static row pinned above the sidebar footer (Sidebar.kt),
-        // outside the scrolling model-list LazyColumn, so it's always composed and visible - no
-        // scroll needed, unlike when it was the last item in that list.
         clickUntilTagAppears(destinationTag = "e2e-device-list-entry") {
             composeRule.onNodeWithContentDescription("Open navigation").performClick()
         }
-        composeRule.onNodeWithTag("e2e-offline-toggle").performClick()
+        composeRule.runOnUiThread {
+            composeRule.activity.settingsRepository.setOfflineMode(true)
+        }
         composeRule.onNodeWithTag("e2e-device-list-entry").performClick()
         waitForText("CI E2E Device", timeoutMillis = 30_000)
 

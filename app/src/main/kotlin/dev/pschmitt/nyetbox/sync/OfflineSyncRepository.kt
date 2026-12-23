@@ -2,6 +2,7 @@ package dev.pschmitt.nyetbox.sync
 
 import android.content.Context
 import androidx.annotation.StringRes
+import androidx.annotation.VisibleForTesting
 import dagger.hilt.android.qualifiers.ApplicationContext
 import dev.pschmitt.nyetbox.R
 import dev.pschmitt.nyetbox.data.db.ActiveServerChangedException
@@ -175,6 +176,12 @@ private val FULL_SYNC_INTERVAL_MILLIS = TimeUnit.HOURS.toMillis(24)
 private val SYNC_FRESHNESS_WINDOW_MILLIS = TimeUnit.MINUTES.toMillis(5)
 
 /**
+ * Endpoints or files fetched at once. Low on purpose: a small NetBox may only run a handful of
+ * workers, and saturating it doesn't finish sooner.
+ */
+internal const val SYNC_CONCURRENCY = 3
+
+/**
  * Generic-model endpoints excluded from the per-model sync loop even though
  * [dev.pschmitt.nyetbox.data.repository.DirectoryRepository] discovers them as ordinary paginated
  * collections (NBC-429). `api/core/object-changes/` has no `last_updated` field (it has `time`), so
@@ -294,6 +301,7 @@ internal constructor(
     private val serverLock: ActiveServerLock,
     private val syncStateDao: SyncStateDao,
     private val text: TextResolver,
+    private val networkMeter: NetworkMeter,
 ) {
     // `serverGuard` / `serverLock` are the `CacheDatabaseManager` and `text` is the `Context` in
     // the app; the seams let unit tests drive a pass with fakes (NBC-499).
@@ -316,6 +324,7 @@ internal constructor(
         cacheDatabaseManager: CacheDatabaseManager,
         syncStateDao: SyncStateDao,
         @ApplicationContext context: Context,
+        networkMeter: NetworkMeter,
     ) : this(
         deviceRepository,
         dashboardRepository,
@@ -335,9 +344,13 @@ internal constructor(
         cacheDatabaseManager,
         syncStateDao,
         context.textResolver(),
+        networkMeter,
     )
 
     private val json = Json { ignoreUnknownKeys = true }
+    /** Endpoints or files fetched at once; tests lower it to get a fixed order. */
+    @VisibleForTesting internal var concurrency = SYNC_CONCURRENCY
+
     private val endpointSyncer =
         EndpointSyncer(deviceRepository, genericObjectRepository, syncStateDao)
 
@@ -379,9 +392,14 @@ internal constructor(
         // of
         // this function), so the next pass always still runs - the short-circuit is only ever safe
         // to take right after a pass that refreshed all inventory.
+        // Photos and files wait for an unmetered network, whatever the rest may use (NBC-508).
+        val wantsFiles = settingsRepository.syncAttachmentsToDisk.value
+        val syncsFiles = wantsFiles && networkMeter.isUnmetered()
+        val filesDeferredSince = settingsRepository.filesDeferredSince
+        val filesDue = syncsFiles && filesDeferredSince > 0L
         if (
             shouldSkipSyncPass(
-                explicitlyRequested = forceFullSync || userRequested,
+                explicitlyRequested = forceFullSync || userRequested || filesDue,
                 now = passStartedAt,
                 lastSuccessfulSyncAt = settingsRepository.lastSuccessfulSyncAt.value,
                 hasQueuedMutations = pendingEditRepository.hasQueuedMutations(pass),
@@ -399,7 +417,16 @@ internal constructor(
         val isFullSyncPass =
             forceFullSync ||
                 (passStartedAt - settingsRepository.lastFullSyncAt > FULL_SYNC_INTERVAL_MILLIS)
-        val concurrency = settingsRepository.syncConcurrency.value
+        // Diagrams of everything that changed while files were deferred are still to be fetched,
+        // and
+        // all of them if a full pass was among the deferring ones.
+        val diagramsSince = if (filesDue) filesDeferredSince else passStartedAt
+        val allFiles =
+            isFullSyncPass || (filesDue && settingsRepository.lastFullSyncAt >= filesDeferredSince)
+        if (wantsFiles && !syncsFiles && filesDeferredSince == 0L) {
+            serverGuard.requireStillActive(pass.epoch, "sync pass")
+            settingsRepository.filesDeferredSince = passStartedAt
+        }
 
         // Inventory that could not be refreshed. File problems (see recordFileProblem) don't count:
         // one broken attachment must not make the whole cache look stale.
@@ -409,9 +436,8 @@ internal constructor(
         val permanentNotes = Collections.synchronizedList(mutableListOf<String>())
         val retryableFailure = AtomicReference<Throwable?>(null)
         var step = 0
-        var totalSteps = 8 + if (settingsRepository.syncAttachmentsToDisk.value) 2 else 0
+        var totalSteps = 8 + if (syncsFiles) 2 else 0
 
-        val syncsFiles = settingsRepository.syncAttachmentsToDisk.value
         fun plan(topology: Boolean) =
             SyncStep.entries.toSet() -
                 (if (syncsFiles) emptySet() else setOf(SyncStep.Diagrams, SyncStep.Attachments)) -
@@ -546,10 +572,7 @@ internal constructor(
 
             val models = directoryRepository.cachedModels(pass)
             val topologyAvailable = models.any { it.appKey == TopologyRepository.PLUGIN_APP_KEY }
-            totalSteps =
-                8 +
-                    (if (settingsRepository.syncAttachmentsToDisk.value) 2 else 0) +
-                    (if (topologyAvailable) 1 else 0)
+            totalSteps = 8 + (if (syncsFiles) 2 else 0) + (if (topologyAvailable) 1 else 0)
             scale.updatePlan(plan(topologyAvailable))
 
             // NBC-429: api/core/object-changes/ (and similarly-shaped endpoints) can never be
@@ -694,9 +717,22 @@ internal constructor(
             // Same opt-in as the attachment download pass below - these SVG diagrams are the same
             // kind of "extra, non-essential bytes" the user is choosing to pre-download for offline
             // use, not core object data.
-            if (settingsRepository.syncAttachmentsToDisk.value) {
+            if (syncsFiles) {
                 reportProgress(SyncStep.Diagrams, text.string(R.string.sync_step_diagrams))
                 racks.syncConcurrently(pass, concurrency) { rack ->
+                    val changedWhileDeferred =
+                        filesDue &&
+                            shouldRefreshRackData(
+                                isFullSyncPass = allFiles,
+                                rackSyncedAt = rack.syncedAt,
+                                passStartedAt = diagramsSince,
+                                changedDeviceCountInRack =
+                                    deviceRepository.countChangedInRack(
+                                        rack.id,
+                                        diagramsSince,
+                                        pass,
+                                    ),
+                            )
                     for (face in listOf(RackFace.FRONT, RackFace.REAR)) {
                         val cacheKey = rackElevationSvgCacheKey(rack.id, face)
                         // NBC-433: reuses the exact rack-changed decision NBC-432 computed above,
@@ -704,6 +740,7 @@ internal constructor(
                         // (a freshly-enabled "sync attachments to disk", or a cleared cache).
                         val needsRefresh =
                             rackDataChanged.getValue(rack.id) ||
+                                changedWhileDeferred ||
                                 !svgDiagramRepository.isCached(cacheKey, pass)
                         if (!needsRefresh) continue
                         svgDiagramRepository
@@ -740,9 +777,9 @@ internal constructor(
                         // cable's own row in NetBox) cannot have a changed trace.
                         val needsRefresh =
                             shouldRefreshCableTraceSvg(
-                                isFullSyncPass,
+                                allFiles,
                                 cable.syncedAt,
-                                passStartedAt,
+                                diagramsSince,
                             ) || !svgDiagramRepository.isCached(cacheKey, pass)
                         if (!needsRefresh) return@syncConcurrently
                         svgDiagramRepository
@@ -781,17 +818,15 @@ internal constructor(
             }
 
             val durableAttachments =
-                if (settingsRepository.syncAttachmentsToDisk.value) {
+                if (syncsFiles) {
                     val attachmentProgress =
                         reportProgress(
                             SyncStep.Attachments,
                             text.string(R.string.sync_step_downloading_attachments),
                         )
                     runCatching {
-                            syncAttachments(pass, concurrency, isFullSyncPass) {
-                                completed,
-                                total,
-                                bytes ->
+                            syncAttachments(pass, concurrency, allFiles) { completed, total, bytes
+                                ->
                                 onProgress(
                                     attachmentProgress.copy(
                                         itemKind = SyncItemKind.ImagesDocuments,
@@ -809,6 +844,10 @@ internal constructor(
                             0
                         }
                 } else 0
+            if (filesDue) {
+                serverGuard.requireStillActive(pass.epoch, "sync pass")
+                settingsRepository.filesDeferredSince = 0L
+            }
             retryableFailure.get()?.let { throw it }
             // Only a fully clean full-sync pass is trustworthy evidence that every endpoint's
             // cache now matches the server - a partial failure leaves some endpoints unreconciled,

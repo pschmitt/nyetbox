@@ -16,7 +16,7 @@ The app caches the device inventory it fetches from your NetBox instance in a lo
 disconnect in Settings or uninstall the app.
 
 The app sends crash reports to Sentry by default; turn off **Send error reports** in Settings to
-disable them. Reports are paused in offline mode. They include crash types, stack traces, app and
+disable them. They include crash types, stack traces, app and
 device diagnostics; exception messages, request data, user data, breadcrumbs and local variables are
 removed before sending. Sentry receives the network address used to submit a report and may retain
 a coarse location inferred from it; the project is configured not to store the address itself. No

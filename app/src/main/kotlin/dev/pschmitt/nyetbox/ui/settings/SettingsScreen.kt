@@ -20,7 +20,6 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.ArrowForward
 import androidx.compose.material.icons.filled.BugReport
-import androidx.compose.material.icons.filled.CloudOff
 import androidx.compose.material.icons.filled.Devices
 import androidx.compose.material.icons.filled.Palette
 import androidx.compose.material.icons.filled.Sync
@@ -72,7 +71,6 @@ fun SettingsScreen(
     onCategoryClick: (SettingsCategory) -> Unit,
     viewModel: SettingsViewModel = hiltViewModel(),
 ) {
-    val offlineMode by viewModel.settingsRepository.offlineMode.collectAsStateWithLifecycle()
     val errorReportingEnabled by viewModel.errorReporting.enabled.collectAsStateWithLifecycle()
     Scaffold(
         modifier = Modifier.testTag("e2e-settings-screen"),
@@ -102,19 +100,6 @@ fun SettingsScreen(
                 title = stringResource(R.string.settings_account_sync),
                 icon = Icons.Default.Sync,
             ) {
-                SettingsToggleItem(
-                    checked = offlineMode,
-                    onCheckedChange = viewModel::setOfflineMode,
-                    leadingContent = { Icon(Icons.Default.CloudOff, contentDescription = null) },
-                    headlineContent = { Text(stringResource(R.string.dashboard_offline_mode)) },
-                    supportingContent = {
-                        Text(
-                            if (offlineMode)
-                                stringResource(R.string.settings_network_access_is_paused)
-                            else stringResource(R.string.settings_allow_background_network_sync)
-                        )
-                    },
-                )
                 listOf(SettingsCategory.Connection, SettingsCategory.Sync, SettingsCategory.Backup)
                     .forEach { category -> SettingsCategoryRow(category, onCategoryClick) }
             }
@@ -208,17 +193,7 @@ fun SettingsCategoryScreen(
     val persistentCacheFiles by viewModel.persistentCacheFiles.collectAsStateWithLifecycle()
     val syncAttachmentsToDisk by
         viewModel.settingsRepository.syncAttachmentsToDisk.collectAsStateWithLifecycle()
-    val syncOnlyOnWifi by viewModel.settingsRepository.syncOnlyOnWifi.collectAsStateWithLifecycle()
-    val syncWhileRoaming by
-        viewModel.settingsRepository.syncWhileRoaming.collectAsStateWithLifecycle()
-    val syncOnAppLaunch by
-        viewModel.settingsRepository.syncOnAppLaunch.collectAsStateWithLifecycle()
-    val syncConcurrency by
-        viewModel.settingsRepository.syncConcurrency.collectAsStateWithLifecycle()
-    val syncOnlyWhenCharging by
-        viewModel.settingsRepository.syncOnlyWhenCharging.collectAsStateWithLifecycle()
-    val syncIntervalHours by
-        viewModel.settingsRepository.syncIntervalHours.collectAsStateWithLifecycle()
+    val useMobileData by viewModel.settingsRepository.useMobileData.collectAsStateWithLifecycle()
     val changeNotificationsEnabled by
         viewModel.settingsRepository.changeNotificationsEnabled.collectAsStateWithLifecycle()
     val changeNotificationFilters by
@@ -574,12 +549,7 @@ fun SettingsCategoryScreen(
                         persistentCacheBytes = persistentCacheBytes,
                         persistentCacheFiles = persistentCacheFiles,
                         syncAttachmentsToDisk = syncAttachmentsToDisk,
-                        syncOnlyOnWifi = syncOnlyOnWifi,
-                        syncWhileRoaming = syncWhileRoaming,
-                        syncOnAppLaunch = syncOnAppLaunch,
-                        syncConcurrency = syncConcurrency,
-                        syncOnlyWhenCharging = syncOnlyWhenCharging,
-                        syncIntervalHours = syncIntervalHours,
+                        useMobileData = useMobileData,
                         changeNotificationsEnabled = changeNotificationsEnabled,
                         changeNotificationFilters = changeNotificationFilters,
                         gestureActions = gestureActions,
@@ -662,12 +632,7 @@ fun SettingsCategoryScreen(
                         },
                         onSync = viewModel::syncNow,
                         onSetSyncAttachmentsToDisk = viewModel::setSyncAttachmentsToDisk,
-                        onSetSyncOnlyOnWifi = viewModel::setSyncOnlyOnWifi,
-                        onSetSyncWhileRoaming = viewModel::setSyncWhileRoaming,
-                        onSetSyncOnAppLaunch = viewModel::setSyncOnAppLaunch,
-                        onSetSyncConcurrency = viewModel.settingsRepository::setSyncConcurrency,
-                        onSetSyncOnlyWhenCharging = viewModel::setSyncOnlyWhenCharging,
-                        onSetSyncIntervalHours = viewModel::setSyncIntervalHours,
+                        onSetUseMobileData = viewModel::setUseMobileData,
                         onSetThemeMode = viewModel.settingsRepository::setThemeMode,
                         onSetThemeAccent = viewModel.settingsRepository::setThemeAccent,
                         onShowObjectTypeColors = { objectTypeColorsDialogVisible = true },

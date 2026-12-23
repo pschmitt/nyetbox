@@ -35,6 +35,7 @@ internal fun ListRefreshOutcome.message(): UiText =
             ListRefreshOutcome.UpToDate -> R.string.sync_result_up_to_date
             ListRefreshOutcome.Updated -> R.string.refresh_list_updated
             ListRefreshOutcome.NotKeptOffline -> R.string.refresh_list_not_kept_offline
+            ListRefreshOutcome.NeedsWifi -> R.string.refresh_list_needs_wifi
         }
     )
 

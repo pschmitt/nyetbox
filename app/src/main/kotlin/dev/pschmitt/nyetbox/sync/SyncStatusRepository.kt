@@ -35,8 +35,9 @@ constructor(
             workManager.getWorkInfosForUniqueWorkFlow(SyncScheduler.PERIODIC_WORK_NAME),
             workManager.getWorkInfosForUniqueWorkFlow(SyncScheduler.ONE_TIME_WORK_NAME),
             workManager.getWorkInfosForUniqueWorkFlow(SyncScheduler.STARTUP_WORK_NAME),
-        ) { periodic, oneTime, startup ->
-            (periodic + oneTime + startup).any { it.state == WorkInfo.State.RUNNING }
+            workManager.getWorkInfosForUniqueWorkFlow(SyncScheduler.FILES_WORK_NAME),
+        ) { periodic, oneTime, startup, files ->
+            (periodic + oneTime + startup + files).any { it.state == WorkInfo.State.RUNNING }
         }
 
     /** The latest manual sync state, including terminal success/failure for refresh feedback. */
@@ -70,9 +71,10 @@ constructor(
             combine(
                 workManager.getWorkInfosForUniqueWorkFlow(SyncScheduler.ONE_TIME_WORK_NAME),
                 workManager.getWorkInfosForUniqueWorkFlow(SyncScheduler.STARTUP_WORK_NAME),
-                ::Pair,
+                workManager.getWorkInfosForUniqueWorkFlow(SyncScheduler.FILES_WORK_NAME),
+                ::Triple,
             ),
-        ) { syncing, progress, history, periodic, (manual, startup) ->
-            buildSyncOverview(syncing, progress, history, periodic, manual, startup)
+        ) { syncing, progress, history, periodic, (manual, startup, files) ->
+            buildSyncOverview(syncing, progress, history, periodic, manual, startup, files)
         }
 }

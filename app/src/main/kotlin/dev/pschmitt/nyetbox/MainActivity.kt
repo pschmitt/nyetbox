@@ -300,8 +300,6 @@ class MainActivity : FragmentActivity() {
     ) {
         when (action) {
             GestureAction.Sync -> syncScheduler.syncNow()
-            GestureAction.OfflineOn -> settingsRepository.setOfflineMode(true)
-            GestureAction.OfflineOff -> settingsRepository.setOfflineMode(false)
             else -> routeForGesture(action, target)?.let(navController::navigate)
         }
     }

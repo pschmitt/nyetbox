@@ -30,7 +30,6 @@ import dev.pschmitt.nyetbox.sync.SyncScheduler
 import dev.pschmitt.nyetbox.sync.SyncStatusRepository
 import dev.pschmitt.nyetbox.sync.SyncTrigger
 import dev.pschmitt.nyetbox.sync.reportManualSync
-import dev.pschmitt.nyetbox.sync.shouldScheduleStartup
 import dev.pschmitt.nyetbox.ui.common.CacheSummary
 import dev.pschmitt.nyetbox.ui.common.OFFLINE_REFRESH_MESSAGE
 import javax.inject.Inject
@@ -137,10 +136,9 @@ constructor(
     // completed a sync, instead of letting every section flash its "nothing cached yet" empty
     // state during the gap between onboarding finishing and the startup sync worker actually
     // reaching WorkManager's RUNNING state (which isRefreshing alone can't cover, since it's only
-    // true once the worker has already started). `shouldScheduleStartup` mirrors exactly what
-    // SyncScheduler.scheduleStartup() itself checks, so this stays false for anyone who has sync-
-    // on-launch disabled or is in offline mode - nothing will ever run for them, so nothing should
-    // ever block them. `syncIssue != null` releases the overlay the moment a sync attempt fails,
+    // true once the worker has already started). The startup sync always runs
+    // (NBC-508), except while the network is paused - then nothing should ever block people.
+    // `syncIssue != null` releases the overlay the moment a sync attempt fails,
     // so a broken first connection surfaces the normal SyncIssueCard/retry flow instead of hanging
     // forever; DashboardScreen adds its own short hard timeout as a last-resort safety net on top.
     // It also ends as soon as the first dashboard data is cached, a few requests into the first
@@ -150,17 +148,16 @@ constructor(
         combine(
                 combine(lastSuccessfulSyncAt, syncIssue, ::Pair),
                 isRefreshing,
-                settingsRepository.syncOnAppLaunch,
                 settingsRepository.offlineMode,
                 combine(repository.observeStats(), repository.observeChangelog()) { stats, changes
                     ->
                     stats.isNotEmpty() || changes.isNotEmpty()
                 },
-            ) { (lastSync, issue), refreshing, syncOnLaunch, offline, hasCachedData ->
+            ) { (lastSync, issue), refreshing, offline, hasCachedData ->
                 shouldShowInitialSyncOverlay(
                     hasSynced = lastSync != null,
                     hasSyncIssue = issue != null,
-                    syncExpected = refreshing || shouldScheduleStartup(syncOnLaunch, offline),
+                    syncExpected = refreshing || !offline,
                     hasCachedData = hasCachedData,
                 )
             }
@@ -176,11 +173,7 @@ constructor(
                 initialValue =
                     lastSuccessfulSyncAt.value == null &&
                         syncIssue.value == null &&
-                        (isRefreshing.value ||
-                            shouldScheduleStartup(
-                                settingsRepository.syncOnAppLaunch.value,
-                                settingsRepository.offlineMode.value,
-                            )),
+                        (isRefreshing.value || !settingsRepository.offlineMode.value),
             )
 
     private val _errorMessage = MutableStateFlow<String?>(null)

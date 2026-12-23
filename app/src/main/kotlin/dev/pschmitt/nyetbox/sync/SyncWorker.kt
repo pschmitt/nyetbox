@@ -33,6 +33,8 @@ constructor(
     private val syncStatusRepository: SyncStatusRepository,
     private val syncHistoryRepository: SyncHistoryRepository,
     private val widgetUpdater: WidgetUpdater,
+    private val syncScheduler: SyncScheduler,
+    private val networkMeter: NetworkMeter,
 ) : CoroutineWorker(context, params) {
     private val trigger: SyncTrigger
         get() =
@@ -45,10 +47,21 @@ constructor(
 
     override suspend fun doWork(): Result {
         if (!settingsRepository.isConfigured) return Result.success()
-        // Offline mode is an explicit user request to pause all network activity. WorkManager may
-        // still deliver a request that was queued before the toggle, so guard here as well as in
-        // the UI entry points and network interceptor.
         if (settingsRepository.offlineMode.value) return Result.success()
+        if (
+            !SyncNetworkPolicy.mayUseNetwork(
+                settingsRepository.useMobileData.value,
+                networkMeter.isUnmetered(),
+            )
+        ) {
+            syncHistoryRepository.recordDeferred(
+                trigger,
+                applicationContext.getString(R.string.sync_policy_waiting_for_wifi),
+                serverName,
+                System.currentTimeMillis(),
+            )
+            return Result.retry()
+        }
         // Battery Saver and low battery are checked only here, when a run is about to start - never
         // as WorkManager constraints. A constraint is re-evaluated while the work runs, so a sync
         // that was already under way got cancelled the moment Battery Saver kicked in or the
@@ -159,6 +172,7 @@ constructor(
                         warnings = summary.warnings,
                     )
                     widgetUpdater.updateAll()
+                    if (settingsRepository.filesDeferredSince > 0L) syncScheduler.scheduleFiles()
                     Result.success()
                 },
                 onFailure = { error ->
