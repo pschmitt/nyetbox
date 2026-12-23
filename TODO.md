@@ -10,6 +10,12 @@ numbered sequentially (never reuse or renumber an id). See `AGENTS.md` for the f
 
 Status: done, 2026-12-24 - unit tests and lint on a remote worker.
 
+## NBC-506: browse while the first sync is still running
+
+- [x] The blocking "Setting up" overlay ends once the first dashboard data is cached, not when the whole first sync is done. The status card shows the rest.
+
+Status: done, 2026-12-24 - unit tests and lint on a remote worker.
+
 ## NBC-505: a sync progress bar that keeps moving
 
 - [x] Steps are weighted by their rough duration and long steps advance per item (`SyncProgressScale`), in the status card and the notification. The bar never goes back.

@@ -9,6 +9,23 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class DashboardSyncPresentationTest {
+    // NBC-506
+    @Test
+    fun `the first sync only blocks the dashboard until there is something to show`() {
+        fun shown(
+            hasSynced: Boolean = false,
+            hasSyncIssue: Boolean = false,
+            syncExpected: Boolean = true,
+            hasCachedData: Boolean = false,
+        ) = shouldShowInitialSyncOverlay(hasSynced, hasSyncIssue, syncExpected, hasCachedData)
+
+        assertTrue(shown())
+        assertFalse(shown(hasCachedData = true))
+        assertFalse(shown(hasSynced = true))
+        assertFalse(shown(hasSyncIssue = true))
+        assertFalse(shown(syncExpected = false))
+    }
+
     @Test
     fun `offline mode hides stale sync issue details`() {
         assertFalse(shouldShowSyncIssue(offlineMode = true))

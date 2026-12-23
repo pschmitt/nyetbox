@@ -48,6 +48,14 @@ import kotlinx.coroutines.launch
 
 data class DashboardThumbnail(val url: String)
 
+/** Whether a profile's first sync has nothing to show yet and is still expected to deliver. */
+internal fun shouldShowInitialSyncOverlay(
+    hasSynced: Boolean,
+    hasSyncIssue: Boolean,
+    syncExpected: Boolean,
+    hasCachedData: Boolean,
+): Boolean = !hasSynced && !hasSyncIssue && syncExpected && !hasCachedData
+
 @HiltViewModel
 class DashboardViewModel
 @Inject
@@ -135,17 +143,26 @@ constructor(
     // ever block them. `syncIssue != null` releases the overlay the moment a sync attempt fails,
     // so a broken first connection surfaces the normal SyncIssueCard/retry flow instead of hanging
     // forever; DashboardScreen adds its own short hard timeout as a last-resort safety net on top.
+    // It also ends as soon as the first dashboard data is cached, a few requests into the first
+    // sync (NBC-506): from then on people can browse while the rest arrives, and SyncStatusCard
+    // shows the progress.
     val showInitialSyncOverlay: StateFlow<Boolean> =
         combine(
-                lastSuccessfulSyncAt,
+                combine(lastSuccessfulSyncAt, syncIssue, ::Pair),
                 isRefreshing,
-                syncIssue,
                 settingsRepository.syncOnAppLaunch,
                 settingsRepository.offlineMode,
-            ) { lastSync, refreshing, issue, syncOnLaunch, offline ->
-                lastSync == null &&
-                    issue == null &&
-                    (refreshing || shouldScheduleStartup(syncOnLaunch, offline))
+                combine(repository.observeStats(), repository.observeChangelog()) { stats, changes
+                    ->
+                    stats.isNotEmpty() || changes.isNotEmpty()
+                },
+            ) { (lastSync, issue), refreshing, syncOnLaunch, offline, hasCachedData ->
+                shouldShowInitialSyncOverlay(
+                    hasSynced = lastSync != null,
+                    hasSyncIssue = issue != null,
+                    syncExpected = refreshing || shouldScheduleStartup(syncOnLaunch, offline),
+                    hasCachedData = hasCachedData,
+                )
             }
             .stateIn(
                 viewModelScope,

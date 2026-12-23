@@ -39,8 +39,9 @@ abstract class NetBoxJourneyTest {
     // Every journey waits out the dashboard's initial-sync overlay
     // (DashboardViewModel.showInitialSyncOverlay) the same way right after connecting: its
     // "Setting up your NetBox instance" dialog owns its own window and blocks interaction (or, for
-    // screenshots, shows stale "nothing cached yet" sections) until the first sync actually
-    // completes. The overlay's own visibility alone is a poor proxy for that: the first sync is
+    // screenshots, shows stale "nothing cached yet" sections) until the first dashboard data is
+    // cached; the rest of the first sync then continues behind the usable dashboard (NBC-506). The
+    // overlay's own visibility alone is a poor proxy for that: the first sync is
     // chunked into ~8 steps, each with its own brief isRefreshing=false gap, so waiting for the
     // overlay to merely be *absent* can return true mid-sync (confirmed: a store screenshot once
     // captured "Step 2 of 8"). Waiting for SettingsRepository's own completion marker instead
