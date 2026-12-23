@@ -35,7 +35,6 @@ import dev.pschmitt.nyetbox.data.repository.SvgDiagramRepository
 import dev.pschmitt.nyetbox.data.repository.TopologyRepository
 import dev.pschmitt.nyetbox.data.repository.cableTraceStartTarget
 import dev.pschmitt.nyetbox.data.repository.cableTraceSvgCacheKey
-import dev.pschmitt.nyetbox.data.repository.isFilterRejection
 import dev.pschmitt.nyetbox.data.repository.permanentHttpCode
 import dev.pschmitt.nyetbox.data.repository.rackElevationSvgCacheKey
 import dev.pschmitt.nyetbox.data.schema.NetBoxRef
@@ -118,7 +117,13 @@ data class SyncProgress(
      * either way.
      */
     val isFullSync: Boolean = false,
+    /** How much of the pass is done (0..1), see [SyncProgressScale]; null when only steps count. */
+    val fraction: Float? = null,
 )
+
+/** What a progress bar shows for this progress, 0..1. */
+internal fun SyncProgress.barFraction(): Float =
+    (fraction ?: (step.toFloat() / totalSteps.coerceAtLeast(1))).coerceIn(0f, 1f)
 
 internal fun SyncProgress.itemProgressText(): UiText? =
     if (itemKind != null && itemCompleted != null && itemTotal != null && itemTotal >= 0) {
@@ -223,12 +228,12 @@ internal fun shouldSkipPermanentlyFailedEndpoint(
 
 /** NBC-427: whether a new sync pass can be skipped entirely as a no-op. */
 internal fun shouldSkipSyncPass(
-    forceFullSync: Boolean,
+    explicitlyRequested: Boolean,
     now: Long,
     lastSuccessfulSyncAt: Long?,
     hasQueuedMutations: Boolean,
 ): Boolean =
-    !forceFullSync &&
+    !explicitlyRequested &&
         now - (lastSuccessfulSyncAt ?: 0L) < SYNC_FRESHNESS_WINDOW_MILLIS &&
         !hasQueuedMutations
 
@@ -333,17 +338,26 @@ internal constructor(
     )
 
     private val json = Json { ignoreUnknownKeys = true }
+    private val endpointSyncer =
+        EndpointSyncer(deviceRepository, genericObjectRepository, syncStateDao)
 
+    /**
+     * @param forceFullSync re-fetches every endpoint in full.
+     * @param userRequested the user explicitly asked for this pass (NBC-502): it is never skipped
+     *   as fresh, and a quick pass also looks for server-side deletions by comparing object counts.
+     */
     suspend fun syncAll(
         forceFullSync: Boolean = false,
+        userRequested: Boolean = false,
         onProgress: (SyncProgress) -> Unit = {},
     ): Result<OfflineSyncSummary> = serverLock.withActiveServer {
-        syncAllLocked(forceFullSync, onProgress)
+        syncAllLocked(forceFullSync, userRequested, onProgress)
     }
 
     private suspend fun syncAllLocked(
-        forceFullSync: Boolean = false,
-        onProgress: (SyncProgress) -> Unit = {},
+        forceFullSync: Boolean,
+        userRequested: Boolean,
+        onProgress: (SyncProgress) -> Unit,
     ): Result<OfflineSyncSummary> {
         // NBC-497: the pass is bound to the server that is active right now. Its outbox flush,
         // pruning, watermarks and attachment downloads use this one capture (pinned requests,
@@ -360,13 +374,14 @@ internal constructor(
         // real pass would upload. Returning here - before isFullSyncPass/runCatching/onProgress are
         // even touched - means a skipped pass emits no SyncProgress steps and, critically, does NOT
         // call recordSuccessfulSync(): only a pass that actually ran can move the freshness window
-        // forward, so frequent reopens can't compound into "never syncs again." A failed/warned
-        // pass also leaves lastSuccessfulSyncAt unset (see the bottom of this function), so the
-        // next pass always still runs - the short-circuit is only ever safe to take right after a
-        // fully clean pass.
+        // forward, so frequent reopens can't compound into "never syncs again." A pass that
+        // could not refresh some inventory also leaves lastSuccessfulSyncAt unset (see the bottom
+        // of
+        // this function), so the next pass always still runs - the short-circuit is only ever safe
+        // to take right after a pass that refreshed all inventory.
         if (
             shouldSkipSyncPass(
-                forceFullSync = forceFullSync,
+                explicitlyRequested = forceFullSync || userRequested,
                 now = passStartedAt,
                 lastSuccessfulSyncAt = settingsRepository.lastSuccessfulSyncAt.value,
                 hasQueuedMutations = pendingEditRepository.hasQueuedMutations(pass),
@@ -386,6 +401,8 @@ internal constructor(
                 (passStartedAt - settingsRepository.lastFullSyncAt > FULL_SYNC_INTERVAL_MILLIS)
         val concurrency = settingsRepository.syncConcurrency.value
 
+        // Inventory that could not be refreshed. File problems (see recordFileProblem) don't count:
+        // one broken attachment must not make the whole cache look stale.
         val failureCount = AtomicInteger(0)
         // Endpoints that answer 401/403/404 for good (NBC-463): reported as warnings, never as a
         // failed pass.
@@ -394,10 +411,23 @@ internal constructor(
         var step = 0
         var totalSteps = 8 + if (settingsRepository.syncAttachmentsToDisk.value) 2 else 0
 
-        fun reportProgress(message: String): SyncProgress {
+        val syncsFiles = settingsRepository.syncAttachmentsToDisk.value
+        fun plan(topology: Boolean) =
+            SyncStep.entries.toSet() -
+                (if (syncsFiles) emptySet() else setOf(SyncStep.Diagrams, SyncStep.Attachments)) -
+                (if (topology) emptySet() else setOf(SyncStep.Topology))
+        val scale = SyncProgressScale(plan(topology = false))
+
+        fun reportProgress(syncStep: SyncStep, message: String): SyncProgress {
             serverGuard.requireStillActive(pass.epoch, "sync pass")
             step++
-            return SyncProgress(message, step, totalSteps, isFullSync = isFullSyncPass)
+            return SyncProgress(
+                    message,
+                    step,
+                    totalSteps,
+                    isFullSync = isFullSyncPass,
+                    fraction = scale.fraction(syncStep),
+                )
                 .also(onProgress)
         }
 
@@ -413,39 +443,64 @@ internal constructor(
             if (error.isRetryableSyncFailure()) retryableFailure.compareAndSet(null, error)
         }
 
+        // An optional file (diagram, image, document) that could not be stored: reported to the
+        // user, but the pass still succeeds. The next pass retries whatever file is missing.
+        fun recordFileProblem(scope: String, error: Throwable) {
+            if (error is CancellationException || error is ActiveServerChangedException) throw error
+            syncIssueReporter.report(
+                "$scope: ${error.displayMessage(text) ?: error::class.simpleName ?: text.string(R.string.sync_failed_fallback)}"
+            )
+        }
+
         val result = runCatching {
             // Resolve queued edits before the normal cache refresh can replace their local view.
-            reportProgress(text.string(R.string.sync_step_uploading_queued_edits))
+            reportProgress(
+                SyncStep.UploadEdits,
+                text.string(R.string.sync_step_uploading_queued_edits),
+            )
             val pendingResult = pendingEditRepository.syncPending(pass)
             pendingResult.retryableFailure?.let {
                 recordFailure(text.string(R.string.sync_scope_queued_mutation), it)
             }
-            reportProgress(text.string(R.string.sync_step_dashboard))
+            reportProgress(SyncStep.Dashboard, text.string(R.string.sync_step_dashboard))
             dashboardRepository.refresh(pass).onFailure {
                 recordFailure(text.string(R.string.sync_scope_dashboard), it)
             }
-            reportProgress(text.string(R.string.sync_step_custom_fields))
+            // An incremental fetch cannot see deletions. The dashboard step just asked the server
+            // for the object count of every core model, so a pass the user asked for compares those
+            // with the cache and walks only the endpoints that disagree (NBC-502).
+            val serverCounts =
+                if (userRequested && !isFullSyncPass) {
+                    dashboardRepository.countsRefreshedSince(passStartedAt, pass)
+                } else {
+                    emptyMap()
+                }
+            reportProgress(SyncStep.CustomFields, text.string(R.string.sync_step_custom_fields))
             customFieldRepository.refresh(pass).onFailure {
                 recordFailure(text.string(R.string.sync_scope_custom_field), it)
             }
 
-            reportProgress(text.string(R.string.sync_step_devices))
-            val (deviceResult, deviceFetchWasFull) = syncDevicesIncrementally(isFullSyncPass, pass)
-            val deviceStats = deviceResult.getOrNull()
+            reportProgress(SyncStep.Devices, text.string(R.string.sync_step_devices))
+            val deviceFetch =
+                endpointSyncer.fetchDevices(
+                    isFullSyncPass,
+                    pass,
+                    serverCounts[NetBoxRef.DEVICES_ENDPOINT_PATH],
+                )
             val devices =
-                deviceStats?.upserted
+                deviceFetch.result.getOrNull()?.upserted
                     ?: run {
                         recordFailure(
                             text.string(R.string.sync_scope_device),
-                            deviceResult.exceptionOrNull()!!,
+                            deviceFetch.result.exceptionOrNull()!!,
                         )
                         0
                     }
-            if (deviceStats != null && shouldPruneAfterFetch(deviceFetchWasFull, deviceStats)) {
+            if (deviceFetch.canPrune) {
                 deviceRepository.pruneStale(passStartedAt, pass)
             }
 
-            reportProgress(text.string(R.string.sync_step_device_types))
+            reportProgress(SyncStep.DeviceTypes, text.string(R.string.sync_step_device_types))
             deviceRepository
                 .cachedDevices(pass)
                 .asSequence()
@@ -478,12 +533,15 @@ internal constructor(
                     directoryRepository.cachedModelCount(pass),
                 )
             ) {
-                reportProgress(text.string(R.string.sync_step_discovering_models))
+                reportProgress(
+                    SyncStep.Directory,
+                    text.string(R.string.sync_step_discovering_models),
+                )
                 directoryRepository.refresh(pass).onFailure {
                     recordFailure(text.string(R.string.sync_scope_directory), it)
                 }
             } else {
-                reportProgress(text.string(R.string.sync_step_cached_directory))
+                reportProgress(SyncStep.Directory, text.string(R.string.sync_step_cached_directory))
             }
 
             val models = directoryRepository.cachedModels(pass)
@@ -492,6 +550,7 @@ internal constructor(
                 8 +
                     (if (settingsRepository.syncAttachmentsToDisk.value) 2 else 0) +
                     (if (topologyAvailable) 1 else 0)
+            scale.updatePlan(plan(topologyAvailable))
 
             // NBC-429: api/core/object-changes/ (and similarly-shaped endpoints) can never be
             // synced incrementally by this loop - see SYNC_EXCLUDED_ENDPOINTS - and the dashboard
@@ -505,7 +564,10 @@ internal constructor(
             }
 
             val modelsProgress =
-                reportProgress(text.string(R.string.sync_step_models, syncableModels.size))
+                reportProgress(
+                    SyncStep.Models,
+                    text.string(R.string.sync_step_models, syncableModels.size),
+                )
             val modelsCompleted = AtomicInteger(0)
             val genericObjectsTotal = AtomicInteger(0)
             // Changed-this-pass count for cables specifically, so the topology step below
@@ -518,31 +580,41 @@ internal constructor(
             val fullySyncedEndpoints = ConcurrentHashMap.newKeySet<String>()
             val attemptedModels = AtomicInteger(0)
             val permanentlyFailedModels = AtomicInteger(0)
+            fun modelCompleted() {
+                val completed = modelsCompleted.incrementAndGet()
+                onProgress(
+                    modelsProgress.copy(
+                        itemKind = SyncItemKind.Models,
+                        itemCompleted = completed,
+                        itemTotal = syncableModels.size,
+                        fraction = scale.fraction(SyncStep.Models, completed, syncableModels.size),
+                    )
+                )
+            }
             syncableModels.syncConcurrently(pass, concurrency) { model ->
                 val priorState = syncState(pass).get(model.endpointPath)
                 if (shouldSkipPermanentlyFailedEndpoint(priorState, passStartedAt, forceFullSync)) {
                     permanentNotes +=
                         "${model.endpointPath} skipped: HTTP ${priorState?.failureCode} on its " +
                             "last attempt (retried after the next full-sync interval or a manual sync)"
-                    onProgress(
-                        modelsProgress.copy(
-                            itemKind = SyncItemKind.Models,
-                            itemCompleted = modelsCompleted.incrementAndGet(),
-                            itemTotal = syncableModels.size,
-                        )
-                    )
+                    modelCompleted()
                     return@syncConcurrently
                 }
                 attemptedModels.incrementAndGet()
-                val (syncResult, wasFullFetch) =
-                    syncModelIncrementally(model.endpointPath, isFullSyncPass, pass)
-                syncResult.fold(
+                val fetch =
+                    endpointSyncer.fetchObjects(
+                        model.endpointPath,
+                        isFullSyncPass,
+                        pass,
+                        serverCounts[model.endpointPath],
+                    )
+                fetch.result.fold(
                     onSuccess = { stats ->
                         genericObjectsTotal.addAndGet(stats.upserted)
                         if (model.endpointPath == NetBoxRef.CABLES_ENDPOINT_PATH) {
                             cablesChangedCount.addAndGet(stats.upserted)
                         }
-                        if (shouldPruneAfterFetch(wasFullFetch, stats)) {
+                        if (fetch.canPrune) {
                             fullySyncedEndpoints += model.endpointPath
                         }
                     },
@@ -567,13 +639,7 @@ internal constructor(
                         }
                     },
                 )
-                onProgress(
-                    modelsProgress.copy(
-                        itemKind = SyncItemKind.Models,
-                        itemCompleted = modelsCompleted.incrementAndGet(),
-                        itemTotal = syncableModels.size,
-                    )
-                )
+                modelCompleted()
             }
             fullySyncedEndpoints.forEach { endpointPath ->
                 genericObjectRepository.pruneStale(endpointPath, passStartedAt, pass)
@@ -590,7 +656,7 @@ internal constructor(
             }
             val genericObjects = genericObjectsTotal.get()
 
-            reportProgress(text.string(R.string.sync_step_rack_elevations))
+            reportProgress(SyncStep.RackElevations, text.string(R.string.sync_step_rack_elevations))
             val racks = genericObjectRepository.cachedObjects(NetBoxRef.RACKS_ENDPOINT_PATH, pass)
             // NBC-432: an elevation only changes when the rack itself changes or a device in it is
             // (re)placed/removed - both bump last_updated, which the incremental fetches above
@@ -629,7 +695,7 @@ internal constructor(
             // kind of "extra, non-essential bytes" the user is choosing to pre-download for offline
             // use, not core object data.
             if (settingsRepository.syncAttachmentsToDisk.value) {
-                reportProgress(text.string(R.string.sync_step_diagrams))
+                reportProgress(SyncStep.Diagrams, text.string(R.string.sync_step_diagrams))
                 racks.syncConcurrently(pass, concurrency) { rack ->
                     for (face in listOf(RackFace.FRONT, RackFace.REAR)) {
                         val cacheKey = rackElevationSvgCacheKey(rack.id, face)
@@ -647,7 +713,7 @@ internal constructor(
                                 pass,
                             )
                             .onFailure {
-                                recordFailure(
+                                recordFileProblem(
                                     text.string(
                                         R.string.sync_scope_rack_svg,
                                         rack.id,
@@ -682,7 +748,7 @@ internal constructor(
                         svgDiagramRepository
                             .refresh("$endpointPath$id/trace/?render=svg", cacheKey, pass)
                             .onFailure {
-                                recordFailure(
+                                recordFileProblem(
                                     text.string(
                                         R.string.sync_scope_cable_trace_svg,
                                         cable.id,
@@ -702,19 +768,25 @@ internal constructor(
                 val topologyInputsChanged =
                     shouldRefreshTopology(isFullSyncPass, devices, cablesChangedCount.get())
                 if (topologyInputsChanged) {
-                    reportProgress(text.string(R.string.sync_step_topology))
+                    reportProgress(SyncStep.Topology, text.string(R.string.sync_step_topology))
                     topologyRepository.refresh(pass).onFailure {
                         recordFailure(text.string(R.string.sync_scope_topology), it)
                     }
                 } else {
-                    reportProgress(text.string(R.string.sync_step_topology_unchanged))
+                    reportProgress(
+                        SyncStep.Topology,
+                        text.string(R.string.sync_step_topology_unchanged),
+                    )
                 }
             }
 
             val durableAttachments =
                 if (settingsRepository.syncAttachmentsToDisk.value) {
                     val attachmentProgress =
-                        reportProgress(text.string(R.string.sync_step_downloading_attachments))
+                        reportProgress(
+                            SyncStep.Attachments,
+                            text.string(R.string.sync_step_downloading_attachments),
+                        )
                     runCatching {
                             syncAttachments(pass, concurrency, isFullSyncPass) {
                                 completed,
@@ -726,12 +798,14 @@ internal constructor(
                                         itemCompleted = completed,
                                         itemTotal = total,
                                         bytesDownloaded = bytes,
+                                        fraction =
+                                            scale.fraction(SyncStep.Attachments, completed, total),
                                     )
                                 )
                             }
                         }
                         .getOrElse {
-                            recordFailure(text.string(R.string.sync_scope_attachment), it)
+                            recordFileProblem(text.string(R.string.sync_scope_attachment), it)
                             0
                         }
                 } else 0
@@ -772,23 +846,25 @@ internal constructor(
             ?.let {
                 return Result.failure(it)
             }
-        when {
-            result.isFailure ->
-                settingsRepository.recordSyncIssue(
-                    buildString {
-                        append(
-                            result.exceptionOrNull()?.displayMessage(text)
-                                ?: text.string(R.string.sync_failed_message)
-                        )
-                        if (warnings.isNotEmpty()) {
-                            append("\n")
-                            append(warnings.joinToString("\n"))
-                        }
+        if (result.isFailure) {
+            settingsRepository.recordSyncIssue(
+                buildString {
+                    append(
+                        result.exceptionOrNull()?.displayMessage(text)
+                            ?: text.string(R.string.sync_failed_message)
+                    )
+                    if (warnings.isNotEmpty()) {
+                        append("\n")
+                        append(warnings.joinToString("\n"))
                     }
-                )
-            warnings.isNotEmpty() -> settingsRepository.recordSyncIssue(warnings.joinToString("\n"))
-            else -> {
-                settingsRepository.clearSyncIssue()
+                }
+            )
+        } else {
+            if (warnings.isEmpty()) settingsRepository.clearSyncIssue()
+            else settingsRepository.recordSyncIssue(warnings.joinToString("\n"))
+            // Warnings stay visible, but only inventory that could not be refreshed keeps the
+            // pass from counting as a successful sync (NBC-502).
+            if (failureCount.get() == 0) {
                 settingsRepository.recordSuccessfulSync()
                 settingsRepository.recordSyncSummary(
                     LastSyncSummary(
@@ -822,57 +898,6 @@ internal constructor(
     private fun Throwable.isRetryableSyncFailure(): Boolean =
         generateSequence(this) { it.cause }
             .any { cause -> cause is IOException || cause is HttpException && cause.code() >= 500 }
-
-    /**
-     * Fetches only devices changed since this endpoint's stored watermark (NBC-462), unless
-     * [isFullSyncPass] or there's no watermark yet (never synced before). Falls back to one full,
-     * unfiltered fetch only when the server rejected the filter itself (HTTP 400/422 - a small
-     * number of NetBox deployments/proxies may not support `last_updated__gte`); a timeout or a 5xx
-     * is a real failure and is returned as such (NBC-464). Returns whether the fetch that actually
-     * succeeded was a full one, i.e. whether pruning is even a candidate (see
-     * [shouldPruneAfterFetch]).
-     */
-    private suspend fun syncDevicesIncrementally(
-        isFullSyncPass: Boolean,
-        pass: ActiveServerToken,
-    ): Pair<Result<ListSyncStats>, Boolean> {
-        val startedAt = System.currentTimeMillis()
-        val watermark =
-            if (isFullSyncPass) null
-            else syncState(pass).get(SyncStateEntity.DEVICES_KEY)?.watermark
-        var result = deviceRepository.syncAllWithStats(lastUpdatedGte = watermark, server = pass)
-        var wasFullFetch = watermark == null
-        if (watermark != null && result.exceptionOrNull()?.isFilterRejection() == true) {
-            result = deviceRepository.syncAllWithStats(server = pass)
-            wasFullFetch = true
-        }
-        if (result.getOrNull()?.isComplete == true) {
-            syncState(pass).recordSuccess(SyncStateEntity.DEVICES_KEY, watermarkFor(startedAt))
-        }
-        return result to wasFullFetch
-    }
-
-    /** Same incremental/fallback/prune-eligibility contract as [syncDevicesIncrementally]. */
-    private suspend fun syncModelIncrementally(
-        endpointPath: String,
-        isFullSyncPass: Boolean,
-        pass: ActiveServerToken,
-    ): Pair<Result<ListSyncStats>, Boolean> {
-        val startedAt = System.currentTimeMillis()
-        val watermark = if (isFullSyncPass) null else syncState(pass).get(endpointPath)?.watermark
-        val filters = watermark?.let { mapOf("last_updated__gte" to it) } ?: emptyMap()
-        var result =
-            genericObjectRepository.syncAllWithStats(endpointPath, filters = filters, server = pass)
-        var wasFullFetch = watermark == null
-        if (watermark != null && result.exceptionOrNull()?.isFilterRejection() == true) {
-            result = genericObjectRepository.syncAllWithStats(endpointPath, server = pass)
-            wasFullFetch = true
-        }
-        if (result.getOrNull()?.isComplete == true) {
-            syncState(pass).recordSuccess(endpointPath, watermarkFor(startedAt))
-        }
-        return result to wasFullFetch
-    }
 
     /**
      * Runs [action] over every item with at most [concurrency] running at once. The endpoints this

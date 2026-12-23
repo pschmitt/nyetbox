@@ -63,6 +63,7 @@ fun DeviceListScreen(
     // "active" in the row instead of the literal "status:active" (mirrors GlobalSearchScreen).
     val highlightQuery = remember(query) { parseGlobalSearchQuery(query).networkQuery }
     val isRefreshing by viewModel.isRefreshing.collectAsStateWithLifecycle()
+    val isRefreshingList by viewModel.isRefreshingList.collectAsStateWithLifecycle()
     val errorMessage by viewModel.errorMessage.collectAsStateWithLifecycle()
     val snackbarHostState = remember { SnackbarHostState() }
     val listState = rememberLazyListState()
@@ -110,6 +111,7 @@ fun DeviceListScreen(
             searchPlaceholder = stringResource(R.string.device_list_search_devices),
             onRefresh = viewModel::refresh,
             isRefreshing = isRefreshing,
+            isRefreshingList = isRefreshingList,
             loadingText = stringResource(R.string.device_list_loading_devices),
             emptyText = stringResource(R.string.device_list_no_devices_cached_yet_pull),
             createContentDescription = stringResource(R.string.device_list_create_device),

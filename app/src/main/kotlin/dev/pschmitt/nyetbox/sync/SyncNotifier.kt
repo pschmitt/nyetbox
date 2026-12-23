@@ -21,6 +21,7 @@ import dev.pschmitt.nyetbox.data.repository.ChangeNotificationEvent
 import dev.pschmitt.nyetbox.data.repository.ReconciliationSummary
 import javax.inject.Inject
 import javax.inject.Singleton
+import kotlin.math.roundToInt
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -325,8 +326,8 @@ class SyncNotifier @Inject constructor(@ApplicationContext private val context: 
             )
             .apply {
                 setProgress(
-                    progress.totalSteps.coerceAtLeast(1),
-                    progress.step.coerceIn(0, progress.totalSteps.coerceAtLeast(1)),
+                    PROGRESS_BAR_MAX,
+                    (progress.barFraction() * PROGRESS_BAR_MAX).roundToInt(),
                     false,
                 )
                 setSubText(progress.notificationSubText().resolve(context))
@@ -340,6 +341,7 @@ class SyncNotifier @Inject constructor(@ApplicationContext private val context: 
         const val CHANNEL_ID = "background_sync_silent"
         const val EXTRA_RECONCILIATION_SUMMARY = "extra_reconciliation_summary"
         private const val LEGACY_CHANNEL_ID = "background_sync"
+        private const val PROGRESS_BAR_MAX = 100
         private const val NOTIFICATION_ID = 1001
         private const val RECONCILIATION_NOTIFICATION_ID = 1002
         private const val CHANGE_NOTIFICATION_ID = 1003

@@ -24,6 +24,7 @@ import javax.inject.Inject
 import javax.inject.Singleton
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
@@ -107,6 +108,18 @@ constructor(
         objectChangeDao.observeForTarget(endpointPath, id)
 
     fun observeStats(): Flow<List<DashboardStatEntity>> = statDao.observeAll()
+
+    /** Server-side object count by endpoint, for the counts fetched at or after [cutoff]. */
+    suspend fun countsRefreshedSince(
+        cutoff: Long,
+        server: ActiveServerToken = serverGuard.capture(),
+    ): Map<String, Int> =
+        server
+            .dao(CacheDaos::dashboardStatDao, statDao)
+            .observeAll()
+            .first()
+            .filter { it.syncedAt >= cutoff }
+            .associate { it.endpointPath to it.count }
 
     fun observeNews(): Flow<List<NewsItemEntity>> = newsRepository.observeLatest()
 

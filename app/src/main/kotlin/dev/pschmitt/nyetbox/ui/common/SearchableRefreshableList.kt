@@ -45,6 +45,7 @@ fun <T> SearchableRefreshableList(
     searchPlaceholder: String,
     onRefresh: () -> Unit,
     isRefreshing: Boolean,
+    isRefreshingList: Boolean,
     loadingText: String,
     emptyText: String,
     createContentDescription: String,
@@ -57,8 +58,8 @@ fun <T> SearchableRefreshableList(
 ) {
     Box(modifier.fillMaxSize()) {
         SuppressiblePullToRefreshBox(
-            // Keep the gesture active, but don't duplicate the global sync progress indicator.
-            isRefreshing = false,
+            // Only this list's own refresh: a sync pass already has a global progress indicator.
+            isRefreshing = isRefreshingList,
             onRefresh = onRefresh,
             modifier = Modifier.fillMaxSize(),
         ) {

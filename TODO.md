@@ -10,6 +10,12 @@ numbered sequentially (never reuse or renumber an id). See `AGENTS.md` for the f
 
 Status: done, 2026-12-24 - unit tests and lint on a remote worker.
 
+## NBC-505: a sync progress bar that keeps moving
+
+- [x] Steps are weighted by their rough duration and long steps advance per item (`SyncProgressScale`), in the status card and the notification. The bar never goes back.
+
+Status: done, 2026-12-24 - unit tests and lint on a remote worker.
+
 ## NBC-504: pull-to-refresh on an object without a request per child
 
 - [x] `TargetedSyncEngine` reuses the JSON of a child listing (also for the typed device table) instead of requesting every listed child again. A cached child missing from the listing is still requested, so a deleted or moved one is noticed.
@@ -21,6 +27,16 @@ Status: done, 2026-12-24 - unit tests and lint on a remote worker.
 
 - [x] After an online create or edit only that object's typed copy is refreshed (`EditedObjectRefresher`); NetBox's answer is already in the cache.
 - [x] Queued creates, edits and deletes are uploaded by their own small job (`OutboxFlushWorker`) as soon as the network allows.
+
+Status: done, 2026-12-24 - unit tests and lint on a remote worker.
+
+## NBC-502: refreshes that are quick, honest and always answer
+
+- [x] Dashboard pull and "Retry" run a quick check (`syncNow(force = true)`), not a full pass. NBC-451's purpose stays covered: the check is never skipped as fresh (`userRequested`), and it still finds server-side deletions by comparing the object counts the dashboard step just fetched with the cache; only an endpoint that disagrees is walked in full and pruned. "Sync now" in the sync settings and diagnostics stays a full pass, as does the daily one.
+- [x] The dashboard always reports how the requested sync ended, or that it waits for a connection (`ManualSyncFeedback.kt`).
+- [x] A list's pull refreshes that list (`ListRefresher`) and says "Already up to date", "List updated" or the error. Before, it asked for a whole pass that was silently skipped within five minutes of the last one.
+- [x] A file that cannot be stored (diagram, image, document) is still reported, but no longer keeps the pass from counting as successful. Inventory failures do.
+- [x] `EndpointSyncer` holds the incremental fetch for the pass and the lists.
 
 Status: done, 2026-12-24 - unit tests and lint on a remote worker.
 

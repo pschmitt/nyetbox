@@ -60,6 +60,7 @@ fun GenericListScreen(
     // "active" in the row instead of the literal "status:active" (mirrors GlobalSearchScreen).
     val highlightQuery = remember(query) { parseGlobalSearchQuery(query).networkQuery }
     val isRefreshing by viewModel.isRefreshing.collectAsStateWithLifecycle()
+    val isRefreshingList by viewModel.isRefreshingList.collectAsStateWithLifecycle()
     val errorMessage by viewModel.errorMessage.collectAsStateWithLifecycle()
     val snackbarHostState = remember { SnackbarHostState() }
 
@@ -101,6 +102,7 @@ fun GenericListScreen(
                 stringResource(R.string.generic_search, viewModel.route.label.lowercase()),
             onRefresh = viewModel::refresh,
             isRefreshing = isRefreshing,
+            isRefreshingList = isRefreshingList,
             loadingText = stringResource(R.string.dashboard_loading),
             emptyText = stringResource(R.string.generic_nothing_cached_yet_pull_to),
             createContentDescription =

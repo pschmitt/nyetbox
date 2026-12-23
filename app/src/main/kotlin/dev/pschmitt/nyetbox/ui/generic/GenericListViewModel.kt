@@ -7,14 +7,17 @@ import androidx.lifecycle.viewModelScope
 import androidx.navigation.toRoute
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
+import dev.pschmitt.nyetbox.R
 import dev.pschmitt.nyetbox.data.db.NetBoxObjectEntity
 import dev.pschmitt.nyetbox.data.repository.GenericObjectRepository
 import dev.pschmitt.nyetbox.data.repository.SettingsRepository
 import dev.pschmitt.nyetbox.data.schema.AssetTagState
 import dev.pschmitt.nyetbox.data.schema.assetTagStateFromRawJson
-import dev.pschmitt.nyetbox.sync.SyncScheduler
+import dev.pschmitt.nyetbox.sync.ListRefresher
 import dev.pschmitt.nyetbox.sync.SyncStatusRepository
 import dev.pschmitt.nyetbox.ui.common.OFFLINE_REFRESH_MESSAGE
+import dev.pschmitt.nyetbox.ui.common.displayMessage
+import dev.pschmitt.nyetbox.ui.common.message
 import dev.pschmitt.nyetbox.ui.navigation.Route
 import javax.inject.Inject
 import kotlinx.coroutines.Dispatchers
@@ -24,11 +27,13 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.debounce
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.launch
 
 /** A list row together with its asset-tag state, decoded off the main thread (NBC-483). */
 data class GenericListRow(val entity: NetBoxObjectEntity, val assetTag: AssetTagState) {
@@ -54,7 +59,7 @@ constructor(
     savedStateHandle: SavedStateHandle,
     private val repository: GenericObjectRepository,
     private val settingsRepository: SettingsRepository,
-    private val syncScheduler: SyncScheduler,
+    private val listRefresher: ListRefresher,
     syncStatusRepository: SyncStatusRepository,
 ) : ViewModel() {
 
@@ -68,12 +73,17 @@ constructor(
     private val _query = MutableStateFlow("")
     val query: StateFlow<String> = _query.asStateFlow()
 
+    private val _isRefreshingList = MutableStateFlow(false)
+
+    /** This list's own pull-to-refresh is running. */
+    val isRefreshingList: StateFlow<Boolean> = _isRefreshingList.asStateFlow()
+
+    /** Anything that may still fill this list is running: its own refresh or a sync pass. */
     val isRefreshing: StateFlow<Boolean> =
-        syncStatusRepository.isSyncing.stateIn(
-            viewModelScope,
-            SharingStarted.WhileSubscribed(5000),
-            false,
-        )
+        combine(syncStatusRepository.isSyncing, _isRefreshingList) { syncing, list ->
+                syncing || list
+            }
+            .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), false)
 
     private val _errorMessage = MutableStateFlow<String?>(null)
     val errorMessage: StateFlow<String?> = _errorMessage.asStateFlow()
@@ -119,7 +129,24 @@ constructor(
             _errorMessage.value = OFFLINE_REFRESH_MESSAGE.resolve(context)
             return
         }
-        syncScheduler.syncNow()
+        if (_isRefreshingList.value) return
+        viewModelScope.launch {
+            _isRefreshingList.value = true
+            try {
+                _errorMessage.value =
+                    listRefresher
+                        .refresh(route.endpointPath)
+                        .fold(
+                            onSuccess = { it.message().resolve(context) },
+                            onFailure = {
+                                it.displayMessage(context)
+                                    ?: context.getString(R.string.refresh_toast_sync_failed)
+                            },
+                        )
+            } finally {
+                _isRefreshingList.value = false
+            }
+        }
     }
 
     fun errorShown() {

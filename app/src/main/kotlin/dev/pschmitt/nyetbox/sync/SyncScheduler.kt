@@ -48,20 +48,22 @@ constructor(
 
     /**
      * @param forceFullSync Skips incremental (`last_updated`-filtered) fetching for this run and
-     *   fully re-fetches every endpoint instead. The explicit Settings "Sync now" button and the
-     *   dashboard pull-to-refresh gesture pass `true`; the many other callers of this function
-     *   (post-CRUD refreshes, gesture shortcuts, and other incidental refreshes) stay incremental.
-     * @param force Replaces any already-queued manual sync instead of keeping it, and tells
-     *   [SyncWorker] to attempt the sync immediately even while Android's Battery Saver is on
-     *   (which would otherwise defer it). A prior request can be sitting unstarted for a long
-     *   time - blocked on constraints, backing off after a failure, deferred by the OS's
-     *   app-standby job throttling, or waiting out Battery Saver - and `KEEP`/the Battery Saver
-     *   check would then make a fresh tap on "Sync now" a silent no-op. The explicit "Sync
-     *   now"/"Retry" buttons pass `true` so the user's tap always wins; incidental callers stay
-     *   `false` so a routine post-CRUD refresh doesn't cancel and restart a user-initiated sync
-     *   already in flight, and so the ordinary background/auto-sync path keeps deferring to Battery
-     *   Saver like it should. A forced request still never replaces a manual sync that is already
-     *   *running*: REPLACE would cancel it mid-pass (NBC-454) only to start the same work over.
+     *   fully re-fetches every endpoint instead. The explicit "Sync now" buttons in the sync
+     *   settings and diagnostics pass `true`; everything else stays incremental, including the
+     *   dashboard pull-to-refresh, which is a quick check (NBC-502).
+     * @param force The user explicitly asked for this sync: the pass is never skipped because the
+     *   cache is still fresh (see [OfflineSyncRepository.syncAll]). Replaces any already-queued
+     *   manual sync instead of keeping it, and tells [SyncWorker] to attempt the sync immediately
+     *   even while Android's Battery Saver is on (which would otherwise defer it). A prior request
+     *   can be sitting unstarted for a long time - blocked on constraints, backing off after a
+     *   failure, deferred by the OS's app-standby job throttling, or waiting out Battery Saver -
+     *   and `KEEP`/the Battery Saver check would then make a fresh tap on "Sync now" a silent
+     *   no-op. The explicit "Sync now"/"Retry" buttons and the dashboard pull pass `true` so the
+     *   user's tap always wins; incidental callers stay `false` so a routine refresh doesn't cancel
+     *   and restart a user-initiated sync already in flight, and so the ordinary
+     *   background/auto-sync path keeps deferring to Battery Saver like it should. A forced request
+     *   still never replaces a manual sync that is already *running*: REPLACE would cancel it
+     *   mid-pass (NBC-454) only to start the same work over.
      */
     fun syncNow(forceFullSync: Boolean = false, force: Boolean = false) {
         val request =

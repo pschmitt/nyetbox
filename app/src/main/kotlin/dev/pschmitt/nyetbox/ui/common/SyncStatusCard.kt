@@ -28,6 +28,7 @@ import androidx.compose.ui.unit.dp
 import dev.pschmitt.nyetbox.R
 import dev.pschmitt.nyetbox.sync.SyncOverview
 import dev.pschmitt.nyetbox.sync.SyncProgress
+import dev.pschmitt.nyetbox.sync.barFraction
 import dev.pschmitt.nyetbox.sync.notificationSubText
 import dev.pschmitt.nyetbox.ui.sync.compactLine
 import dev.pschmitt.nyetbox.ui.sync.detailLines
@@ -95,9 +96,7 @@ fun SyncStatusCard(
                     )
                     Spacer(Modifier.height(6.dp))
                     LinearProgressIndicator(
-                        progress = {
-                            progress.step.toFloat() / progress.totalSteps.coerceAtLeast(1)
-                        },
+                        progress = { progress.barFraction() },
                         // Capped so it reads as a compact gauge rather than a full-width rule.
                         modifier = Modifier.widthIn(max = 240.dp).fillMaxWidth(),
                     )

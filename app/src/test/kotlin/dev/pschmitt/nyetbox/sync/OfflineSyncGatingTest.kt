@@ -14,7 +14,7 @@ class OfflineSyncGatingTest {
     fun `skips a fresh pass with no queued mutations`() {
         assertTrue(
             shouldSkipSyncPass(
-                forceFullSync = false,
+                explicitlyRequested = false,
                 now = 1_000_000L,
                 lastSuccessfulSyncAt = 1_000_000L - (fiveMinutes - 1),
                 hasQueuedMutations = false,
@@ -22,12 +22,12 @@ class OfflineSyncGatingTest {
         )
     }
 
-    // NBC-451: the explicit dashboard pull uses the same full-sync request as Settings' Sync now.
+    // NBC-451/NBC-502: the dashboard pull (a quick check) and "Sync now" (a full pass).
     @Test
-    fun `never skips an explicitly requested full sync regardless of freshness`() {
+    fun `never skips an explicitly requested sync regardless of freshness`() {
         assertFalse(
             shouldSkipSyncPass(
-                forceFullSync = true,
+                explicitlyRequested = true,
                 now = 1_000_000L,
                 lastSuccessfulSyncAt = 1_000_000L,
                 hasQueuedMutations = false,
@@ -39,7 +39,7 @@ class OfflineSyncGatingTest {
     fun `never skips while a local edit is still queued`() {
         assertFalse(
             shouldSkipSyncPass(
-                forceFullSync = false,
+                explicitlyRequested = false,
                 now = 1_000_000L,
                 lastSuccessfulSyncAt = 1_000_000L,
                 hasQueuedMutations = true,
@@ -51,7 +51,7 @@ class OfflineSyncGatingTest {
     fun `does not skip once the freshness window has elapsed`() {
         assertFalse(
             shouldSkipSyncPass(
-                forceFullSync = false,
+                explicitlyRequested = false,
                 now = 1_000_000L,
                 lastSuccessfulSyncAt = 1_000_000L - fiveMinutes,
                 hasQueuedMutations = false,
@@ -63,7 +63,7 @@ class OfflineSyncGatingTest {
     fun `does not skip when there is no prior successful sync`() {
         assertFalse(
             shouldSkipSyncPass(
-                forceFullSync = false,
+                explicitlyRequested = false,
                 now = 1_000_000L,
                 lastSuccessfulSyncAt = null,
                 hasQueuedMutations = false,

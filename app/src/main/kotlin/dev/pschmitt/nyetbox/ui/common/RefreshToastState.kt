@@ -1,6 +1,7 @@
 package dev.pschmitt.nyetbox.ui.common
 
 import dev.pschmitt.nyetbox.R
+import dev.pschmitt.nyetbox.sync.ListRefreshOutcome
 
 internal val REFRESH_QUEUED_TOAST = UiText.Resource(R.string.refresh_toast_sync_queued)
 
@@ -26,5 +27,15 @@ internal fun targetedSyncToast(primarySucceeded: Boolean, failureCount: Int): Ui
                 listOf(failureCount),
             )
     }
+
+/** The message shown when a list's own pull-to-refresh ended (NBC-502). */
+internal fun ListRefreshOutcome.message(): UiText =
+    UiText.Resource(
+        when (this) {
+            ListRefreshOutcome.UpToDate -> R.string.sync_result_up_to_date
+            ListRefreshOutcome.Updated -> R.string.refresh_list_updated
+            ListRefreshOutcome.NotKeptOffline -> R.string.refresh_list_not_kept_offline
+        }
+    )
 
 internal val OFFLINE_REFRESH_MESSAGE = UiText.Resource(R.string.refresh_offline_showing_cached)

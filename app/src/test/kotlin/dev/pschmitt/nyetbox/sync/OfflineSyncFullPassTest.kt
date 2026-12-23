@@ -4,6 +4,7 @@ import dev.pschmitt.nyetbox.data.db.ActiveServerChangedException
 import dev.pschmitt.nyetbox.data.db.PendingEditEntity
 import dev.pschmitt.nyetbox.data.schema.NetBoxEndpointCatalog
 import java.io.File
+import java.io.IOException
 import java.nio.file.Files
 import java.util.concurrent.atomic.AtomicBoolean
 import kotlinx.coroutines.test.runTest
@@ -196,6 +197,36 @@ internal class OfflineSyncFullPassTest {
         // Devices (2) plus the generic objects of racks, cables and sites (5).
         assertEquals(7, summary.itemsRefreshed)
         assertTrue(harness.settings.lastFullSyncAt > 0L)
+    }
+
+    // NBC-502: one missing file must not keep the sync from ever counting as done.
+    @Test
+    fun `a file that cannot be downloaded is reported but the pass still succeeds`() = runTest {
+        val harness = FullPassHarness(root)
+        harness.seedBothServers()
+        harness.log.onCall = { if (it.kind == "download") throw IOException("no such file") }
+
+        val summary = harness.runPass().getOrThrow()
+
+        assertTrue(summary.warnings.isNotEmpty())
+        assertNotNull(harness.settings.syncIssue.value)
+        assertNotNull(harness.settings.lastSuccessfulSyncAt.value)
+        assertTrue(harness.settings.lastFullSyncAt > 0L)
+    }
+
+    @Test
+    fun `inventory that cannot be refreshed still keeps the pass from succeeding`() = runTest {
+        val harness = FullPassHarness(root)
+        harness.seedBothServers()
+        harness.log.onCall = {
+            if (it.url == RACKS_PATH && it.query["limit"] == "200") error("racks are broken")
+        }
+
+        harness.runPass()
+
+        assertNotNull(harness.settings.syncIssue.value)
+        assertNull(harness.settings.lastSuccessfulSyncAt.value)
+        assertEquals(0L, harness.settings.lastFullSyncAt)
     }
 
     @Test

@@ -1,8 +1,10 @@
 package dev.pschmitt.nyetbox.ui.dashboard
 
+import android.content.Context
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
+import dagger.hilt.android.qualifiers.ApplicationContext
 import dev.pschmitt.nyetbox.data.db.BookmarkEntity
 import dev.pschmitt.nyetbox.data.db.CacheDatabaseManager
 import dev.pschmitt.nyetbox.data.db.DashboardStatEntity
@@ -20,14 +22,20 @@ import dev.pschmitt.nyetbox.data.repository.GlobalSearchRepository
 import dev.pschmitt.nyetbox.data.repository.PendingEditRepository
 import dev.pschmitt.nyetbox.data.repository.RecentVisitRepository
 import dev.pschmitt.nyetbox.data.repository.SettingsRepository
+import dev.pschmitt.nyetbox.sync.SyncHistoryRepository
 import dev.pschmitt.nyetbox.sync.SyncOverview
 import dev.pschmitt.nyetbox.sync.SyncProgress
+import dev.pschmitt.nyetbox.sync.SyncRunOutcome
 import dev.pschmitt.nyetbox.sync.SyncScheduler
 import dev.pschmitt.nyetbox.sync.SyncStatusRepository
+import dev.pschmitt.nyetbox.sync.SyncTrigger
+import dev.pschmitt.nyetbox.sync.reportManualSync
 import dev.pschmitt.nyetbox.sync.shouldScheduleStartup
 import dev.pschmitt.nyetbox.ui.common.CacheSummary
+import dev.pschmitt.nyetbox.ui.common.OFFLINE_REFRESH_MESSAGE
 import javax.inject.Inject
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -44,6 +52,7 @@ data class DashboardThumbnail(val url: String)
 class DashboardViewModel
 @Inject
 constructor(
+    @ApplicationContext private val context: Context,
     private val repository: DashboardRepository,
     private val deviceRepository: DeviceRepository,
     private val genericObjectRepository: GenericObjectRepository,
@@ -53,6 +62,7 @@ constructor(
     private val settingsRepository: SettingsRepository,
     private val syncScheduler: SyncScheduler,
     syncStatusRepository: SyncStatusRepository,
+    private val syncHistoryRepository: SyncHistoryRepository,
     private val cacheDatabaseManager: CacheDatabaseManager,
     private val fileDownloadRepository: FileDownloadRepository,
 ) : ViewModel() {
@@ -211,17 +221,40 @@ constructor(
             .observeQueuedMutationCount()
             .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), 0)
 
+    private var refreshFeedback: Job? = null
+
+    /**
+     * A quick check the user asked for (NBC-502): never skipped as fresh, and it still notices
+     * objects deleted on the server (the purpose of NBC-451) by comparing object counts. Its result
+     * is always shown. The full pass stays available as "Sync now" in the sync settings and
+     * diagnostics.
+     */
     fun refresh() {
-        if (!offlineMode.value) syncScheduler.syncNow(forceFullSync = true, force = true)
+        if (offlineMode.value) {
+            _errorMessage.value = OFFLINE_REFRESH_MESSAGE.resolve(context)
+            return
+        }
+        val requestedAt = System.currentTimeMillis()
+        val runningAtRequest =
+            syncHistoryRepository.runs.value
+                .firstOrNull {
+                    it.trigger == SyncTrigger.Manual && it.outcome == SyncRunOutcome.Running
+                }
+                ?.id
+        syncScheduler.syncNow(force = true)
+        refreshFeedback?.cancel()
+        refreshFeedback = viewModelScope.launch {
+            reportManualSync(syncHistoryRepository.runs, requestedAt, runningAtRequest) {
+                _errorMessage.value = it.resolve(context)
+            }
+        }
     }
 
     fun errorShown() {
         _errorMessage.value = null
     }
 
-    fun retrySync() {
-        if (!offlineMode.value) syncScheduler.syncNow(forceFullSync = true, force = true)
-    }
+    fun retrySync() = refresh()
 
     fun setDashboardSectionOrder(order: List<String>) {
         settingsRepository.setDashboardSectionOrder(order)
