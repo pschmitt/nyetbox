@@ -83,6 +83,7 @@ import kotlinx.coroutines.flow.flowOf
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.addJsonObject
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
@@ -151,6 +152,9 @@ internal fun queuedDeviceEdit(): PendingEditEntity {
  * Small fixture data; every request is recorded with its pin in the [CallLog].
  */
 internal class PassApi(private val log: CallLog) : GenericNetBoxApi, NetBoxApi, TopologyApi {
+    /** Extra objects by endpoint for tests outside the full pass; they win over the fixtures. */
+    val extraObjects = mutableMapOf<String, List<JsonObject>>()
+
     private fun json(vararg entries: Pair<String, Any>): JsonObject = buildJsonObject {
         entries.forEach { (key, value) ->
             when (value) {
@@ -304,7 +308,12 @@ internal class PassApi(private val log: CallLog) : GenericNetBoxApi, NetBoxApi, 
                     ),
             )
         }
-        val all = fixtures[url] ?: return PagedResponseDto(count = 3)
+        val changedSince = query["last_updated__gte"]
+        val all =
+            (extraObjects[url] ?: fixtures[url] ?: return PagedResponseDto(count = 3)).filter {
+                changedSince == null ||
+                    (it["last_updated"] as JsonPrimitive).content >= changedSince
+            }
         val limit = query["limit"]?.toIntOrNull() ?: Int.MAX_VALUE
         val offset = query["offset"]?.toIntOrNull() ?: 0
         return PagedResponseDto(count = all.size, results = all.drop(offset).take(limit))
@@ -312,6 +321,13 @@ internal class PassApi(private val log: CallLog) : GenericNetBoxApi, NetBoxApi, 
 
     override suspend fun getObject(url: String, server: ServerPin?): JsonObject {
         record("getObject", url, server)
+        extraObjects.forEach { (path, objects) ->
+            objects
+                .firstOrNull { "$path${it["id"]}/" == url }
+                ?.let {
+                    return it
+                }
+        }
         check(url == DEVICES_PATH + "1/") { "Unexpected getObject: $url" }
         return deviceServerJson
     }
@@ -365,7 +381,10 @@ internal class PassApi(private val log: CallLog) : GenericNetBoxApi, NetBoxApi, 
         return PagedResponseDto(count = devices.size, results = devices)
     }
 
-    override suspend fun getDevice(id: Int, server: ServerPin?): DeviceDto = error("unused")
+    override suspend fun getDevice(id: Int, server: ServerPin?): DeviceDto {
+        record("getDevice", "$DEVICES_PATH$id/", server)
+        return DeviceDto(id = id, url = "$NB$DEVICES_PATH$id/", display = "dev$id", name = "dev$id")
+    }
 
     override suspend fun getDeviceType(id: Int, server: ServerPin?): DeviceTypeDto {
         record("getDeviceType", "api/dcim/device-types/$id/", server)
@@ -451,7 +470,8 @@ internal class MemObjectDao : NetBoxObjectDao {
     override suspend fun getByRelatedObjectId(
         endpointPath: String,
         relatedObjectId: Int,
-    ): List<NetBoxObjectEntity> = emptyList()
+    ): List<NetBoxObjectEntity> =
+        getAll(endpointPath).filter { it.relatedObjectId == relatedObjectId }
 
     override fun observeById(endpointPath: String, id: Int): Flow<NetBoxObjectEntity?> =
         flowOf(rows[endpointPath to id])
@@ -498,7 +518,8 @@ internal class MemObjectDao : NetBoxObjectDao {
 
     override fun observeFingerprints(): Flow<List<ObjectFingerprintRow>> = flowOf(emptyList())
 
-    override suspend fun stamps(endpointPath: String): List<ObjectStamp> = emptyList()
+    override suspend fun stamps(endpointPath: String): List<ObjectStamp> =
+        getAll(endpointPath).map { ObjectStamp(it.id, it.syncedAt) }
 
     override suspend fun getByIds(endpointPath: String, ids: List<Int>): List<NetBoxObjectEntity> =
         emptyList()
@@ -887,6 +908,7 @@ internal class FullPassHarness(val root: File) {
     val sideB = ServerSide()
     val guard = SwitchableServerGuard(sideA, a)
     val log = CallLog()
+    val api = PassApi(log)
     val cursorRecords = mutableListOf<Int>()
     var lockEntries = 0
     val settings: SettingsRepository
@@ -930,7 +952,6 @@ internal class FullPassHarness(val root: File) {
 
     init {
         val reporter = SyncIssueReporter()
-        val api = PassApi(log)
         val offline =
             OkHttpClient.Builder().addInterceptor { throw IOException("no network") }.build()
         val downloads =
@@ -963,6 +984,7 @@ internal class FullPassHarness(val root: File) {
                     legacyStoreExists = { false },
                     isMainThread = { true },
                 ),
+                TestText,
             )
         settings.setSyncAttachmentsToDisk(true)
         // One item at a time, so "the in-flight item" is exactly one item per step.

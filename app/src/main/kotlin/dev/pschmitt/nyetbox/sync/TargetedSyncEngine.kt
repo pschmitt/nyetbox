@@ -1,5 +1,6 @@
 package dev.pschmitt.nyetbox.sync
 
+import dev.pschmitt.nyetbox.data.api.dto.DeviceDto
 import dev.pschmitt.nyetbox.data.db.ActiveServerGuard
 import dev.pschmitt.nyetbox.data.db.NoActiveServerGuard
 import dev.pschmitt.nyetbox.data.repository.DeviceRepository
@@ -14,6 +15,7 @@ import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withPermit
+import kotlinx.serialization.SerializationException
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
@@ -24,7 +26,16 @@ import kotlinx.serialization.json.intOrNull
 import timber.log.Timber
 
 /** One (endpoint, id) node in a [TargetedSyncEngine] traversal. */
-internal data class SyncNode(val endpointPath: String, val id: Int, val expandReverse: Boolean)
+internal data class SyncNode(
+    val endpointPath: String,
+    val id: Int,
+    val expandReverse: Boolean,
+    /**
+     * The object's JSON when the parent's child listing already returned it (NBC-504): the node is
+     * then only walked, not requested again.
+     */
+    val fetchedJson: String? = null,
+)
 
 /**
  * A parent -> children relation not discoverable from an object's own JSON (unlike a forward
@@ -177,8 +188,9 @@ constructor(
 
     private suspend fun processNode(node: SyncNode): NodeOutcome {
         val objectJson =
-            refreshAndDecode(node.endpointPath, node.id).getOrNull()
-                ?: return NodeOutcome(succeeded = false, discovered = emptyList())
+            (node.fetchedJson?.let { decodeFetched(node, it) }
+                    ?: refreshAndDecode(node.endpointPath, node.id))
+                .getOrNull() ?: return NodeOutcome(succeeded = false, discovered = emptyList())
 
         val discovered =
             forwardReferences(objectJson)
@@ -188,14 +200,26 @@ constructor(
         if (node.expandReverse) {
             REVERSE_RELATIONS[node.endpointPath]?.forEach { relation ->
                 genericObjectRepository
-                    .syncAllAndFetchIds(
+                    .syncAllAndFetchChildren(
                         relation.childEndpointPath,
                         relation.filterQueryParam,
                         node.id,
                         relation.relationKey,
                     )
-                    .onSuccess { ids ->
-                        ids.forEach { id ->
+                    .onSuccess { children ->
+                        children.fresh.forEach { child ->
+                            discovered.add(
+                                SyncNode(
+                                    relation.childEndpointPath,
+                                    child.id,
+                                    expandReverse = true,
+                                    fetchedJson = child.json,
+                                )
+                            )
+                        }
+                        // Not in the listing any more: ask for each one, which removes it from the
+                        // cache when it was deleted, or updates it when it moved.
+                        children.unconfirmedIds.forEach { id ->
                             discovered.add(
                                 SyncNode(relation.childEndpointPath, id, expandReverse = true)
                             )
@@ -214,6 +238,24 @@ constructor(
         }
         return NodeOutcome(succeeded = true, discovered = discovered)
     }
+
+    /**
+     * The JSON of a child its parent's listing already wrote to the generic cache. A device is also
+     * stored in the typed table from the same JSON; if that fails, null makes the caller request
+     * the device the usual way.
+     */
+    private suspend fun decodeFetched(node: SyncNode, raw: String): Result<JsonObject>? =
+        try {
+            if (node.endpointPath == NetBoxRef.DEVICES_ENDPOINT_PATH) {
+                deviceRepository.cacheFetchedDevice(
+                    json.decodeFromString(DeviceDto.serializer(), raw)
+                )
+            }
+            Result.success(json.decodeFromString(JsonObject.serializer(), raw))
+        } catch (error: SerializationException) {
+            Timber.w(error, "Couldn't reuse the listed %s%d", node.endpointPath, node.id)
+            null
+        }
 
     /**
      * Refreshes [endpointPath]#[id] and returns its JSON for [forwardReferences] to walk.

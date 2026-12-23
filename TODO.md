@@ -3,6 +3,13 @@
 Running backlog/changelog for Nyetbox. One `## NBC-N:` entry per feature or fix,
 numbered sequentially (never reuse or renumber an id). See `AGENTS.md` for the full convention.
 
+## NBC-504: pull-to-refresh on an object without a request per child
+
+- [x] `TargetedSyncEngine` reuses the JSON of a child listing (also for the typed device table) instead of requesting every listed child again. A cached child missing from the listing is still requested, so a deleted or moved one is noticed.
+- [x] The full-pass harness resolves strings, relations and sync stamps, and its fake API honours `last_updated__gte`.
+
+Status: done, 2026-12-24 - unit tests and lint on a remote worker.
+
 ## NBC-501: measure topology pinch-zoom frame times on a device
 
 - [x] `baselineprofile/.../TopologyPinchFrames.kt`: opt-in UiAutomator test (self-instrumenting

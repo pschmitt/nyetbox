@@ -9,6 +9,7 @@ import dev.pschmitt.nyetbox.data.backup.SettingsBackupSettings
 import dev.pschmitt.nyetbox.data.schema.NetBoxEndpointCatalog
 import dev.pschmitt.nyetbox.data.schema.NetBoxRef
 import dev.pschmitt.nyetbox.data.topology.TopologyPosition
+import dev.pschmitt.nyetbox.ui.common.TextResolver
 import dev.pschmitt.nyetbox.ui.common.displayMessage
 import dev.pschmitt.nyetbox.ui.common.textResolver
 import java.util.UUID
@@ -304,8 +305,9 @@ enum class ThemeAccent(val storageKey: String, @StringRes val labelRes: Int) {
 @Singleton
 class SettingsRepository
 internal constructor(
-    private val context: Context,
+    context: Context,
     private val storage: SettingsStorage,
+    private val text: TextResolver = context.textResolver(),
 ) {
     @Inject
     constructor(
@@ -815,18 +817,16 @@ internal constructor(
 
     fun recordSyncIssue(error: Throwable) {
         recordSyncIssue(
-            error.displayMessage(context)?.takeIf { it.isNotBlank() }
+            error.displayMessage(text)?.takeIf { it.isNotBlank() }
                 ?: error::class.simpleName?.takeIf { it.isNotBlank() }
-                ?: context.getString(R.string.settings_repo_sync_failed)
+                ?: text.string(R.string.settings_repo_sync_failed)
         )
     }
 
     fun recordSyncIssue(message: String) {
         val issue =
             SyncIssue(
-                message =
-                    summarizeSyncIssueMessage(message, context.textResolver())
-                        .take(MAX_SYNC_MESSAGE_LENGTH),
+                message = summarizeSyncIssueMessage(message, text).take(MAX_SYNC_MESSAGE_LENGTH),
                 occurredAt = System.currentTimeMillis(),
                 details = message.take(MAX_SYNC_DETAILS_LENGTH),
             )
@@ -1036,7 +1036,7 @@ internal constructor(
     fun recordBackupError(message: String) {
         val brief =
             message.trim().takeIf { it.isNotBlank() }
-                ?: context.getString(R.string.settings_repo_backup_failed)
+                ?: text.string(R.string.settings_repo_backup_failed)
         prefs.edit().putString(KEY_BACKUP_ERROR, brief).apply()
         _backupError.value = brief
     }
@@ -1491,7 +1491,7 @@ internal constructor(
                 } else null
         return if (message != null && occurredAt > 0L) {
             SyncIssue(
-                summarizeSyncIssueMessage(message, context.textResolver()),
+                summarizeSyncIssueMessage(message, text),
                 occurredAt,
                 details ?: message,
             )

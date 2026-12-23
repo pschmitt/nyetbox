@@ -88,6 +88,16 @@ constructor(
         }
     }
 
+    /** Stores a device some other request already returned; pending local changes win. */
+    suspend fun cacheFetchedDevice(
+        device: DeviceDto,
+        server: ActiveServerToken = serverGuard.capture(),
+    ) {
+        dropIfClosed("cache of device ${device.id}") {
+            server.dao(CacheDaos::deviceDao, dao).upsertRespectingPending(device.toEntity())
+        }
+    }
+
     /**
      * Resolves a scanner asset-tag payload from Room first, then performs a narrow best-effort API
      * search.
@@ -161,6 +171,14 @@ constructor(
     }
 
     suspend fun cachedDeviceCount(): Int = dao.count()
+
+    /** See [GenericObjectRepository.cachedServerSideCount]. */
+    suspend fun cachedServerSideCount(server: ActiveServerToken = serverGuard.capture()): Int {
+        val target = server.dao(CacheDaos::deviceDao, dao)
+        val ids = target.getAll().mapTo(HashSet()) { it.id }
+        ids += target.pendingDeviceIds()
+        return ids.count { it > 0 }
+    }
 
     fun observeCount(): Flow<Int> = dao.observeCount()
 

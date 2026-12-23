@@ -116,6 +116,13 @@ data class CreateFieldDefinition(
     val helpText: String? = null,
 )
 
+/** See [GenericObjectRepository.syncAllAndFetchChildren]. */
+data class SyncedChildren(
+    val fresh: List<NetBoxObjectEntity>,
+    /** Deleted or moved on the server, or shadowed by a pending local change. */
+    val unconfirmedIds: List<Int>,
+)
+
 @Singleton
 class GenericObjectRepository
 @Inject
@@ -296,30 +303,42 @@ constructor(
     /**
      * Syncs [endpointPath] filtered to [filterQueryParam]=[filterValue] (a real, live-verified
      * NetBox API filter param - see
-     * [TargetedSyncEngine][dev.pschmitt.nyetbox.sync.TargetedSyncEngine]), then returns just the
-     * ids of the rows that actually belong to that parent, for the caller to recurse into. Uses the
-     * precomputed [NetBoxObjectDao.getByRelatedObjectId] index when [relationKey] matches
+     * [TargetedSyncEngine][dev.pschmitt.nyetbox.sync.TargetedSyncEngine]), then returns the rows
+     * that actually belong to that parent, for the caller to recurse into: [SyncedChildren.fresh]
+     * were just written from the server's answer and need no request of their own (NBC-504);
+     * [SyncedChildren.unconfirmedIds] are cached but were not in that answer. Uses the precomputed
+     * [NetBoxObjectDao.getByRelatedObjectId] index when [relationKey] matches
      * [precomputedRelationKeyFor] for this endpoint (today only `rack` on devices), else falls back
      * to a full-endpoint scan - same shape [observeObjects] already uses reactively, just as a
      * one-shot suspend read over the small set [syncAll] just wrote. [matchesRelation] is always
      * re-applied on top regardless of which candidate set was used, since the precomputed column is
      * only ever a narrowing index, never the correctness authority.
      */
-    suspend fun syncAllAndFetchIds(
+    suspend fun syncAllAndFetchChildren(
         endpointPath: String,
         filterQueryParam: String,
         filterValue: Int,
         relationKey: String,
-    ): Result<List<Int>> =
-        syncAll(endpointPath, filters = mapOf(filterQueryParam to filterValue.toString())).map {
-            val candidates =
-                if (precomputedRelationKeyFor(endpointPath) == relationKey) {
-                    dao.getByRelatedObjectId(endpointPath, filterValue)
-                } else {
-                    dao.getAll(endpointPath)
-                }
-            candidates.filter { it.matchesRelation(json, relationKey, filterValue) }.map { it.id }
-        }
+    ): Result<SyncedChildren> {
+        val startedAt = System.currentTimeMillis()
+        return syncAll(
+                endpointPath,
+                filters = mapOf(filterQueryParam to filterValue.toString()),
+            )
+            .map {
+                val candidates =
+                    if (precomputedRelationKeyFor(endpointPath) == relationKey) {
+                        dao.getByRelatedObjectId(endpointPath, filterValue)
+                    } else {
+                        dao.getAll(endpointPath)
+                    }
+                val (fresh, unconfirmed) =
+                    candidates
+                        .filter { it.matchesRelation(json, relationKey, filterValue) }
+                        .partition { it.syncedAt >= startedAt }
+                SyncedChildren(fresh, unconfirmed.map { it.id })
+            }
+    }
 
     /** See [NetBoxObjectDao.pruneStale]. Call only after a full sync of this endpoint succeeds. */
     suspend fun pruneStale(
@@ -332,6 +351,28 @@ constructor(
     }
 
     suspend fun cachedCount(endpointPath: String): Int = dao.count(endpointPath)
+
+    /** How many objects [endpointPath] has on the server right now (one tiny request). */
+    suspend fun fetchCount(
+        endpointPath: String,
+        server: ActiveServerToken = serverGuard.capture(),
+    ): Result<Int> = runCatching {
+        api.listObjects(endpointPath, mapOf("limit" to "1"), server = server.server).count
+    }
+
+    /**
+     * How many objects of [endpointPath] the cache believes exist on the server: a queued local
+     * create does not yet, an object hidden by a queued delete still does.
+     */
+    suspend fun cachedServerSideCount(
+        endpointPath: String,
+        server: ActiveServerToken = serverGuard.capture(),
+    ): Int {
+        val target = server.dao(CacheDaos::netBoxObjectDao, dao)
+        val ids = target.stamps(endpointPath).mapTo(HashSet()) { it.id }
+        ids += target.pendingIds(endpointPath)
+        return ids.count { it > 0 }
+    }
 
     suspend fun cachedObjects(
         endpointPath: String,
