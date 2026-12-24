@@ -9,7 +9,6 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.Login
@@ -47,7 +46,6 @@ import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontStyle
-import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.text.style.TextAlign
@@ -63,6 +61,9 @@ import dev.pschmitt.nyetbox.data.api.NAMED_API_TOKEN_PREFIX
 import dev.pschmitt.nyetbox.data.api.composeNamedApiToken
 import dev.pschmitt.nyetbox.data.api.parseNamedApiToken
 import dev.pschmitt.nyetbox.scanner.NetBoxTarget
+import dev.pschmitt.nyetbox.ui.common.ServerUrlKeyboard
+import dev.pschmitt.nyetbox.ui.common.TokenKeyboard
+import dev.pschmitt.nyetbox.ui.common.TokenNameKeyboard
 import dev.pschmitt.nyetbox.ui.common.centeredMaxWidth
 
 private enum class TokenEntryMode {
@@ -257,7 +258,7 @@ fun OnboardingScreen(
                     Text(stringResource(R.string.onboarding_https_netbox_example_com))
                 },
                 singleLine = true,
-                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri),
+                keyboardOptions = ServerUrlKeyboard,
                 trailingIcon = {
                     IconButton(
                         onClick = {
@@ -326,6 +327,7 @@ fun OnboardingScreen(
                     placeholder = { Text(stringResource(R.string.onboarding_home_phone)) },
                     leadingIcon = { Icon(Icons.Default.Key, contentDescription = null) },
                     singleLine = true,
+                    keyboardOptions = TokenNameKeyboard,
                     modifier = Modifier.fillMaxWidth(),
                 )
                 Spacer(Modifier.height(10.dp))
@@ -338,6 +340,7 @@ fun OnboardingScreen(
                     },
                     leadingIcon = { Icon(Icons.Default.Key, contentDescription = null) },
                     singleLine = true,
+                    keyboardOptions = TokenKeyboard,
                     visualTransformation =
                         if (tokenVisible) VisualTransformation.None
                         else PasswordVisualTransformation(),
@@ -379,6 +382,7 @@ fun OnboardingScreen(
                     },
                     leadingIcon = { Icon(Icons.Default.Key, contentDescription = null) },
                     singleLine = true,
+                    keyboardOptions = TokenKeyboard,
                     visualTransformation =
                         if (tokenVisible) VisualTransformation.None
                         else PasswordVisualTransformation(),

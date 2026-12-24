@@ -24,6 +24,8 @@ import dev.pschmitt.nyetbox.data.repository.ChangeNotificationFilter
 import dev.pschmitt.nyetbox.data.repository.ServerProfile
 import dev.pschmitt.nyetbox.data.repository.ThemeAccent
 import dev.pschmitt.nyetbox.data.repository.normalizeHiddenFieldPreferenceKey
+import dev.pschmitt.nyetbox.ui.common.ServerUrlKeyboard
+import dev.pschmitt.nyetbox.ui.common.TokenKeyboard
 import dev.pschmitt.nyetbox.ui.common.visualColorForEndpointPath
 import dev.pschmitt.nyetbox.ui.directory.AppIcons
 
@@ -184,6 +186,7 @@ internal fun EditServerDialog(
                 onValueChange = { text = it },
                 label = { Text(stringResource(R.string.onboarding_netbox_url)) },
                 singleLine = true,
+                keyboardOptions = ServerUrlKeyboard,
                 enabled = !isUpdating,
                 modifier = Modifier.fillMaxWidth(),
             )
@@ -274,6 +277,7 @@ internal fun ServerProfilesDialog(
                         label = { Text(stringResource(R.string.onboarding_netbox_url)) },
                         leadingIcon = { Icon(Icons.Default.Dns, contentDescription = null) },
                         singleLine = true,
+                        keyboardOptions = ServerUrlKeyboard,
                         modifier = Modifier.fillMaxWidth(),
                     )
                     Spacer(Modifier.height(8.dp))
@@ -291,6 +295,7 @@ internal fun ServerProfilesDialog(
                         label = { Text(stringResource(R.string.settings_api_token)) },
                         leadingIcon = { Icon(Icons.Default.Key, contentDescription = null) },
                         singleLine = true,
+                        keyboardOptions = TokenKeyboard,
                         visualTransformation = PasswordVisualTransformation(),
                         modifier = Modifier.fillMaxWidth(),
                     )

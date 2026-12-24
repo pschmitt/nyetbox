@@ -1,5 +1,6 @@
 package dev.pschmitt.nyetbox
 
+import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.isDisplayed
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithContentDescription
@@ -33,7 +34,24 @@ abstract class NetBoxJourneyTest {
 
     protected fun typeOnboardingCredentials(baseUrl: String, token: String) {
         composeRule.onNodeWithTag("e2e-onboarding-url").performTextInput(baseUrl)
-        composeRule.onNodeWithTag("e2e-onboarding-token").performTextInput(token)
+        typeToken(token)
+    }
+
+    /**
+     * Types [token] and checks that the field holds exactly that (NBC-511): a run was once refused
+     * with a 403 right after Connect, and this tells a mangled input from a server at fault. The
+     * failure describes the difference without printing either value.
+     */
+    protected fun typeToken(token: String) {
+        val field = composeRule.onNodeWithTag("e2e-onboarding-token")
+        field.performTextInput(token)
+        val held = field.fetchSemanticsNode().config[SemanticsProperties.InputText].text
+        if (held != token) {
+            throw AssertionError(
+                "The token field does not hold what was typed: ${held.length} characters instead " +
+                    "of ${token.length}, same except for case: ${held.equals(token, true)}"
+            )
+        }
     }
 
     // Every journey waits out the dashboard's initial-sync overlay

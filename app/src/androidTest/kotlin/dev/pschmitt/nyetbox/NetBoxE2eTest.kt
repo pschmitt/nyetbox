@@ -44,7 +44,7 @@ class NetBoxE2eTest : NetBoxJourneyTest() {
         captureE2eScreenshot("01-invalid-token")
 
         composeRule.onNodeWithTag("e2e-onboarding-token").performTextClearance()
-        composeRule.onNodeWithTag("e2e-onboarding-token").performTextInput(validToken)
+        typeToken(validToken)
         // clickConnectAndWaitForDashboard also waits out the "Setting up your NetBox instance"
         // dialog (DashboardViewModel.showInitialSyncOverlay) - nothing below clicks through that
         // dialog's own window before it clears on its own, but wait it out explicitly anyway so
