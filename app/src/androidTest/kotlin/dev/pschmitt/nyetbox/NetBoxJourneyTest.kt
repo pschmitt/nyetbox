@@ -1,6 +1,8 @@
 package dev.pschmitt.nyetbox
 
+import android.os.SystemClock
 import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.test.SemanticsNodeInteraction
 import androidx.compose.ui.test.isDisplayed
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithContentDescription
@@ -9,7 +11,10 @@ import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextInput
+import androidx.core.view.ViewCompat
+import androidx.core.view.WindowInsetsCompat
 import androidx.test.espresso.Espresso.onView
 import androidx.test.espresso.action.ViewActions.closeSoftKeyboard
 import androidx.test.espresso.matcher.ViewMatchers.isRoot
@@ -26,6 +31,10 @@ import org.junit.Rule
  * distinct journey, assertions, and screenshot capture; only the plumbing lives here.
  */
 abstract class NetBoxJourneyTest {
+    private companion object {
+        /** How the debug build's HTTP logging starts the line of a request. */
+        const val REQUEST_SENT_MARKER = "--> GET "
+    }
 
     @get:Rule val composeRule = createAndroidComposeRule<MainActivity>()
 
@@ -81,21 +90,7 @@ abstract class NetBoxJourneyTest {
     // real OS-level step outside Compose's own idling/recomposition machinery. A short fixed
     // settle delay after the tag reads absent buys margin against exactly that gap.
     protected fun clickConnectAndWaitForDashboard() {
-        val device = UiDevice.getInstance(InstrumentationRegistry.getInstrumentation())
-        device.executeShellCommand("logcat -c")
-        logDiagnostic("logcat cleared, clicking Connect")
-        composeRule.onNodeWithText("Connect").performClick()
-        // typeOnboardingCredentials leaves the token field focused, which raises the on-screen
-        // keyboard - confirmed still up in a real dashboard store screenshot once the overlay race
-        // above was otherwise fixed (it was there all along, just hidden behind the overlay's own
-        // full-screen dialog in every prior failing capture). dismissKeyboard() only talks to the
-        // InputMethodManager, unlike a raw back-press: confirmed on a real CI run that
-        // device.pressBack() here navigated tenInch/sevenInch all the way out to the launcher home
-        // screen instead - the IME apparently wasn't actually showing yet at this exact point on
-        // those form factors (onboarding validation completes fast enough there to have already
-        // dropped focus), so the back event fell through to real back-stack navigation instead of
-        // being consumed by the (absent) IME.
-        dismissKeyboard()
+        tapConnect()
         waitForText("Dashboard", timeoutMillis = 45_000)
         logDiagnostic("Dashboard text visible")
         waitForLogcatMarker(E2E_SYNC_COMPLETE_MARKER, timeoutMillis = 90_000)
@@ -104,6 +99,53 @@ abstract class NetBoxJourneyTest {
         logDiagnostic("overlay tag confirmed absent")
         Thread.sleep(1_000)
         logDiagnostic("post-overlay settle delay elapsed")
+    }
+
+    /**
+     * Taps Connect once the layout stands still, and checks that the tap started a request.
+     *
+     * Typing the token opens the keyboard, which moves the button. Two runs lost the tap: NetBox
+     * never saw a second request, and the only trace was a timeout on the dashboard 45 s later.
+     */
+    protected fun tapConnect() {
+        dismissKeyboard()
+        composeRule.waitUntil(10_000) { !isKeyboardVisible() }
+        val button = composeRule.onNodeWithText("Connect")
+        button.performScrollTo()
+        waitUntilSettled(button)
+        UiDevice.getInstance(InstrumentationRegistry.getInstrumentation())
+            .executeShellCommand("logcat -c")
+        logDiagnostic("logcat cleared, clicking Connect")
+        button.performClick()
+        try {
+            waitForLogcatMarker(REQUEST_SENT_MARKER, timeoutMillis = 10_000)
+        } catch (missing: IllegalStateException) {
+            throw AssertionError("Tapping Connect did not start a connection attempt", missing)
+        }
+    }
+
+    private fun isKeyboardVisible(): Boolean {
+        var visible = false
+        composeRule.activityRule.scenario.onActivity { activity ->
+            visible =
+                ViewCompat.getRootWindowInsets(activity.window.decorView)
+                    ?.isVisible(WindowInsetsCompat.Type.ime()) == true
+        }
+        return visible
+    }
+
+    /** Waits until [node] has kept its place for half a second. */
+    private fun waitUntilSettled(node: SemanticsNodeInteraction) {
+        var bounds = node.fetchSemanticsNode().boundsInWindow
+        var since = SystemClock.uptimeMillis()
+        composeRule.waitUntil(10_000) {
+            val now = node.fetchSemanticsNode().boundsInWindow
+            if (now != bounds) {
+                bounds = now
+                since = SystemClock.uptimeMillis()
+            }
+            SystemClock.uptimeMillis() - since >= 500
+        }
     }
 
     // Closes the on-screen keyboard without risking real back-navigation. A raw

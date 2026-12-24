@@ -39,7 +39,7 @@ class NetBoxE2eTest : NetBoxJourneyTest() {
     @Test
     fun onboardingSyncSearchAndOfflineCache() {
         typeOnboardingCredentials(baseUrl, "invalid-e2e-token")
-        composeRule.onNodeWithText("Connect").performClick()
+        tapConnect()
         waitForText("NetBox rejected this API token", timeoutMillis = 30_000)
         captureE2eScreenshot("01-invalid-token")
 
