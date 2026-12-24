@@ -76,7 +76,7 @@ fun SyncStatusCard(
                 CircularProgressIndicator(modifier = Modifier.size(24.dp), strokeWidth = 2.dp)
             } else {
                 Icon(
-                    overview.headlineIcon(),
+                    overview.headlineIcon(lastSuccessfulSyncAt),
                     contentDescription = null,
                     tint =
                         if (problem) MaterialTheme.colorScheme.error
@@ -86,7 +86,10 @@ fun SyncStatusCard(
             }
             Spacer(Modifier.width(12.dp))
             Column(Modifier.weight(1f)) {
-                Text(overview.headline().asString(), style = MaterialTheme.typography.titleMedium)
+                Text(
+                    overview.headline(lastSuccessfulSyncAt).asString(),
+                    style = MaterialTheme.typography.titleMedium,
+                )
                 val progress = overview.progress
                 if (overview.isSyncing && progress != null) {
                     Text(
@@ -166,24 +169,28 @@ internal fun syncStatusSubText(
 
 internal fun formatRelativeSyncTime(lastSuccessfulSyncAt: Long?, nowMillis: Long): UiText {
     if (lastSuccessfulSyncAt == null) return UiText.Resource(R.string.sync_compact_never_synced_yet)
-    val deltaMillis = (nowMillis - lastSuccessfulSyncAt).coerceAtLeast(0)
+    val deltaMillis = nowMillis - lastSuccessfulSyncAt
     val minutes = TimeUnit.MILLISECONDS.toMinutes(deltaMillis)
     val hours = TimeUnit.MILLISECONDS.toHours(deltaMillis)
     val days = TimeUnit.MILLISECONDS.toDays(deltaMillis)
     return when {
+        // The device clock was set back since: only the date itself is still true.
+        minutes <= -1 -> lastSyncedOn(lastSuccessfulSyncAt)
         minutes < 1 -> UiText.Resource(R.string.sync_status_last_synced_just_now)
         minutes < 60 ->
             UiText.Resource(R.string.sync_status_last_synced_minutes_ago, listOf(minutes))
         hours < 24 -> UiText.Resource(R.string.sync_status_last_synced_hours_ago, listOf(hours))
         days < 7 -> UiText.Resource(R.string.sync_status_last_synced_days_ago, listOf(days))
-        else ->
-            UiText.Resource(
-                R.string.sync_status_last_synced_on,
-                listOf(
-                    DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM)
-                        .withZone(ZoneId.systemDefault())
-                        .format(Instant.ofEpochMilli(lastSuccessfulSyncAt))
-                ),
-            )
+        else -> lastSyncedOn(lastSuccessfulSyncAt)
     }
 }
+
+private fun lastSyncedOn(timestamp: Long): UiText =
+    UiText.Resource(
+        R.string.sync_status_last_synced_on,
+        listOf(
+            DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM)
+                .withZone(ZoneId.systemDefault())
+                .format(Instant.ofEpochMilli(timestamp))
+        ),
+    )

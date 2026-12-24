@@ -75,7 +75,7 @@ class OfflineSyncServerPinningTest {
     private class Side {
         val pending = FakePendingEditDao()
         val objects = FakeNetBoxObjectDao().also { pending.cacheSink = it }
-        val daos = FakeServerDaos(pending = pending, objects = objects)
+        val daos = FakeServerDaos(models = MemModelDao(), pending = pending, objects = objects)
     }
 
     private val sideA = Side()

@@ -75,6 +75,19 @@ internal fun formatSyncRelativeTime(timestamp: Long, nowMillis: Long): UiText {
     }
 }
 
+/**
+ * When something that already happened took place. The status clock only ticks every few seconds,
+ * so [timestamp] can be slightly ahead of [nowMillis]; that is "just now", never "in under a
+ * minute". Further ahead, the device clock was changed and only the date itself is still true
+ * (NBC-511).
+ */
+internal fun formatSyncPastTime(timestamp: Long, nowMillis: Long): UiText =
+    if (timestamp - nowMillis >= TimeUnit.MINUTES.toMillis(1)) {
+        UiText.Raw(formatSyncTimestamp(timestamp))
+    } else {
+        formatSyncRelativeTime(minOf(timestamp, nowMillis), nowMillis)
+    }
+
 /** Absolute local date and time, for history entries. */
 internal fun formatSyncTimestamp(timestamp: Long): String =
     DateTimeFormatter.ofLocalizedDateTime(FormatStyle.SHORT)
@@ -147,16 +160,26 @@ internal fun SyncRunRecord.summaryLine(): UiText.Joined =
 private fun syncWarningCount(count: Int): UiText =
     UiText.Plural(R.plurals.sync_summary_warnings, count, listOf(count))
 
+/**
+ * Whether the last run claims an up-to-date cache. [SyncRunOutcome.UpToDate] is a run that was
+ * skipped, so when it ended says nothing: `lastSuccessfulSyncAt` does (NBC-511).
+ */
+private fun SyncRunRecord.claimsSynced(): Boolean =
+    outcome == SyncRunOutcome.Succeeded || outcome == SyncRunOutcome.UpToDate
+
+private fun SyncOverview.neverSynced(lastSuccessfulSyncAt: Long?): Boolean =
+    lastSuccessfulSyncAt == null && (lastRun == null || lastRun.claimsSynced())
+
 /** Headline for the status card: what sync is doing or how it last went. */
-internal fun SyncOverview.headline(): UiText =
+internal fun SyncOverview.headline(lastSuccessfulSyncAt: Long?): UiText =
     when {
         isSyncing ->
             progress?.message?.let(UiText::Raw) ?: UiText.Resource(R.string.sync_headline_syncing)
         waitingReason != null -> UiText.Resource(R.string.sync_headline_waiting_to_sync)
-        lastRun == null -> UiText.Resource(R.string.sync_headline_not_synced_yet)
+        neverSynced(lastSuccessfulSyncAt) -> UiText.Resource(R.string.sync_headline_not_synced_yet)
         else ->
             UiText.Resource(
-                when (lastRun.outcome) {
+                when (lastRun?.outcome) {
                     SyncRunOutcome.Failed -> R.string.sync_headline_last_sync_failed
                     SyncRunOutcome.Retrying -> R.string.sync_headline_last_sync_failed_retrying
                     SyncRunOutcome.SucceededWithWarnings ->
@@ -168,12 +191,12 @@ internal fun SyncOverview.headline(): UiText =
     }
 
 /** Icon matching [headline]. */
-internal fun SyncOverview.headlineIcon(): ImageVector =
+internal fun SyncOverview.headlineIcon(lastSuccessfulSyncAt: Long?): ImageVector =
     when {
         isSyncing -> Icons.Default.Sync
         waitingReason != null -> Icons.Default.HourglassTop
-        lastRun == null -> Icons.Default.Sync
-        else -> lastRun.outcome.icon()
+        neverSynced(lastSuccessfulSyncAt) -> Icons.Default.Sync
+        else -> (lastRun?.outcome ?: SyncRunOutcome.Succeeded).icon()
     }
 
 /**
@@ -208,7 +231,7 @@ internal fun SyncOverview.detailLines(
         val since = waitingSince?.let {
             UiText.Resource(
                 R.string.sync_detail_since,
-                listOf(formatSyncRelativeTime(it, nowMillis)),
+                listOf(formatSyncPastTime(it, nowMillis)),
             )
         }
         add(
@@ -217,7 +240,7 @@ internal fun SyncOverview.detailLines(
         )
     }
     lastRun?.let { run ->
-        val whenText = formatSyncRelativeTime(run.finishedAt ?: run.startedAt, nowMillis)
+        val whenText = formatSyncPastTime(run.finishedAt ?: run.startedAt, nowMillis)
         val head = UiText.Joined(listOf(UiText.Resource(run.trigger.labelRes), whenText), " ")
         val detail = run.summaryLine().takeIf { it.parts.isNotEmpty() }
         add(if (detail == null) head else UiText.Joined(listOf(head, detail), " · "))
@@ -230,7 +253,7 @@ internal fun SyncOverview.detailLines(
             add(
                 UiText.Resource(
                     R.string.sync_detail_last_complete_sync,
-                    listOf(formatSyncRelativeTime(it, nowMillis)),
+                    listOf(formatSyncPastTime(it, nowMillis)),
                 )
             )
         }
@@ -266,17 +289,17 @@ internal fun SyncOverview.compactLine(
             (run.outcome == SyncRunOutcome.Failed || run.outcome == SyncRunOutcome.Retrying)
     ) {
         return run.message?.let(UiText::Raw)
-            ?: formatSyncRelativeTime(run.finishedAt ?: run.startedAt, nowMillis)
+            ?: formatSyncPastTime(run.finishedAt ?: run.startedAt, nowMillis)
     }
     val lastSyncedAt =
-        run?.finishedAt
+        run?.takeUnless { it.claimsSynced() }?.finishedAt
             ?: lastSuccessfulSyncAt
             ?: return UiText.Resource(R.string.sync_compact_never_synced_yet)
     val warnings =
         run?.warnings?.size?.takeIf {
             run.outcome == SyncRunOutcome.SucceededWithWarnings && it > 0
         }
-    val relative = UiText.Capitalized(formatSyncRelativeTime(lastSyncedAt, nowMillis))
+    val relative = UiText.Capitalized(formatSyncPastTime(lastSyncedAt, nowMillis))
     return if (warnings == null) relative
     else UiText.Joined(listOf(relative, syncWarningCount(warnings)), " · ")
 }
@@ -291,7 +314,9 @@ internal fun SyncOverview.report(
     appendLine(text.string(R.string.sync_report_title))
     appendLine(text.string(R.string.sync_report_app_version, appVersion))
     appendLine(text.string(R.string.sync_report_generated, formatSyncTimestamp(nowMillis)))
-    appendLine(text.string(R.string.sync_report_status, headline().resolve(text)))
+    appendLine(
+        text.string(R.string.sync_report_status, headline(lastSuccessfulSyncAt).resolve(text))
+    )
     detailLines(lastSuccessfulSyncAt, nowMillis, offlineMode = false).forEach {
         appendLine("  ${it.resolve(text)}")
     }

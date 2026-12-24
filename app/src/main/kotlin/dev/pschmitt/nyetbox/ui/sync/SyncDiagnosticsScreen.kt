@@ -327,7 +327,7 @@ private fun SyncRunRow(run: SyncRunRecord, nowMillis: Long) {
                 Text(
                     buildList {
                             add(formatSyncTimestamp(run.startedAt))
-                            add(formatSyncRelativeTime(run.startedAt, nowMillis).resolve(context))
+                            add(formatSyncPastTime(run.startedAt, nowMillis).resolve(context))
                             if (run.attempt > 1)
                                 add(resources.getString(R.string.sync_run_attempt, run.attempt))
                         }

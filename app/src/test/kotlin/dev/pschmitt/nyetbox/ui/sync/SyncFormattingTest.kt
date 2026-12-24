@@ -70,7 +70,7 @@ class SyncFormattingTest {
                 nextAutomaticSyncAt = now + 120 * minute,
             )
 
-        assertEquals("Waiting to sync", overview.headline().text())
+        assertEquals("Waiting to sync", overview.headline(now - 600 * minute).text())
         val lines =
             overview.detailLines(lastSuccessfulSyncAt = now - 600 * minute, now, false).map {
                 it.text()
@@ -121,5 +121,48 @@ class SyncFormattingTest {
         )
         assertEquals("Never synced yet", SyncOverview().compactLine(null, now, false)?.text())
         assertEquals(null, SyncOverview(isSyncing = true).compactLine(null, now, false)?.text())
+    }
+
+    private fun run(outcome: SyncRunOutcome, finishedAt: Long = now) =
+        SyncRunRecord(
+            id = "d",
+            trigger = SyncTrigger.Startup,
+            startedAt = finishedAt,
+            finishedAt = finishedAt,
+            outcome = outcome,
+        )
+
+    // NBC-511
+    @Test
+    fun `a skipped run does not count as a sync that just happened`() {
+        val overview = SyncOverview(lastRun = run(SyncRunOutcome.UpToDate))
+
+        assertEquals("Synced", overview.headline(now - 4 * minute).text())
+        assertEquals("4m ago", overview.compactLine(now - 4 * minute, now, false)?.text())
+        assertEquals("Not synced yet", overview.headline(null).text())
+        assertEquals("Never synced yet", overview.compactLine(null, now, false)?.text())
+    }
+
+    @Test
+    fun `an unreachable server is not reported as synced`() {
+        val overview =
+            SyncOverview(lastRun = run(SyncRunOutcome.Retrying).copy(message = "No connection"))
+
+        assertEquals("Last sync failed, retrying", overview.headline(null).text())
+        assertEquals("No connection", overview.compactLine(null, now, false)?.text())
+    }
+
+    @Test
+    fun `the last sync is never in the future`() {
+        // The status clock ticks every few seconds, so a run can end after it.
+        val justFinished = SyncOverview(lastRun = run(SyncRunOutcome.Succeeded, now + 3_000))
+        assertEquals("Just now", justFinished.compactLine(now + 3_000, now, false)?.text())
+        assertTrue(
+            justFinished.detailLines(now + 3_000, now, false).none { it.text().contains("in ") }
+        )
+
+        // The device clock was set back by two hours: neither "in 2h" nor "just now" is true.
+        val later = now + 120 * minute
+        assertEquals(formatSyncTimestamp(later), formatSyncPastTime(later, now).text())
     }
 }

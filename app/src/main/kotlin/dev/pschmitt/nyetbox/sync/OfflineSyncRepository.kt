@@ -239,10 +239,14 @@ internal fun shouldSkipSyncPass(
     now: Long,
     lastSuccessfulSyncAt: Long?,
     hasQueuedMutations: Boolean,
+    cacheIsEmpty: Boolean,
 ): Boolean =
     !explicitlyRequested &&
-        now - (lastSuccessfulSyncAt ?: 0L) < SYNC_FRESHNESS_WINDOW_MILLIS &&
-        !hasQueuedMutations
+        lastSuccessfulSyncAt != null &&
+        // A time in the future (the clock was set back) says nothing about freshness.
+        now - lastSuccessfulSyncAt in 0 until SYNC_FRESHNESS_WINDOW_MILLIS &&
+        !hasQueuedMutations &&
+        !cacheIsEmpty
 
 /**
  * NBC-429: whether [endpointPath] can never be synced incrementally, see [SYNC_EXCLUDED_ENDPOINTS].
@@ -403,6 +407,7 @@ internal constructor(
                 now = passStartedAt,
                 lastSuccessfulSyncAt = settingsRepository.lastSuccessfulSyncAt.value,
                 hasQueuedMutations = pendingEditRepository.hasQueuedMutations(pass),
+                cacheIsEmpty = directoryRepository.cachedModelCount(pass) == 0,
             )
         ) {
             return Result.success(

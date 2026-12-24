@@ -1254,6 +1254,8 @@ internal constructor(
         _scheduledBackupPasswordSet.value = false
         _lastBackupAt.value = null
         _backupError.value = null
+        _lastSuccessfulSyncAt.value = null
+        _lastSyncSummary.value = null
         clearSyncIssue()
     }
 

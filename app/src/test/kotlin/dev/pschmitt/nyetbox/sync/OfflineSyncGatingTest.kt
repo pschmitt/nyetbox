@@ -18,6 +18,7 @@ class OfflineSyncGatingTest {
                 now = 1_000_000L,
                 lastSuccessfulSyncAt = 1_000_000L - (fiveMinutes - 1),
                 hasQueuedMutations = false,
+                cacheIsEmpty = false,
             )
         )
     }
@@ -31,6 +32,7 @@ class OfflineSyncGatingTest {
                 now = 1_000_000L,
                 lastSuccessfulSyncAt = 1_000_000L,
                 hasQueuedMutations = false,
+                cacheIsEmpty = false,
             )
         )
     }
@@ -43,6 +45,7 @@ class OfflineSyncGatingTest {
                 now = 1_000_000L,
                 lastSuccessfulSyncAt = 1_000_000L,
                 hasQueuedMutations = true,
+                cacheIsEmpty = false,
             )
         )
     }
@@ -55,6 +58,7 @@ class OfflineSyncGatingTest {
                 now = 1_000_000L,
                 lastSuccessfulSyncAt = 1_000_000L - fiveMinutes,
                 hasQueuedMutations = false,
+                cacheIsEmpty = false,
             )
         )
     }
@@ -67,6 +71,34 @@ class OfflineSyncGatingTest {
                 now = 1_000_000L,
                 lastSuccessfulSyncAt = null,
                 hasQueuedMutations = false,
+                cacheIsEmpty = false,
+            )
+        )
+    }
+
+    // NBC-511: a recent sync into another database must not leave this one empty.
+    @Test
+    fun `does not skip while the cache is empty`() {
+        assertFalse(
+            shouldSkipSyncPass(
+                explicitlyRequested = false,
+                now = 1_000_000L,
+                lastSuccessfulSyncAt = 999_000L,
+                hasQueuedMutations = false,
+                cacheIsEmpty = true,
+            )
+        )
+    }
+
+    @Test
+    fun `does not skip because of a sync time in the future`() {
+        assertFalse(
+            shouldSkipSyncPass(
+                explicitlyRequested = false,
+                now = 1_000_000L,
+                lastSuccessfulSyncAt = 1_000_001L,
+                hasQueuedMutations = false,
+                cacheIsEmpty = false,
             )
         )
     }
