@@ -4,38 +4,23 @@ import android.graphics.ImageFormat
 import android.graphics.PointF
 import androidx.camera.core.ImageAnalysis
 import androidx.camera.core.ImageProxy
-import com.google.zxing.BarcodeFormat
-import com.google.zxing.BinaryBitmap
-import com.google.zxing.DecodeHintType
-import com.google.zxing.MultiFormatReader
-import com.google.zxing.NotFoundException
-import com.google.zxing.PlanarYUVLuminanceSource
-import com.google.zxing.common.HybridBinarizer
 import timber.log.Timber
 
-/** Decodes QR codes from CameraX frames with ZXing - no Google Play Services dependency. */
+/**
+ * Decodes QR codes and barcodes from CameraX frames with ZXing - no Google Play Services
+ * dependency.
+ */
 class BarcodeAnalyzer(private val onResult: (Detection) -> Unit) : ImageAnalysis.Analyzer {
     data class Detection(
         val text: String,
-        /** Finder-pattern points ZXing found, in the analysis image's own pixel coordinates. */
+        /** Points on the code that ZXing found, in the analysis image's own pixel coordinates. */
         val points: List<PointF>,
         val imageWidth: Int,
         val imageHeight: Int,
         val rotationDegrees: Int,
     )
 
-    private val reader =
-        MultiFormatReader().apply {
-            setHints(
-                mapOf(
-                    // This app only ever scans NetBox device stickers (QR only) - narrowing the
-                    // format cuts decode time per frame and lets TRY_HARDER's extra decode passes
-                    // (better tolerance of blur, skew, and low contrast) stay affordable.
-                    DecodeHintType.POSSIBLE_FORMATS to listOf(BarcodeFormat.QR_CODE),
-                    DecodeHintType.TRY_HARDER to true,
-                )
-            )
-        }
+    private val reader = CodeReader()
 
     override fun analyze(image: ImageProxy) {
         try {
@@ -63,26 +48,19 @@ class BarcodeAnalyzer(private val onResult: (Detection) -> Unit) : ImageAnalysis
                     }
                 }
 
-            val source = PlanarYUVLuminanceSource(data, width, height, 0, 0, width, height, false)
-            val bitmap = BinaryBitmap(HybridBinarizer(source))
-            val result = reader.decodeWithState(bitmap)
-            val points =
-                result.resultPoints?.filterNotNull()?.map { PointF(it.x, it.y) } ?: emptyList()
+            val code = reader.read(data, width, height) ?: return
             onResult(
                 Detection(
-                    text = result.text,
-                    points = points,
+                    text = code.text,
+                    points = code.points.map { PointF(it.x, it.y) },
                     imageWidth = width,
                     imageHeight = height,
                     rotationDegrees = image.imageInfo.rotationDegrees,
                 )
             )
-        } catch (_: NotFoundException) {
-            // No barcode in this frame - expected on most frames, nothing to log.
         } catch (e: Exception) {
             Timber.w(e, "Barcode decode failed")
         } finally {
-            reader.reset()
             image.close()
         }
     }

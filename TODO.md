@@ -3,6 +3,14 @@
 Running backlog/changelog for Nyetbox. One `## NBC-N:` entry per feature or fix,
 numbered sequentially (never reuse or renumber an id). See `AGENTS.md` for the full convention.
 
+## NBC-519: the scanner reads barcodes again
+
+- [x] Asset tags as Code 128 and Code 39 work wherever the camera scans, held upright or sideways. Since 1.5.9 the decoder only looked for QR codes, although NBC-94 promises both.
+- [x] A barcode counts once two frames read the same, because Code 39 has no checksum.
+- Product barcodes (EAN, UPC) are ignored, and setup codes only work as QR codes.
+
+Status: done, 2026-12-24 - unit tests with generated pictures (`CodeReaderTest`) and lint on a remote worker, both kinds of code through the camera of an emulator.
+
 ## NBC-517: unsent changes stay within reach of their server
 
 - [x] Restoring a backup keeps a server that is not in it if it still has unsent changes, with its token and cache.
