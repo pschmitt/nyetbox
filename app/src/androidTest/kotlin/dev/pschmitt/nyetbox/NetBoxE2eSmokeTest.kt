@@ -2,7 +2,6 @@ package dev.pschmitt.nyetbox
 
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
-import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import org.junit.Test
@@ -23,9 +22,8 @@ class NetBoxE2eSmokeTest : NetBoxJourneyTest() {
         composeRule.onNodeWithContentDescription("Open navigation").performClick()
         waitForTag("e2e-device-list-entry", 60_000)
         composeRule.onNodeWithTag("e2e-device-list-entry").performClick()
-        waitForText("CI E2E Device", 120_000)
-        composeRule.onNodeWithText("CI E2E Device", useUnmergedTree = true).performClick()
-        waitForText("Device", 30_000)
+        openDeviceFromList("CI E2E Device", 120_000)
+        waitForTag("e2e-device-sticker", 30_000)
         captureE2eScreenshot("smoke-02-device-detail")
 
         composeRule.onNodeWithContentDescription("Back").performClick()

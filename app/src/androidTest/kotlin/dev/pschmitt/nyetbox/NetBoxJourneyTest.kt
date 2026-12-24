@@ -3,6 +3,9 @@ package dev.pschmitt.nyetbox
 import android.os.SystemClock
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsNodeInteraction
+import androidx.compose.ui.test.hasAnyDescendant
+import androidx.compose.ui.test.hasTestTag
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isDisplayed
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithContentDescription
@@ -194,6 +197,27 @@ abstract class NetBoxJourneyTest {
                 .fetchSemanticsNodes()
                 .isNotEmpty()
         }
+    }
+
+    /**
+     * The row of [name] in the device list. Its name alone does not prove which page is open: the
+     * home page shows it too, under "Recently changed" and "Last viewed".
+     */
+    private fun deviceRow(name: String) =
+        hasTestTag("e2e-device-list-row") and hasAnyDescendant(hasText(name))
+
+    protected fun waitForDeviceRow(name: String, timeoutMillis: Long) {
+        composeRule.waitUntil(timeoutMillis) {
+            composeRule
+                .onAllNodes(deviceRow(name), useUnmergedTree = true)
+                .fetchSemanticsNodes()
+                .isNotEmpty()
+        }
+    }
+
+    protected fun openDeviceFromList(name: String, timeoutMillis: Long) {
+        waitForDeviceRow(name, timeoutMillis)
+        composeRule.onNode(deviceRow(name), useUnmergedTree = true).performClick()
     }
 
     protected fun waitForContentDescription(description: String, timeoutMillis: Long) {

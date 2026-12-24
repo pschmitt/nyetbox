@@ -4,7 +4,6 @@ import android.content.Intent
 import android.net.Uri
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
-import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextClearance
 import androidx.compose.ui.test.performTextInput
@@ -69,7 +68,8 @@ class NetBoxE2eTest : NetBoxJourneyTest() {
                     .addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP)
             )
         }
-        waitForText("CI E2E Device", timeoutMillis = 30_000)
+        // The device's own page: the home page shows its name as well.
+        waitForTag("e2e-device-sticker", timeoutMillis = 30_000)
         captureE2eScreenshot("03-device-detail")
         composeRule.onNodeWithContentDescription("Back").performClick()
         waitForTag("e2e-home-title", 30_000)
@@ -118,9 +118,8 @@ class NetBoxE2eTest : NetBoxJourneyTest() {
             composeRule.onNodeWithContentDescription("Open navigation").performClick()
         }
         composeRule.onNodeWithTag("e2e-device-list-entry").performClick()
-        waitForText("CI E2E Device", timeoutMillis = 180_000)
-        composeRule.onNodeWithText("CI E2E Device", useUnmergedTree = true).performClick()
-        waitForText("Device", timeoutMillis = 30_000)
+        openDeviceFromList("CI E2E Device", timeoutMillis = 180_000)
+        waitForTag("e2e-device-sticker", timeoutMillis = 30_000)
 
         // Return to the dashboard and use the actual global-search card, not a test-only data
         // source. The result is expected to come from the cache after the sync above.
@@ -160,7 +159,7 @@ class NetBoxE2eTest : NetBoxJourneyTest() {
             composeRule.activity.settingsRepository.setOfflineMode(true)
         }
         composeRule.onNodeWithTag("e2e-device-list-entry").performClick()
-        waitForText("CI E2E Device", timeoutMillis = 30_000)
+        waitForDeviceRow("CI E2E Device", timeoutMillis = 30_000)
 
         // The device-list-entry click above lands here through the offline-mode path, which - like
         // every other post-click transition in this journey - needs a beat before the bottom bar's

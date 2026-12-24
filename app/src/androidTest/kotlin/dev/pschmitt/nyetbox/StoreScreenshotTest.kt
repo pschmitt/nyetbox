@@ -119,8 +119,7 @@ class StoreScreenshotTest : NetBoxJourneyTest() {
             composeRule.onNodeWithContentDescription("Open navigation").performClick()
         }
         composeRule.onNodeWithTag("e2e-device-list-entry").performClick()
-        waitForText("core-sw-01", 120_000)
-        composeRule.onNodeWithText("core-sw-01", useUnmergedTree = true).performClick()
+        openDeviceFromList("core-sw-01", 120_000)
         // The detail screen's own per-device fetch is racy against just navigating in - even
         // though the underlying NetBox API responds in well under a second, this screen sometimes
         // still shows "Not cached yet" seconds later. Rather than fight that race with a longer
