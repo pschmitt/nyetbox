@@ -11,7 +11,6 @@ import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
@@ -301,14 +300,11 @@ fun DashboardScreen(
                 onRefresh = viewModel::refresh,
                 modifier = Modifier.padding(padding).fillMaxSize(),
             ) {
-                LazyColumn(
+                HomeList(
                     state = dashboardListState,
-                    modifier = Modifier.fillMaxSize(),
-                    contentPadding = PaddingValues(vertical = 4.dp),
-                ) {
-                    if (shouldShowSyncIssue(offlineMode)) {
-                        syncIssue?.let { issue ->
-                            item {
+                    notices = {
+                        if (shouldShowSyncIssue(offlineMode)) {
+                            syncIssue?.let { issue ->
                                 SyncIssueCard(
                                     issue,
                                     modifier = Modifier.padding(horizontal = 12.dp),
@@ -319,15 +315,14 @@ fun DashboardScreen(
                                 Spacer(Modifier.height(12.dp))
                             }
                         }
-                    }
-                    // Routine syncs only show in the status line at the end of the page, so that
-                    // the
-                    // content does not jump every time one starts.
-                    if (
-                        shouldShowSyncStatus(offlineMode, hasSyncIssue = syncIssue != null) &&
-                            syncNeedsAttention(syncOverview, lastSuccessfulSyncAt)
-                    ) {
-                        item {
+                        // Routine syncs only show in the status line at the end of the page, so
+                        // that
+                        // the
+                        // content does not jump every time one starts.
+                        if (
+                            shouldShowSyncStatus(offlineMode, hasSyncIssue = syncIssue != null) &&
+                                syncNeedsAttention(syncOverview, lastSuccessfulSyncAt)
+                        ) {
                             SyncStatusCard(
                                 overview = syncOverview,
                                 lastSuccessfulSyncAt = lastSuccessfulSyncAt,
@@ -337,9 +332,7 @@ fun DashboardScreen(
                             )
                             Spacer(Modifier.height(12.dp))
                         }
-                    }
-                    if (offlineMode) {
-                        item {
+                        if (offlineMode) {
                             NyetboxActionCard(
                                 onClick = onPendingChangesClick,
                                 modifier = Modifier.padding(horizontal = 12.dp),
@@ -394,9 +387,7 @@ fun DashboardScreen(
                             }
                             Spacer(Modifier.height(12.dp))
                         }
-                    }
-                    if (conflictCount > 0) {
-                        item {
+                        if (conflictCount > 0) {
                             NyetboxActionCard(
                                 onClick = onConflictsClick,
                                 modifier = Modifier.padding(horizontal = 12.dp),
@@ -431,7 +422,8 @@ fun DashboardScreen(
                             }
                             Spacer(Modifier.height(12.dp))
                         }
-                    }
+                    },
+                ) {
                     items(shownSections, key = { "dashboard-section-${it.key}" }) { section ->
                         DashboardSectionContainer(
                             section = section,

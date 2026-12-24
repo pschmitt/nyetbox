@@ -1,5 +1,6 @@
 package dev.pschmitt.nyetbox
 
+import dev.pschmitt.nyetbox.ui.dashboard.HomeListTest
 import dev.pschmitt.nyetbox.ui.generic.GenericCreateFieldInputTest
 import dev.pschmitt.nyetbox.ui.generic.GenericDetailExtractedComponentsTest
 import dev.pschmitt.nyetbox.ui.settings.SettingsCategoryContentTest
@@ -10,6 +11,7 @@ import org.junit.runners.Suite
 @RunWith(Suite::class)
 @Suite.SuiteClasses(
     NetBoxE2eTest::class,
+    HomeListTest::class,
     GenericCreateFieldInputTest::class,
     GenericDetailExtractedComponentsTest::class,
     SettingsCategoryContentTest::class,

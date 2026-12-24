@@ -3,6 +3,12 @@
 Running backlog/changelog for Nyetbox. One `## NBC-N:` entry per feature or fix,
 numbered sequentially (never reuse or renumber an id). See `AGENTS.md` for the full convention.
 
+## NBC-522: notices on the home page stay in sight
+
+- [x] Sync problems, the offline notice and edit conflicts share one place at the top of the home page. As list entries of their own they were inserted above the visible part of the page, and stayed scrolled out of sight when the page was opened again.
+
+Status: in progress on the branch `redesign`.
+
 ## NBC-521: scanning a serial number finds the device
 
 - [x] A code that is neither a NetBox link nor an asset tag is looked up as a serial number, in the Scan tab and in a stocktake. Asset tags win. The whole serial number must match; case and surrounding spaces do not matter. The cache answers first, so it works without a connection.
