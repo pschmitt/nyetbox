@@ -296,7 +296,6 @@
     <string name="settings_build">Build</string>
     <string name="settings_build_date">Build date</string>
     <string name="settings_build_type">Build type</string>
-    <string name="settings_change_netbox_server">Change NetBox server</string>
     <string name="settings_choose_a_color_for_each">Choose a color for each cached object type. Automatic uses the built-in palette.</string>
     <string name="settings_choose_change_types">Choose change types</string>
     <string name="settings_choose_file">Choose file</string>
@@ -696,7 +695,6 @@
     <string name="settings_configure_a_netbox_connection_first">Configure a NetBox connection first</string>
     <string name="settings_connected_as">Connected as %1$s</string>
     <string name="settings_could_not_process_the_settings">Could not process the settings backup</string>
-    <string name="settings_couldn_t_reach_that_netbox">Couldn\'t reach that NetBox instance - reverted</string>
     <string name="settings_incorrect_backup_password">Incorrect backup password</string>
     <string name="settings_invalid_settings_backup">Invalid settings backup</string>
     <string name="settings_settings_backup_created">Settings backup created</string>

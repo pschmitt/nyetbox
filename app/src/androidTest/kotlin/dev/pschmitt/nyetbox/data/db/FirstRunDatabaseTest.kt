@@ -7,6 +7,8 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.work.WorkManager
 import dev.pschmitt.nyetbox.data.api.GenericNetBoxApi
 import dev.pschmitt.nyetbox.data.backup.SettingsBackupManager
+import dev.pschmitt.nyetbox.data.backup.SettingsBackupSettings
+import dev.pschmitt.nyetbox.data.repository.ServerProfile
 import dev.pschmitt.nyetbox.data.repository.SettingsRepository
 import dev.pschmitt.nyetbox.data.repository.ThemeMode
 import dev.pschmitt.nyetbox.sync.SyncScheduler
@@ -20,6 +22,7 @@ import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertSame
@@ -29,7 +32,8 @@ import org.junit.runner.RunWith
 
 /**
  * NBC-511: the first run after a login uses the same database as every later one. NBC-513: a login
- * while connected (a scanned setup code) leaves the current server alone.
+ * while connected (a scanned setup code) leaves the current server alone. NBC-516: so does a backup
+ * whose profile has the same id but another address.
  */
 @RunWith(AndroidJUnit4::class)
 class FirstRunDatabaseTest {
@@ -227,6 +231,100 @@ class FirstRunDatabaseTest {
             assertEquals(edit(), process.outbox.get(devices, 1))
         } finally {
             file.delete()
+        }
+    }
+
+    /** The original first profile: every phone that has one uses the same id and file name. */
+    private suspend fun Process.useFirstProfile(address: String) {
+        settings.restoreBackupSettings(
+            SettingsBackupSettings(
+                serverProfiles =
+                    listOf(
+                        ServerProfile("legacy", "First", address, "token", "nyetbox.db", "legacy")
+                    )
+            )
+        )
+        manager.switchToActiveServer()
+    }
+
+    /** Runs [block] with the backup of a phone whose first profile is [address]. */
+    private suspend fun withBackupOf(address: String, block: suspend (Uri) -> Unit) {
+        val file = File(context.cacheDir, "other-phone-backup")
+        try {
+            Process().run {
+                useFirstProfile(address)
+                backups.write(Uri.fromFile(file), null)
+            }
+            block(Uri.fromFile(file))
+        } finally {
+            file.delete()
+        }
+    }
+
+    @Test
+    fun aBackupWithTheSameProfileForAnotherAddressGetsItsOwnCache() = runBlocking {
+        withBackupOf(otherUrl) { backup ->
+            val process = Process()
+            process.useFirstProfile(baseUrl)
+            process.outbox.upsert(edit())
+
+            process.backups.restore(backup, null)
+
+            val restored = process.settings.activeServer.value!!
+            assertEquals(otherUrl, restored.baseUrl)
+            assertNotEquals("legacy", restored.id)
+            assertNotEquals("nyetbox.db", restored.cacheDatabaseName)
+            assertNull(process.outbox.get(devices, 1))
+            assertEquals(restored.id, process.manager.capture().server?.serverId)
+
+            // The change is neither sent nor lost: it returns with its own server.
+            val next = Process()
+            assertNull(next.outbox.get(devices, 1))
+            assertEquals(0, next.manager.recoverStrandedWrites())
+            next.onboarding().run {
+                connect(baseUrl, "token")
+                awaitSuccess()
+            }
+            assertEquals(1, next.manager.recoverStrandedWrites())
+            assertEquals(edit(), next.outbox.get(devices, 1))
+        }
+    }
+
+    @Test
+    fun theSameHoldsAfterLoggingOut() = runBlocking {
+        withBackupOf(otherUrl) { backup ->
+            Process().run {
+                useFirstProfile(baseUrl)
+                outbox.upsert(edit())
+                settings.clear()
+            }
+
+            val process = Process()
+            process.onboarding().run {
+                restoreBackup(backup)
+                awaitSuccess()
+            }
+
+            assertEquals(otherUrl, process.settings.activeServer.value?.baseUrl)
+            assertNull(process.outbox.get(devices, 1))
+            assertNull(Process().outbox.get(devices, 1))
+        }
+    }
+
+    @Test
+    fun aBackupOfTheSameServerKeepsItsUnsentChanges() = runBlocking {
+        withBackupOf(baseUrl) { backup ->
+            val process = Process()
+            process.useFirstProfile(baseUrl)
+            process.outbox.upsert(edit())
+
+            process.backups.restore(backup, null)
+            assertEquals(edit(), process.outbox.get(devices, 1))
+
+            process.settings.clear()
+            val next = Process()
+            next.backups.restore(backup, null)
+            assertEquals(edit(), next.outbox.get(devices, 1))
         }
     }
 

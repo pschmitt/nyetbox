@@ -3,6 +3,14 @@
 Running backlog/changelog for Nyetbox. One `## NBC-N:` entry per feature or fix,
 numbered sequentially (never reuse or renumber an id). See `AGENTS.md` for the full convention.
 
+## NBC-516: a restored backup never takes over another server's unsent changes
+
+- [x] A profile whose id or cache already stands for another address on this phone gets a new id and a cache of its own. This also holds after logging out, when only the old cache file is left.
+- [x] A server the phone already has keeps its cache and unsent changes.
+- [x] Removed the unused `SettingsViewModel.updateBaseUrl` and its dialog, which saved a new address over a profile.
+
+Status: done, 2026-12-24 - unit tests and lint on a remote worker, restores against real databases in an emulator (`FirstRunDatabaseTest`).
+
 ## NBC-513: a setup code scanned while connected leaves the current server alone
 
 - [x] Another address gets its own profile and cache. Unsent changes stay with the server they were made for and are never sent to the new one.

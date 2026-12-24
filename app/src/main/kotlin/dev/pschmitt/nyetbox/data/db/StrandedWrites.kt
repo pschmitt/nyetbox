@@ -25,9 +25,7 @@ internal suspend fun strandedWritesOwner(
 ): ServerProfile? {
     val writes = source.unsentWrites()
     if (writes.isEmpty()) return null
-    val ownAddresses = writes.map { row ->
-        listOfNotNull(row.baseJson, row.localJson, row.serverJson).mapNotNull(::objectAddress)
-    }
+    val ownAddresses = writes.map { it.addresses() }
     val addresses = buildSet {
         ownAddresses.forEach(::addAll)
         if (ownAddresses.any { it.isEmpty() }) {
@@ -68,6 +66,24 @@ internal suspend fun moveStrandedWrites(source: CacheDaos, target: CacheDaos): I
     }
     return moved
 }
+
+/**
+ * Whether anything in this cache is from another address than [baseUrl], or might be: a queued
+ * create has no address, so it needs cached objects next to it that agree.
+ */
+internal suspend fun CacheDaos.holdsOtherServer(baseUrl: String): Boolean {
+    val writes = unsentWrites().map { it.addresses() }
+    val unclear = writes.any { it.isEmpty() }
+    val cached = buildList {
+        deviceDao().getAll().mapNotNullTo(this) { it.url.ifBlank { null } }
+        if (unclear) netBoxObjectDao().getAll().mapNotNullTo(this) { objectAddress(it.json) }
+    }
+    return (writes.flatten() + cached).any { !isOnServer(it, baseUrl) } ||
+        (unclear && cached.isEmpty())
+}
+
+private fun PendingEditEntity.addresses(): List<String> =
+    listOfNotNull(baseJson, localJson, serverJson).mapNotNull(::objectAddress)
 
 private suspend fun CacheDaos.unsentWrites(): List<PendingEditEntity> =
     (pendingEditDao().getQueuedAndRejected() + pendingEditDao().observeConflicts().first())

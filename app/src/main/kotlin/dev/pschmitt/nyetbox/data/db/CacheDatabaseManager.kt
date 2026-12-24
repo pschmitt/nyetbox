@@ -124,6 +124,32 @@ constructor(
         }
     }
 
+    /**
+     * Whether the cache file named in [profile] has data of another address in it. Logging out
+     * keeps the files, and [profile] may come from the backup of another phone (NBC-516).
+     */
+    suspend fun holdsOtherServer(profile: ServerProfile): Boolean = operationMutex.withLock {
+        withContext(Dispatchers.IO) {
+            val open =
+                databases[profile.id]
+                    ?: databases[unconfiguredKey].takeIf {
+                        profile.cacheDatabaseName == UNCONFIGURED_DATABASE
+                    }
+            when {
+                open != null -> open.holdsOtherServer(profile.baseUrl)
+                !context.getDatabasePath(profile.cacheDatabaseName).exists() -> false
+                else -> {
+                    val left = buildDatabase(profile.cacheDatabaseName)
+                    try {
+                        left.holdsOtherServer(profile.baseUrl)
+                    } finally {
+                        left.close()
+                    }
+                }
+            }
+        }
+    }
+
     suspend fun delete(profile: ServerProfile) {
         operationMutex.withLock { withContext(Dispatchers.IO) { deleteFiles(profile) } }
     }

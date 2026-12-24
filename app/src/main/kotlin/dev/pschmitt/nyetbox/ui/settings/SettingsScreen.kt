@@ -185,7 +185,6 @@ fun SettingsCategoryScreen(
     val syncProgress by viewModel.syncProgress.collectAsStateWithLifecycle()
     val syncOverview by viewModel.syncOverview.collectAsStateWithLifecycle()
     val offlineMode by viewModel.settingsRepository.offlineMode.collectAsStateWithLifecycle()
-    val isUpdatingBaseUrl by viewModel.isUpdatingBaseUrl.collectAsStateWithLifecycle()
     val cachedDeviceCount by viewModel.cachedDeviceCount.collectAsStateWithLifecycle()
     val cachedObjectCount by viewModel.cachedObjectCount.collectAsStateWithLifecycle()
     val cachedImageCount by viewModel.cachedImageCount.collectAsStateWithLifecycle()

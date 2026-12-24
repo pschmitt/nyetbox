@@ -69,6 +69,12 @@ data class ServerProfile(
 ) {
     val credentials: NetBoxCredentials
         get() = NetBoxCredentials(baseUrl, token)
+
+    /** The same server and login under a new id, with a cache nothing else has used. */
+    fun withNewCache(): ServerProfile {
+        val id = UUID.randomUUID().toString()
+        return copy(id = id, cacheDatabaseName = "nyetbox-$id.db", cacheNamespace = id)
+    }
 }
 
 data class NetBoxUserIdentity(
@@ -1354,17 +1360,15 @@ internal constructor(
         baseUrl: String,
         token: String,
         displayName: String? = null,
-    ): ServerProfile {
-        val id = UUID.randomUUID().toString()
-        return ServerProfile(
-            id = id,
-            displayName = displayName ?: displayNameFor(baseUrl),
-            baseUrl = baseUrl,
-            token = token,
-            cacheDatabaseName = "nyetbox-$id.db",
-            cacheNamespace = id,
-        )
-    }
+    ): ServerProfile =
+        ServerProfile(
+                id = "",
+                displayName = displayName ?: displayNameFor(baseUrl),
+                baseUrl = baseUrl,
+                token = token,
+                cacheDatabaseName = "",
+            )
+            .withNewCache()
 
     private fun persistServerProfiles(profiles: List<ServerProfile>) {
         ensureTokensLoaded()

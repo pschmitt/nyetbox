@@ -33,7 +33,6 @@ import dev.pschmitt.nyetbox.sync.SyncOverview
 import dev.pschmitt.nyetbox.sync.SyncProgress
 import dev.pschmitt.nyetbox.sync.SyncScheduler
 import dev.pschmitt.nyetbox.sync.SyncStatusRepository
-import dev.pschmitt.nyetbox.ui.common.displayMessage
 import dev.pschmitt.nyetbox.widget.WidgetUpdater
 import javax.inject.Inject
 import kotlinx.coroutines.flow.Flow
@@ -129,9 +128,6 @@ constructor(
     /** See [GenericObjectRepository.observeObjectChoices] - backs [ActionTargetPickerDialog]. */
     fun gestureObjectChoices(endpointPath: String, query: String): Flow<List<NetBoxObjectEntity>> =
         genericObjectRepository.observeObjectChoices(endpointPath, query)
-
-    private val _isUpdatingBaseUrl = MutableStateFlow(false)
-    val isUpdatingBaseUrl: StateFlow<Boolean> = _isUpdatingBaseUrl.asStateFlow()
 
     private val _cachedDeviceCount = MutableStateFlow(0)
     val cachedDeviceCount: StateFlow<Int> = _cachedDeviceCount.asStateFlow()
@@ -579,35 +575,6 @@ constructor(
 
     fun removeHiddenField(key: String) {
         settingsRepository.removeHiddenField(key)
-    }
-
-    /**
-     * Switches the configured NetBox server. Saves eagerly (the dynamic base-URL interceptor reads
-     * from [SettingsRepository] reactively, so there's no other way to actually test the new URL)
-     * then validates reachability, reverting back to the previous URL/token on failure rather than
-     * leaving the app pointed at an unreachable instance - mirrors
-     * `OnboardingViewModel.connect()`'s save-then-validate shape. Editing a profile preserves its
-     * isolated cache; only explicit profile removal is destructive.
-     */
-    fun updateBaseUrl(newBaseUrl: String) {
-        val trimmed = newBaseUrl.trim().trimEnd('/')
-        viewModelScope.launch {
-            // The previous token is re-saved on rollback: it must be the real one.
-            val previous = settingsRepository.awaitCredentials()
-            if (trimmed.isBlank() || trimmed == previous.baseUrl) return@launch
-            _isUpdatingBaseUrl.value = true
-            settingsRepository.save(trimmed, previous.token)
-            directoryRepository
-                .refresh()
-                .onSuccess { refreshCacheCounts() }
-                .onFailure {
-                    settingsRepository.save(previous.baseUrl, previous.token)
-                    _errorMessage.value =
-                        it.displayMessage(context)
-                            ?: context.getString(R.string.settings_couldn_t_reach_that_netbox)
-                }
-            _isUpdatingBaseUrl.value = false
-        }
     }
 
     fun logOut() {

@@ -162,48 +162,6 @@ internal fun HiddenFieldsDialog(
     )
 }
 
-/**
- * Edit the configured NetBox base URL (NBC-39). Save triggers [SettingsViewModel.updateBaseUrl],
- * which validates reachability before committing and reverts on failure - this dialog doesn't wait
- * around for that, it dismisses immediately and any failure surfaces via the screen's existing
- * Snackbar, same as every other async action here.
- */
-@Composable
-internal fun EditServerDialog(
-    currentBaseUrl: String,
-    isUpdating: Boolean,
-    onDismiss: () -> Unit,
-    onSave: (String) -> Unit,
-) {
-    var text by remember { mutableStateOf(currentBaseUrl) }
-
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text(stringResource(R.string.settings_change_netbox_server)) },
-        text = {
-            OutlinedTextField(
-                value = text,
-                onValueChange = { text = it },
-                label = { Text(stringResource(R.string.onboarding_netbox_url)) },
-                singleLine = true,
-                keyboardOptions = ServerUrlKeyboard,
-                enabled = !isUpdating,
-                modifier = Modifier.fillMaxWidth(),
-            )
-        },
-        confirmButton = {
-            TextButton(onClick = { onSave(text) }, enabled = !isUpdating && text.isNotBlank()) {
-                Text(stringResource(R.string.common_save))
-            }
-        },
-        dismissButton = {
-            TextButton(onClick = onDismiss, enabled = !isUpdating) {
-                Text(stringResource(R.string.common_cancel))
-            }
-        },
-    )
-}
-
 @Composable
 internal fun ServerProfilesDialog(
     profiles: List<ServerProfile>,

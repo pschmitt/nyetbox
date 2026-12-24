@@ -300,7 +300,12 @@ constructor(
 
     suspend fun restore(uri: Uri, password: String?): SettingsBackupEnvelope {
         val envelope = read(uri, password)
-        settingsRepository.restoreBackupSettings(envelope.settings)
+        settingsRepository.restoreBackupSettings(
+            envelope.settings.withProfilesForThisPhone(
+                local = settingsRepository.serverProfiles.value,
+                holdsOtherServer = cacheDatabaseManager::holdsOtherServer,
+            )
+        )
         cacheDatabaseManager.switchToActiveServer()
         return envelope
     }
