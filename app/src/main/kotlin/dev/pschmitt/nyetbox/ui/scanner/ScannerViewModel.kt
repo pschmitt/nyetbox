@@ -74,14 +74,12 @@ constructor(
 
     private var handled = false
     private var lastRaw: String? = null
-    private var ignoredRaw: String? = null
-    private var ignoredUntilMs = 0L
+    private val handledCodes = HandledCodes()
 
     fun onCodeScanned(raw: String) {
         if (handled) return
-        // A code that stays in view after an error overlay was dismissed would otherwise
-        // immediately re-trigger the same error in a flash loop.
-        if (raw == ignoredRaw && System.currentTimeMillis() < ignoredUntilMs) return
+        // A code that stays in view would otherwise show the same answer over and over.
+        if (handledCodes.isStillInView(raw)) return
         lastRaw = raw
         val servers =
             settingsRepository.serverProfiles.value.map {
@@ -184,8 +182,7 @@ constructor(
 
     /** Scans on without leaving the page, but not the same code again while it is in view. */
     fun scanNext() {
-        ignoredRaw = lastRaw
-        ignoredUntilMs = System.currentTimeMillis() + IGNORE_SAME_CODE_MS
+        lastRaw?.let(handledCodes::add)
         handled = false
         _state.value = ScanResultState.Scanning
     }
@@ -193,8 +190,7 @@ constructor(
     fun reset() {
         if (_state.value is ScanResultState.Scanning && !handled) return
         if (_state.value !is ScanResultState.Found && _state.value !is ScanResultState.Scanning) {
-            ignoredRaw = lastRaw
-            ignoredUntilMs = System.currentTimeMillis() + IGNORE_SAME_CODE_MS
+            lastRaw?.let(handledCodes::add)
         }
         handled = false
         _state.value = ScanResultState.Scanning
@@ -206,6 +202,5 @@ constructor(
 
     private companion object {
         const val LIVE_LOOKUP_TIMEOUT_MS = 3_000L
-        const val IGNORE_SAME_CODE_MS = 4_000L
     }
 }

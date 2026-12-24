@@ -41,6 +41,8 @@ Status: done, 2026-12-24 - unit tests and lint on a remote worker, restores agai
 - [x] A rack with devices has a "Stocktake" button: scan or tick what is there. The list stays on the phone, also when the page is left, until it is finished.
 - [x] Finishing writes the same journal entry as "It is here" for every device found, through the offline queue. Devices not found get no entry.
 - [x] A scanned device that NetBox has somewhere else is listed separately, with a button to open it.
+- [x] A code counts once for as long as the camera sees it, also with two stickers next to each other. Before, it was looked up again every four seconds.
+- [x] The "Stocktake" button has a name for screen readers.
 - [x] A message of the page just left (such as "Deleted" or "Stocktake finished") stays long enough to read and also shows on detail pages.
 
 Status: in progress on the branch `redesign`.

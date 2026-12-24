@@ -430,7 +430,13 @@ fun GenericDetailScreen(
             if (showsStocktake)
                 ExtendedFloatingActionButton(
                     onClick = { onStocktake(viewModel.route.id, title.orEmpty()) },
-                    icon = { Icon(Icons.Default.Checklist, contentDescription = null) },
+                    // The button hides its text from screen readers and relies on the icon.
+                    icon = {
+                        Icon(
+                            Icons.Default.Checklist,
+                            contentDescription = stringResource(R.string.stocktake_start),
+                        )
+                    },
                     text = { Text(stringResource(R.string.stocktake_start)) },
                 )
         },
