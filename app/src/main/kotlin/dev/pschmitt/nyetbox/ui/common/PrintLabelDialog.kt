@@ -81,6 +81,8 @@ data class PrintLabelRequest(
     val objectUrl: String,
     val labelText: String,
     val longLabelText: String? = null,
+    /** Suggested for this label only; null uses the number the user printed last. */
+    val copies: Int? = null,
 )
 
 private data class PrinterOption(
@@ -123,7 +125,9 @@ fun PrintLabelDialog(
     var longLabel by
         remember(savedPrintSettings.longLabel) { mutableStateOf(savedPrintSettings.longLabel) }
     var copiesText by
-        remember(savedPrintSettings.copies) { mutableStateOf(savedPrintSettings.copies.toString()) }
+        remember(savedPrintSettings.copies, request.copies) {
+            mutableStateOf((request.copies ?: savedPrintSettings.copies).toString())
+        }
     var qrSize by
         remember(savedPrintSettings.qrSize) { mutableIntStateOf(savedPrintSettings.qrSize) }
     var qrSizeMenuExpanded by remember { mutableStateOf(false) }
@@ -469,7 +473,8 @@ fun PrintLabelDialog(
                                     .toIntOrNull()
                                     ?.takeIf { it in 1..9 }
                                     ?.let { copies ->
-                                        settingsViewModel.update { it.copy(copies = copies) }
+                                        if (request.copies == null)
+                                            settingsViewModel.update { it.copy(copies = copies) }
                                     }
                             },
                             label = { Text(stringResource(R.string.common_copies)) },

@@ -95,6 +95,11 @@ sealed interface Route {
         val returnFieldKey: String? = null,
         val reopenFocusedEditor: Boolean = false,
         val parentDeviceId: Int? = null,
+        /** A free slot of a rack to put a new device into. */
+        val rackId: Int? = null,
+        val siteId: Int? = null,
+        val rackPosition: Int? = null,
+        val rackFace: String? = null,
     ) : Route
 
     /**

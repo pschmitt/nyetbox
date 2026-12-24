@@ -27,6 +27,17 @@ Status: done, 2026-12-24 - unit tests and lint on a remote worker, each case aga
 
 Status: done, 2026-12-24 - unit tests and lint on a remote worker, restores against real databases in an emulator (`FirstRunDatabaseTest`).
 
+## NBC-514: rack view and cable trace
+
+- [x] A rack opens on its drawing: one side at a time, units to scale, rounded blocks with model and height, offline devices marked, and a small map of the whole rack that stays in view.
+- [x] Long free runs are drawn shorter. A free slot opens the device form with site, rack, unit and side filled in.
+- [x] "Other racks" switches to a rack of the same site.
+- [x] A cable opens on its way from end to end: devices with rack and unit, ports, and type, length and label of each cable. A patch panel is one stop.
+- [x] "Print both labels" suggests two copies of a label that names both ends. "Report a fault" starts a journal entry on the cable, which also works offline.
+- NetBox's own drawings stay behind "Diagram".
+
+Status: in progress on the branch `redesign`
+
 ## NBC-513: a setup code scanned while connected leaves the current server alone
 
 - [x] Another address gets its own profile and cache. Unsent changes stay with the server they were made for and are never sent to the new one.

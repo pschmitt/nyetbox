@@ -199,7 +199,6 @@
     <string name="generic_no_cable">No cable</string>
     <string name="generic_no_cable_path_to_trace">No cable path to trace.</string>
     <string name="generic_no_changelog_entries_found_for">No changelog entries found for this item.</string>
-    <string name="generic_no_elevation_cached">No %1$s elevation cached</string>
     <string name="generic_no_elevation_data_cached_yet">No elevation data cached yet - refresh while online</string>
     <string name="generic_no_journal_entries_found_for">No journal entries found for this item.</string>
     <string name="generic_no_matching_item_types">No matching item types.</string>
@@ -210,7 +209,6 @@
     <string name="generic_nothing_cached_yet_pull_to">Nothing cached yet - pull to sync</string>
     <string name="generic_of">%1$s of %2$s</string>
     <string name="generic_pinned">Pinned</string>
-    <string name="generic_rack_elevation">Rack elevation</string>
     <string name="generic_rear">Rear</string>
     <string name="generic_rear_image">Rear image</string>
     <string name="generic_review">Review</string>
@@ -1316,4 +1314,26 @@
     <string name="device_port_trace">Trace cable</string>
     <string name="device_ports_show_all">Show all %1$d ports</string>
     <string name="device_ports_show_fewer">Show fewer ports</string>
+    <plurals name="rack_units_free">
+        <item quantity="one">%1$d of %2$d unit free</item>
+        <item quantity="other">%1$d of %2$d units free</item>
+    </plurals>
+    <plurals name="rack_unit_count">
+        <item quantity="one">%1$d unit</item>
+        <item quantity="other">%1$d units</item>
+    </plurals>
+    <string name="rack_site_and_free_units">%1$s, %2$s</string>
+    <string name="rack_turn_around">Tap to see the other side</string>
+    <string name="rack_other_racks">Other racks</string>
+    <string name="rack_add_device">Add a device here</string>
+    <string name="rack_slot_free">%1$s free</string>
+    <string name="rack_slots_free">%1$s to %2$s free</string>
+    <string name="rack_slot_in_use">In use</string>
+    <string name="rack_unit">Unit %1$d</string>
+    <string name="rack_units">Units %1$d to %2$d</string>
+    <string name="rack_marked_offline">Marked offline</string>
+    <string name="trace_from_to">%1$s to %2$s</string>
+    <string name="trace_cable_label">label %1$s</string>
+    <string name="trace_print_both_labels">Print both labels</string>
+    <string name="trace_report_fault">Report a fault</string>
 </resources>

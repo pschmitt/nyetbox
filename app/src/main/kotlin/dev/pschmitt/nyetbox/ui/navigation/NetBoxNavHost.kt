@@ -318,6 +318,18 @@ fun NetBoxNavHost(
                     )
                 },
                 onAddComponent = { navController.navigate(Route.AddComponent(route.id)) },
+                onAddDeviceToRack = { siteId, rackId, position, face ->
+                    navController.navigate(
+                        Route.GenericCreate(
+                            endpointPath = DEVICES_ENDPOINT_PATH,
+                            label = "device",
+                            siteId = siteId,
+                            rackId = rackId,
+                            rackPosition = position,
+                            rackFace = face,
+                        )
+                    )
+                },
                 onChangeDiffClick = { changeId ->
                     navController.navigate(Route.ObjectChangeDiff(changeId))
                 },

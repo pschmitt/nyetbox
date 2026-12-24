@@ -55,7 +55,9 @@ import dev.pschmitt.nyetbox.ui.common.displayMessage
 import dev.pschmitt.nyetbox.ui.common.documentMediaFlow
 import dev.pschmitt.nyetbox.ui.common.shouldShowRefreshQueuedToast
 import dev.pschmitt.nyetbox.ui.common.targetedSyncToast
+import dev.pschmitt.nyetbox.ui.devicedetail.formatRackUnit
 import dev.pschmitt.nyetbox.ui.navigation.Route
+import dev.pschmitt.nyetbox.ui.theme.isOfflineStatus
 import java.io.File
 import javax.inject.Inject
 import kotlinx.coroutines.Dispatchers
@@ -88,7 +90,7 @@ import kotlinx.serialization.json.intOrNull
 private const val DEVICES_ENDPOINT_PATH = NetBoxRef.DEVICES_ENDPOINT_PATH
 
 data class RackDevicePreview(
-    val deviceTypeId: Int,
+    val model: String?,
     val frontUrl: String?,
     val rearUrl: String?,
 )
@@ -432,23 +434,57 @@ constructor(
                 val types = deviceTypes.associateBy { it.id }
                 devices
                     .mapNotNull { entity ->
-                        val objectJson = decode(entity.json) ?: return@mapNotNull null
-                        val deviceTypeId =
-                            (objectJson["device_type"] as? JsonObject)?.let {
-                                (it["id"] as? JsonPrimitive)?.intOrNull
-                            } ?: return@mapNotNull null
-                        val deviceType = types[deviceTypeId] ?: return@mapNotNull null
+                        val typeJson =
+                            decode(entity.json)?.get("device_type") as? JsonObject
+                                ?: return@mapNotNull null
+                        val type = (typeJson["id"] as? JsonPrimitive)?.intOrNull?.let(types::get)
                         entity.id to
                             RackDevicePreview(
-                                deviceTypeId = deviceTypeId,
-                                frontUrl = deviceType.frontImageUrl,
-                                rearUrl = deviceType.rearImageUrl,
+                                model =
+                                    (typeJson["model"] as? JsonPrimitive)?.contentOrNull
+                                        ?: (typeJson["display"] as? JsonPrimitive)?.contentOrNull,
+                                frontUrl = type?.frontImageUrl,
+                                rearUrl = type?.rearImageUrl,
                             )
                     }
                     .toMap()
             }
             .flowOn(Dispatchers.Default)
             .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyMap())
+
+    val offlineDeviceIds: StateFlow<Set<Int>> =
+        (if (isRack) deviceRepository.observeOfflineDeviceIds() else flowOf(emptySet())).stateIn(
+            viewModelScope,
+            SharingStarted.WhileSubscribed(5000),
+            emptySet(),
+        )
+
+    /** The site of a rack. */
+    val rackSite: StateFlow<RefTarget?> =
+        decodedObject
+            .map { rack ->
+                val site = rack?.takeIf { isRack }?.get("site") as? JsonObject
+                val id = (site?.get("id") as? JsonPrimitive)?.intOrNull
+                val name = (site?.get("display") as? JsonPrimitive)?.contentOrNull
+                if (id == null || name == null) null
+                else RefTarget(name, NetBoxRef.SITES_ENDPOINT_PATH, id)
+            }
+            .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), null)
+
+    /** The other racks of the same site. */
+    val otherRacks: StateFlow<List<RefTarget>> =
+        rackSite
+            .flatMapLatest { site ->
+                if (site == null) flowOf(emptyList())
+                else repository.observeObjects(route.endpointPath, "", "site", site.id)
+            }
+            .map { racks ->
+                racks
+                    .filter { it.id != route.id }
+                    .map { RefTarget(it.display, route.endpointPath, it.id) }
+                    .sortedBy { it.display.lowercase() }
+            }
+            .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
 
     val isCable: Boolean = route.endpointPath == NetBoxRef.CABLES_ENDPOINT_PATH
 
@@ -470,6 +506,54 @@ constructor(
             }
             .flowOn(Dispatchers.Default)
             .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+
+    /** Rack, unit and state of the devices on the way, by device id. */
+    val tracePlaces: StateFlow<Map<Int, TraceDevicePlace>> =
+        traceSegments
+            .map { segments ->
+                segments
+                    .flatMap { it.nearEnds + it.farEnds }
+                    .mapNotNull { it.deviceTarget?.id }
+                    .distinct()
+            }
+            .distinctUntilChanged()
+            .flatMapLatest { ids ->
+                if (ids.isEmpty()) flowOf(emptyMap())
+                else
+                    combine(ids.map(deviceRepository::observeDevice)) { devices ->
+                        devices.filterNotNull().associate { device ->
+                            device.id to
+                                TraceDevicePlace(
+                                    rackName = device.rackName,
+                                    position = device.position?.let(::formatRackUnit),
+                                    siteName = device.siteName,
+                                    isOffline = isOfflineStatus(device.statusValue),
+                                )
+                        }
+                    }
+            }
+            .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyMap())
+
+    /** Type, length and label of the cables on the way, by cable id. */
+    val traceCableFacts: StateFlow<Map<Int, CableFacts>> =
+        traceSegments
+            .map { segments -> segments.mapNotNull { it.cable?.target?.id }.distinct() }
+            .distinctUntilChanged()
+            .flatMapLatest { ids ->
+                if (ids.isEmpty()) flowOf(emptyMap())
+                else
+                    combine(ids.map { repository.observeObject(route.endpointPath, it) }) { cables
+                        ->
+                        cables
+                            .filterNotNull()
+                            .mapNotNull { entity ->
+                                decode(entity.json)?.let { entity.id to cableFacts(it) }
+                            }
+                            .toMap()
+                    }
+            }
+            .flowOn(Dispatchers.Default)
+            .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyMap())
 
     private fun loadCableTrace() {
         val (endpointPath, id) = traceStartTarget.value ?: return

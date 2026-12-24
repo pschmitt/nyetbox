@@ -64,4 +64,33 @@ class RackBlocksTest {
             occupied = occupied,
             syncedAt = 0,
         )
+
+    private fun block(bottom: Double, units: Double, state: RackBlockState) =
+        RackBlock(1, "a", state, "", "", bottom, units)
+
+    @Test
+    fun `long free runs are drawn shorter and keep their outer unit numbers`() {
+        val free = block(5.0, 20.0, RackBlockState.Free)
+        assertEquals(3.0, free.drawnUnits, 0.0)
+        assertEquals(listOf(24, 5), free.unitLabels())
+        assertEquals(listOf(6, 5), block(5.0, 2.0, RackBlockState.Free).unitLabels())
+        assertEquals(1.0, block(5.0, 0.5, RackBlockState.Used).drawnUnits, 0.0)
+        assertEquals(emptyList<Int>(), block(5.5, 0.5, RackBlockState.Free).unitLabels())
+    }
+
+    @Test
+    fun `the miniature position follows the true scale`() {
+        val blocks =
+            listOf(
+                block(31.0, 10.0, RackBlockState.Used),
+                block(11.0, 20.0, RackBlockState.Free),
+                block(1.0, 10.0, RackBlockState.Used),
+            )
+        assertEquals(0f, blocks.miniatureFraction(-4.0), 0.001f)
+        assertEquals(0.25f, blocks.miniatureFraction(10.0), 0.001f)
+        assertEquals(0.5f, blocks.miniatureFraction(11.5), 0.001f)
+        assertEquals(0.75f, blocks.miniatureFraction(13.0), 0.001f)
+        assertEquals(1f, blocks.miniatureFraction(99.0), 0.001f)
+        assertEquals(0f, emptyList<RackBlock>().miniatureFraction(1.0), 0f)
+    }
 }

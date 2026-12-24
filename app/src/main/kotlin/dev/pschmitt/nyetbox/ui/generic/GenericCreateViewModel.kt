@@ -278,7 +278,7 @@ constructor(
                 when {
                     route.parentDeviceId != null && field.key in setOf("device", "device_id") ->
                         route.parentDeviceId.toString()
-                    else -> field.defaultValue.asFormValue()
+                    else -> rackSlotValue(route, field.key) ?: field.defaultValue.asFormValue()
                 }
         }
         initialValues.value = _values.value
@@ -377,3 +377,13 @@ constructor(
         const val CUSTOM_FIELDS_ENDPOINT_PATH = "api/extras/custom-fields/"
     }
 }
+
+/** The value a device form starts with when it was opened from a free slot of a rack. */
+internal fun rackSlotValue(route: Route.GenericCreate, fieldKey: String): String? =
+    when (fieldKey) {
+        "site" -> route.siteId?.toString()
+        "rack" -> route.rackId?.toString()
+        "position" -> route.rackPosition?.toString()
+        "face" -> route.rackFace
+        else -> null
+    }

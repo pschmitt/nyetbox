@@ -39,11 +39,12 @@ import dev.pschmitt.nyetbox.ui.generic.MarkdownEditor
 @Composable
 fun JournalEntryEditorDialog(
     entry: JournalEntryUi?,
+    initialKind: String? = null,
     state: JournalMutationUiState,
     onDismiss: () -> Unit,
     onSave: (kind: String, comments: String) -> Unit,
 ) {
-    var kind by remember(entry?.id) { mutableStateOf(entry?.kind ?: "info") }
+    var kind by remember(entry?.id) { mutableStateOf(entry?.kind ?: initialKind ?: "info") }
     var comments by remember(entry?.id) { mutableStateOf(entry?.comments.orEmpty()) }
     var kindMenuExpanded by remember { mutableStateOf(false) }
     val kindPresentation = journalKindPresentation(kind)

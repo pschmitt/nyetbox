@@ -22,12 +22,13 @@ private fun <T : Any> nullableListSaver(
 
 val PrintLabelRequestSaver: Saver<PrintLabelRequest?, Any> =
     nullableListSaver(
-        save = { listOf(it.objectUrl, it.labelText, it.longLabelText) },
+        save = { listOf(it.objectUrl, it.labelText, it.longLabelText, it.copies) },
         restore = {
             PrintLabelRequest(
                 objectUrl = it[0] as String,
                 labelText = it[1] as String,
                 longLabelText = it[2] as String?,
+                copies = it[3] as Int?,
             )
         },
     )

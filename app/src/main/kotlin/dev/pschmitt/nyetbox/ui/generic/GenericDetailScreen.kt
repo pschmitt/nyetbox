@@ -5,12 +5,9 @@ import android.content.ClipboardManager
 import android.content.Intent
 import android.net.Uri
 import androidx.compose.foundation.ExperimentalFoundationApi
-import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ViewList
 import androidx.compose.material.icons.filled.Bookmark
@@ -53,14 +50,12 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.unit.dp
 import androidx.core.content.getSystemService
-import androidx.core.graphics.toColorInt
 import androidx.core.net.toUri
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -88,7 +83,6 @@ import dev.pschmitt.nyetbox.ui.common.MatterPairingCodeDialog
 import dev.pschmitt.nyetbox.ui.common.MediaCarousel
 import dev.pschmitt.nyetbox.ui.common.MediaUploadDialog
 import dev.pschmitt.nyetbox.ui.common.MediaUploadKind
-import dev.pschmitt.nyetbox.ui.common.NyetboxCard
 import dev.pschmitt.nyetbox.ui.common.PrintLabelDialog
 import dev.pschmitt.nyetbox.ui.common.PrintLabelRequest
 import dev.pschmitt.nyetbox.ui.common.PrintLabelRequestSaver
@@ -120,6 +114,7 @@ fun GenericDetailScreen(
             reopenFocusedEditor: Boolean,
         ) -> Unit,
     onAddComponent: () -> Unit,
+    onAddDeviceToRack: (siteId: Int?, rackId: Int, position: Int, face: String) -> Unit,
     onChangeDiffClick: (changeId: Int) -> Unit,
     viewModel: GenericDetailViewModel = hiltViewModel(),
 ) {
@@ -159,7 +154,12 @@ fun GenericDetailScreen(
     val frontElevation by viewModel.frontElevation.collectAsStateWithLifecycle()
     val rearElevation by viewModel.rearElevation.collectAsStateWithLifecycle()
     val rackDevicePreviews by viewModel.rackDevicePreviews.collectAsStateWithLifecycle()
+    val offlineDeviceIds by viewModel.offlineDeviceIds.collectAsStateWithLifecycle()
+    val rackSite by viewModel.rackSite.collectAsStateWithLifecycle()
+    val otherRacks by viewModel.otherRacks.collectAsStateWithLifecycle()
     val traceSegments by viewModel.traceSegments.collectAsStateWithLifecycle()
+    val tracePlaces by viewModel.tracePlaces.collectAsStateWithLifecycle()
+    val traceCableFacts by viewModel.traceCableFacts.collectAsStateWithLifecycle()
     val rackElevationSvg by viewModel.rackElevationSvg.collectAsStateWithLifecycle()
     val traceSvg by viewModel.traceSvg.collectAsStateWithLifecycle()
     val relatedTarget by viewModel.relatedTarget.collectAsStateWithLifecycle()
@@ -190,6 +190,7 @@ fun GenericDetailScreen(
             mutableStateOf<ImageAttachmentEntity?>(null)
         }
     var showJournalEditor by rememberSaveable { mutableStateOf(false) }
+    var journalEditorKind by rememberSaveable { mutableStateOf<String?>(null) }
     var journalEditorEntry by
         rememberSaveable(stateSaver = JournalEntryUiSaver) { mutableStateOf<JournalEntryUi?>(null) }
     var imageViewer by remember { mutableStateOf<Pair<List<ImageViewerItem>, Int>?>(null) }
@@ -206,7 +207,10 @@ fun GenericDetailScreen(
     var focusedEditValue by remember { mutableStateOf("") }
     var routeFocusHandled by rememberSaveable { mutableStateOf(false) }
     var automaticEditStarted by rememberSaveable { mutableStateOf(false) }
-    var selectedTab by rememberSaveable { mutableIntStateOf(0) }
+    // Racks and cables open on their drawing.
+    var selectedTab by rememberSaveable {
+        mutableIntStateOf(if (viewModel.isRack || viewModel.isCable) 1 else 0)
+    }
     var openChangelogRequested by rememberSaveable { mutableStateOf(false) }
     val hiddenObjectKey = hiddenFieldObjectKey(viewModel.route.endpointPath)
     val isRouteFocusedEditor = viewModel.route.focusFieldKey != null
@@ -704,6 +708,7 @@ fun GenericDetailScreen(
                                     enabled = !isRefreshing,
                                     onClick = {
                                         journalEditorEntry = null
+                                        journalEditorKind = null
                                         showJournalEditor = true
                                         actionMenuExpanded = false
                                     },
@@ -1018,16 +1023,35 @@ fun GenericDetailScreen(
                                     }
                                 } else {
                                     item {
-                                        RackElevationOverview(
+                                        RackElevationView(
                                             front = frontElevation,
                                             rear = rearElevation,
-                                            previews = rackDevicePreviews,
+                                            devices = rackDevicePreviews,
+                                            offlineDeviceIds = offlineDeviceIds,
+                                            siteName = rackSite?.display,
+                                            otherRacks = otherRacks,
+                                            isLoading = isRefreshing,
                                             highlightDeviceId = highlightDeviceId,
                                             onDeviceClick = { id ->
                                                 onNavigateToReference(
                                                     "api/dcim/devices/",
                                                     id,
                                                     title ?: modelLabel,
+                                                )
+                                            },
+                                            onRackClick = { id ->
+                                                onNavigateToReference(
+                                                    viewModel.route.endpointPath,
+                                                    id,
+                                                    title ?: modelLabel,
+                                                )
+                                            },
+                                            onAddDevice = { position, face ->
+                                                onAddDeviceToRack(
+                                                    rackSite?.id,
+                                                    viewModel.route.id,
+                                                    position,
+                                                    face.apiValue,
                                                 )
                                             },
                                         )
@@ -1070,18 +1094,54 @@ fun GenericDetailScreen(
                                         )
                                     }
                                 } else {
-                                    items(traceSegments, key = { it.index }) { segment ->
-                                        CableTraceSegmentCard(
-                                            segment = segment,
+                                    item {
+                                        CableTraceView(
+                                            segments = traceSegments,
+                                            places = tracePlaces,
+                                            facts = traceCableFacts,
                                             onNavigate = { endpointPath, id ->
-                                                onNavigateToReference(
-                                                    endpointPath,
-                                                    id,
-                                                    title ?: modelLabel,
-                                                )
+                                                val isThisCable =
+                                                    id == viewModel.route.id &&
+                                                        endpointPath == viewModel.route.endpointPath
+                                                if (!isThisCable) {
+                                                    onNavigateToReference(
+                                                        endpointPath,
+                                                        id,
+                                                        title ?: modelLabel,
+                                                    )
+                                                }
                                             },
                                         )
                                     }
+                                }
+                                item {
+                                    val ends =
+                                        remember(traceSegments) {
+                                            cableEndNames(traceSegments, viewModel.route.id)
+                                        }
+                                    val url = webUrl
+                                    CableTraceActions(
+                                        onPrintLabels =
+                                            if (ends == null || url == null) null
+                                            else {
+                                                {
+                                                    // The same text on both ends, as a label should
+                                                    // say where the cable comes from and goes to.
+                                                    val text = "${ends.first}\n${ends.second}"
+                                                    printRequest =
+                                                        PrintLabelRequest(
+                                                            objectUrl = url,
+                                                            labelText = text,
+                                                            copies = 2,
+                                                        )
+                                                }
+                                            },
+                                        onReportFault = {
+                                            journalEditorEntry = null
+                                            journalEditorKind = "danger"
+                                            showJournalEditor = true
+                                        },
+                                    )
                                 }
                             } else if (visibleSelectedTab == journalTabIndex) {
                                 if (journalEntries.isEmpty()) {
@@ -1172,6 +1232,7 @@ fun GenericDetailScreen(
     if (showJournalEditor) {
         JournalEntryEditorDialog(
             entry = journalEditorEntry,
+            initialKind = journalEditorKind,
             state = journalMutationState,
             onDismiss = { if (!journalMutationState.isSaving) showJournalEditor = false },
             onSave = { kind, comments ->
@@ -1380,98 +1441,6 @@ private fun DiagramViewToggle(
                 )
             },
         )
-    }
-}
-
-@Composable
-private fun CableTraceSegmentCard(segment: CableTraceSegment, onNavigate: (String, Int) -> Unit) {
-    NyetboxCard {
-        Column(Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) {
-            segment.nearEnds.forEach { node -> CableTraceNodeRow(node, onNavigate) }
-            CableTraceCableRow(segment.cable)
-            if (segment.farEnds.isEmpty()) {
-                Text(
-                    stringResource(R.string.generic_not_connected_further),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    fontStyle = FontStyle.Italic,
-                )
-            } else {
-                segment.farEnds.forEach { node -> CableTraceNodeRow(node, onNavigate) }
-            }
-        }
-    }
-}
-
-@Composable
-private fun CableTraceNodeRow(node: CableTraceNode, onNavigate: (String, Int) -> Unit) {
-    Row(
-        verticalAlignment = Alignment.CenterVertically,
-        modifier = Modifier.padding(vertical = 6.dp),
-    ) {
-        Icon(
-            AppIcons.forEndpointPath(node.target.endpointPath),
-            contentDescription = null,
-            tint = MaterialTheme.colorScheme.primary,
-            modifier = Modifier.size(20.dp),
-        )
-        Spacer(Modifier.width(10.dp))
-        Column {
-            node.deviceTarget?.let { device ->
-                Text(
-                    device.display,
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.clickable { onNavigate(device.endpointPath, device.id) },
-                )
-            }
-            Text(
-                node.portLabel,
-                style = MaterialTheme.typography.bodyLarge,
-                modifier =
-                    Modifier.clickable { onNavigate(node.target.endpointPath, node.target.id) },
-            )
-        }
-    }
-}
-
-@Composable
-private fun CableTraceCableRow(cable: CableTraceCableInfo?) {
-    Row(
-        verticalAlignment = Alignment.CenterVertically,
-        modifier = Modifier.padding(start = 30.dp, top = 2.dp, bottom = 2.dp),
-    ) {
-        Icon(
-            Icons.Default.Cable,
-            contentDescription = null,
-            tint = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.size(14.dp),
-        )
-        Spacer(Modifier.width(8.dp))
-        if (cable == null) {
-            Text(
-                stringResource(R.string.generic_no_cable),
-                style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                fontStyle = FontStyle.Italic,
-            )
-        } else {
-            cable.color
-                ?.let { hex -> runCatching { Color("#$hex".toColorInt()) } }
-                ?.getOrNull()
-                ?.let { swatch ->
-                    Box(Modifier.size(10.dp).background(swatch, CircleShape))
-                    Spacer(Modifier.width(6.dp))
-                }
-            Text(
-                buildString {
-                    append(cable.label)
-                    cable.statusLabel?.let { append(" · $it") }
-                },
-                style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-        }
     }
 }
 

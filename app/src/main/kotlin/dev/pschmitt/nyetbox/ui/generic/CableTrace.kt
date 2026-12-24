@@ -94,3 +94,78 @@ private fun JsonObject.toTraceRefTarget(): RefTarget? {
     val endpointPath = NetBoxRef.endpointFromDetailUrl(url) ?: return null
     return RefTarget(display, endpointPath, id)
 }
+
+/** The way from one end to the other, as the trace page lists it. */
+sealed interface CableTraceStep {
+    /** Ports on one or more devices; more than one after a breakout cable. */
+    data class Hop(val nodes: List<CableTraceNode>) : CableTraceStep
+
+    data class Link(val cable: CableTraceCableInfo?) : CableTraceStep
+
+    /** The last cable or port leads nowhere. */
+    data object OpenEnd : CableTraceStep
+}
+
+/** Puts segments in a row; a patch panel, where one ends and the next starts, becomes one hop. */
+internal fun cableTraceSteps(segments: List<CableTraceSegment>): List<CableTraceStep> {
+    val steps = mutableListOf<CableTraceStep>()
+    segments.forEach { segment ->
+        val last = steps.lastOrNull() as? CableTraceStep.Hop
+        val sameDevice =
+            last != null &&
+                segment.nearEnds.any { near ->
+                    last.nodes.any {
+                        it.target == near.target ||
+                            (it.deviceTarget != null && it.deviceTarget.id == near.deviceTarget?.id)
+                    }
+                }
+        if (sameDevice) {
+            steps[steps.lastIndex] =
+                CableTraceStep.Hop((last!!.nodes + segment.nearEnds).distinctBy { it.target })
+        } else if (segment.nearEnds.isNotEmpty()) {
+            steps += CableTraceStep.Hop(segment.nearEnds)
+        }
+        if (segment.cable != null || segment.farEnds.isNotEmpty()) {
+            steps += CableTraceStep.Link(segment.cable)
+        }
+        if (segment.farEnds.isNotEmpty()) steps += CableTraceStep.Hop(segment.farEnds)
+    }
+    if (segments.lastOrNull()?.farEnds?.isEmpty() == true) steps += CableTraceStep.OpenEnd
+    return steps
+}
+
+/** "core-sw-01 Port 3" for both ends of the cable [cableId]; null unless both are known. */
+internal fun cableEndNames(segments: List<CableTraceSegment>, cableId: Int): Pair<String, String>? {
+    val segment = segments.firstOrNull { it.cable?.target?.id == cableId } ?: return null
+    fun name(nodes: List<CableTraceNode>) =
+        nodes.firstOrNull()?.let { node ->
+            listOfNotNull(node.deviceTarget?.display, node.portLabel).joinToString(" ")
+        }
+    return (name(segment.nearEnds) ?: return null) to (name(segment.farEnds) ?: return null)
+}
+
+/** What a cable's own record adds to the short form NetBox puts into a trace. */
+data class CableFacts(
+    val type: String?,
+    val length: String?,
+    val label: String?,
+    val color: String?,
+)
+
+internal fun cableFacts(cable: JsonObject): CableFacts {
+    fun choice(key: String): JsonObject? = cable[key] as? JsonObject
+    fun text(value: JsonElement?): String? =
+        (value as? JsonPrimitive)?.contentOrNull?.takeIf { it.isNotBlank() }
+    val length = text(cable["length"])?.toDoubleOrNull()?.let { it.trimmed() }
+    return CableFacts(
+        type = text(choice("type")?.get("label")) ?: text(cable["type"]),
+        length =
+            length?.let {
+                listOfNotNull(it, text(choice("length_unit")?.get("value"))).joinToString(" ")
+            },
+        label = text(cable["label"]),
+        color = text(cable["color"]),
+    )
+}
+
+private fun Double.trimmed(): String = if (this % 1.0 == 0.0) toLong().toString() else toString()
