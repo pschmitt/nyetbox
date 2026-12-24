@@ -3,6 +3,15 @@
 Running backlog/changelog for Nyetbox. One `## NBC-N:` entry per feature or fix,
 numbered sequentially (never reuse or renumber an id). See `AGENTS.md` for the full convention.
 
+## NBC-513: a setup code scanned while connected leaves the current server alone
+
+- [x] Another address gets its own profile and cache. Unsent changes stay with the server they were made for and are never sent to the new one.
+- [x] The same address keeps its profile, cache and unsent changes and only gets the new token. A code for a server that is already saved switches to it.
+- [x] The new connection is only tried at first (`ServerPin.candidate`). If it fails, nothing has changed; before, all settings were cleared. A backup restored from the login screen is treated the same way.
+- [x] Pages opened before the scan are closed, as they show objects of the previous server.
+
+Status: done, 2026-12-24 - unit tests and lint on a remote worker, the server switch against real databases in an emulator (`FirstRunDatabaseTest`).
+
 ## NBC-511: the first run uses the same database as every later one
 
 - [x] Connecting (by hand, with the setup QR code or from a backup) switches to the profile's own database. Before, the first process kept writing to `nyetbox.db` and the next start opened an empty `nyetbox-<id>.db`.

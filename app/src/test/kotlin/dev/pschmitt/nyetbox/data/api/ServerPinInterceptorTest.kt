@@ -74,6 +74,20 @@ class ServerPinInterceptorTest {
     }
 
     @Test
+    fun `a connection that is tried reaches only its own server and is not saved`() {
+        val a = profile("a", serverA, "token-a")
+        serverB.enqueue(MockResponse().setBody("{}"))
+        val tried = NetBoxCredentials(serverB.url("/").toString().trimEnd('/'), "token-b")
+        val client = client({ a.credentials }, { listOf(a) })
+
+        client.newCall(request(ServerPin.candidate(tried))).execute().close()
+
+        assertEquals(0, serverA.requestCount)
+        assertEquals("Token token-b", serverB.takeRequest().getHeader("Authorization"))
+        assertEquals("ServerPin(serverId=candidate)", ServerPin.candidate(tried).toString())
+    }
+
+    @Test
     fun `an untagged request keeps using the active server`() {
         val a = profile("a", serverA, "token-a")
         val b = profile("b", serverB, "token-b")

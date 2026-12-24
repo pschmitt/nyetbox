@@ -14,7 +14,17 @@ import okhttp3.Request
  * [AuthInterceptor] send the request to exactly that server instead of whichever one is active when
  * the request is finally sent.
  */
-data class ServerPin(val serverId: String)
+data class ServerPin(val serverId: String) {
+    /** Set for a connection that is only being tried: used as they are, no profile needed. */
+    internal var candidate: NetBoxCredentials? = null
+        private set
+
+    companion object {
+        /** Tries [credentials] without saving them and without touching the active server. */
+        fun candidate(credentials: NetBoxCredentials) =
+            ServerPin("candidate").apply { candidate = credentials }
+    }
+}
 
 /**
  * Thrown for a pinned request whose server no longer exists or has no usable URL. It is an
@@ -27,7 +37,7 @@ class ServerChangedIOException(message: String) : IOException(message), UserFaci
 
 /**
  * The credentials [request] must be sent with: those of the pinned server's profile for a tagged
- * request, or [active] for an untagged request.
+ * request, the ones being tried for a [ServerPin.candidate], or [active] for an untagged request.
  */
 internal fun resolveCredentials(
     request: Request,
@@ -35,6 +45,9 @@ internal fun resolveCredentials(
     profiles: List<ServerProfile>,
 ): NetBoxCredentials {
     val pin = request.tag(ServerPin::class.java) ?: return active
+    pin.candidate?.let {
+        return it
+    }
     val profile =
         profiles.firstOrNull { it.id == pin.serverId }
             ?: throw ServerChangedIOException("The server this request was issued for was removed")

@@ -8,10 +8,13 @@ import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
 import dev.pschmitt.nyetbox.R
 import dev.pschmitt.nyetbox.data.api.GenericNetBoxApi
+import dev.pschmitt.nyetbox.data.api.ServerPin
 import dev.pschmitt.nyetbox.data.backup.SettingsBackupManager
 import dev.pschmitt.nyetbox.data.backup.SettingsBackupPasswordRequiredException
 import dev.pschmitt.nyetbox.data.db.CacheDatabaseManager
+import dev.pschmitt.nyetbox.data.repository.NetBoxCredentials
 import dev.pschmitt.nyetbox.data.repository.SettingsRepository
+import dev.pschmitt.nyetbox.data.repository.isSameServerAddress
 import dev.pschmitt.nyetbox.sync.SyncScheduler
 import dev.pschmitt.nyetbox.ui.common.displayMessage
 import java.net.SocketTimeoutException
@@ -20,6 +23,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
+import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 
 sealed interface OnboardingUiState {
     data object Idle : OnboardingUiState
@@ -48,7 +52,12 @@ constructor(
     private val _uiState = MutableStateFlow<OnboardingUiState>(OnboardingUiState.Idle)
     val uiState: StateFlow<OnboardingUiState> = _uiState.asStateFlow()
 
-    fun connect(baseUrl: String, token: String, restoredBackup: Boolean = false) {
+    /**
+     * Connects to a NetBox, also while another one is already connected (a scanned setup code). The
+     * new credentials are only tried first: until NetBox accepts them, the current connection, its
+     * cache and its unsent changes are not touched (NBC-513).
+     */
+    fun connect(baseUrl: String, token: String) {
         if (baseUrl.isBlank() || token.isBlank()) {
             _uiState.value =
                 OnboardingUiState.Error(
@@ -56,45 +65,80 @@ constructor(
                 )
             return
         }
+        val credentials = NetBoxCredentials(baseUrl.trim().trimEnd('/'), token.trim())
+        validateThen(credentials) {
+            activate(credentials)
+            syncScheduler.scheduleStartup()
+            _uiState.value = OnboardingUiState.Success()
+        }
+    }
+
+    private fun validateThen(credentials: NetBoxCredentials, onAccepted: suspend () -> Unit) {
+        if (credentials.baseUrl.toHttpUrlOrNull() == null) {
+            _uiState.value =
+                OnboardingUiState.Error(
+                    context.getString(R.string.onboarding_couldn_t_reach_that_netbox)
+                )
+            return
+        }
         _uiState.value = OnboardingUiState.Validating
-        // Saved before the validation call so the dynamic base-url/auth interceptors pick it up.
-        settingsRepository.save(baseUrl, token)
         viewModelScope.launch {
             // Validate only the lightweight API root here. Walking every app/model during login
             // made setup QR scans look broken on slower devices because one late app discovery
             // could time out the whole onboarding flow. The full directory and object cache are
             // populated by the normal background sync after the credentials are accepted.
-            // Deliberately unpinned (NBC-497): validates the credentials that were just saved as
-            // active.
-            runCatching { api.getApiRoot(server = null) }
-                .onSuccess {
-                    // Before anything is cached or queued: this run has to use the same database
-                    // as every later one (NBC-511).
-                    cacheDatabaseManager.switchToActiveServer()
-                    syncScheduler.scheduleStartup()
-                    _uiState.value = OnboardingUiState.Success(restoredBackup)
-                }
-                .onFailure {
-                    settingsRepository.clear()
-                    _uiState.value = OnboardingUiState.Error(it.connectionMessage())
-                }
+            runCatching { api.getApiRoot(ServerPin.candidate(credentials)) }
+                .onSuccess { onAccepted() }
+                .onFailure { _uiState.value = OnboardingUiState.Error(it.connectionMessage()) }
         }
+    }
+
+    /** Makes the profile of this address the active one; an unknown address gets a new profile. */
+    private suspend fun activate(credentials: NetBoxCredentials) {
+        settingsRepository.awaitTokens()
+        val active = settingsRepository.activeServer.value
+        val sameAddress =
+            settingsRepository.serverProfiles.value.filter {
+                isSameServerAddress(it.baseUrl, credentials.baseUrl)
+            }
+        val known = sameAddress.firstOrNull { it.id == active?.id } ?: sameAddress.firstOrNull()
+        val profile =
+            if (known == null) {
+                settingsRepository.addServer(credentials.baseUrl, credentials.token)
+            } else {
+                settingsRepository.updateServer(
+                    known.id,
+                    known.baseUrl,
+                    credentials.token,
+                    displayName = null,
+                ) ?: known
+            }
+        val leavesServer = active != null && active.id != profile.id
+        if (leavesServer) syncScheduler.cancelForServerSwitch()
+        // Database and credentials change together, and before anything is cached or queued: this
+        // run has to use the same database as every later one (NBC-511).
+        cacheDatabaseManager.switchTo(profile) { settingsRepository.switchServer(profile.id) }
+        if (leavesServer) syncScheduler.schedulePeriodic()
     }
 
     fun restoreBackup(uri: Uri, password: String? = null) {
         _uiState.value = OnboardingUiState.Validating
         viewModelScope.launch {
             try {
-                backupManager.restore(uri, password)
-                // The active one, not the first: connect() saves these credentials to the active
-                // profile, and another server's would land in its database.
+                val settings = backupManager.read(uri, password).settings
+                // The server that will be active, not the first one: see restoreBackupSettings.
                 val profile =
-                    settingsRepository.activeServer.value
+                    settings.serverProfiles.firstOrNull { it.id == settings.activeServerId }
+                        ?: settings.serverProfiles.firstOrNull()
                         ?: error(context.getString(R.string.onboarding_backup_has_no_connection))
-                // A backup already contains validated connection credentials. Reuse the normal
-                // lightweight connection check so restore goes straight to the dashboard instead
-                // of leaving the user on the login screen with a second manual Submit step.
-                connect(profile.baseUrl, profile.token, restoredBackup = true)
+                // Restoring replaces every setting, so only do it once the connection works. Then
+                // go straight to the dashboard instead of leaving the user on the login screen
+                // with a second manual Submit step.
+                validateThen(profile.credentials) {
+                    backupManager.restore(uri, password)
+                    syncScheduler.scheduleStartup()
+                    _uiState.value = OnboardingUiState.Success(restoredBackup = true)
+                }
             } catch (_: SettingsBackupPasswordRequiredException) {
                 _uiState.value = OnboardingUiState.PasswordRequired(uri)
             } catch (error: Exception) {

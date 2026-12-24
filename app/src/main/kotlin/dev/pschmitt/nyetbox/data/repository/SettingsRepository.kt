@@ -24,6 +24,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
+import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import timber.log.Timber
 
 /**
@@ -43,6 +44,17 @@ internal fun resolveSyncAttachmentsToDisk(stored: Boolean?): Boolean =
 data class NetBoxCredentials(val baseUrl: String, val token: String) {
     val isValid: Boolean
         get() = baseUrl.isNotBlank() && token.isNotBlank()
+}
+
+/**
+ * Whether two base URLs lead to the same NetBox: same scheme, host, port and path. Only then may a
+ * new login reuse a profile, as its cache and unsent changes belong to that address (NBC-513).
+ */
+internal fun isSameServerAddress(first: String, second: String): Boolean {
+    fun normalized(url: String) =
+        url.trim().toHttpUrlOrNull()?.run { "$scheme://$host:$port${encodedPath.trimEnd('/')}" }
+    val address = normalized(first) ?: return false
+    return address == normalized(second)
 }
 
 /** A saved connection. Only one profile is active, but every profile keeps its own cache. */

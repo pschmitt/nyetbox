@@ -90,9 +90,9 @@ fun NetBoxNavHost(
                 onScanSetupClick = { navController.navigate(Route.Scanner(fromOnboarding = true)) },
                 onDone = {
                     onSetupConsumed()
-                    navController.navigate(Route.Dashboard) {
-                        popUpTo(Route.Onboarding) { inclusive = true }
-                    }
+                    // Everything: pages opened before a setup code was scanned show objects of the
+                    // previous server, and saving there would write to this one.
+                    navController.navigate(Route.Dashboard) { popUpTo(0) { inclusive = true } }
                     onSetupCompleted()
                 },
             )
