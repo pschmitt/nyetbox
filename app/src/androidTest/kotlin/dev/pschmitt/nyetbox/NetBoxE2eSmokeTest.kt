@@ -21,7 +21,7 @@ class NetBoxE2eSmokeTest : NetBoxJourneyTest() {
 
         composeRule.onNodeWithContentDescription("Open navigation").performClick()
         waitForTag("e2e-device-list-entry", 60_000)
-        composeRule.onNodeWithTag("e2e-device-list-entry").performClick()
+        openDeviceListFromDrawer()
         openDeviceFromList("CI E2E Device", 120_000)
         waitForTag("e2e-device-sticker", 30_000)
         captureE2eScreenshot("smoke-02-device-detail")

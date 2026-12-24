@@ -25,6 +25,8 @@ import androidx.test.platform.app.InstrumentationRegistry
 import androidx.test.uiautomator.UiDevice
 import dev.pschmitt.nyetbox.data.repository.E2E_SYNC_COMPLETE_MARKER
 import org.junit.Rule
+import org.junit.rules.TestWatcher
+import org.junit.runner.Description
 
 /**
  * Shared Compose-test-rule plumbing and wait/retry helpers for the real-device journeys that
@@ -40,6 +42,27 @@ abstract class NetBoxJourneyTest {
     }
 
     @get:Rule val composeRule = createAndroidComposeRule<MainActivity>()
+
+    /** Runs inside [composeRule], so the page of a failed step is still there to be named. */
+    @get:Rule(order = 1)
+    val openPageOnFailure =
+        object : TestWatcher() {
+            override fun failed(e: Throwable, description: Description) {
+                val pages =
+                    listOf("e2e-home-title", "e2e-device-list-row", "e2e-device-sticker").filter {
+                        runCatching {
+                                composeRule.onAllNodesWithTag(it).fetchSemanticsNodes().isNotEmpty()
+                            }
+                            .getOrDefault(false)
+                    }
+                val drawerOpen =
+                    runCatching {
+                            composeRule.onNodeWithTag("e2e-device-list-entry").isDisplayed()
+                        }
+                        .getOrDefault(false)
+                logDiagnostic("failed with $pages on screen, drawer open: $drawerOpen")
+            }
+        }
 
     protected val arguments
         get() = InstrumentationRegistry.getArguments()
@@ -213,6 +236,19 @@ abstract class NetBoxJourneyTest {
                 .fetchSemanticsNodes()
                 .isNotEmpty()
         }
+    }
+
+    /**
+     * Taps "Devices" in the open drawer until the drawer closes: one run lost the tap and waited in
+     * vain for the list. Whether the list has rows is up to the caller.
+     */
+    protected fun openDeviceListFromDrawer() {
+        val entry = "e2e-device-list-entry"
+        repeat(5) {
+            composeRule.onNodeWithTag(entry).performClick()
+            if (runCatching { waitForTagNotDisplayed(entry, 5_000) }.isSuccess) return
+        }
+        error("The drawer stays open after 5 taps on Devices")
     }
 
     protected fun openDeviceFromList(name: String, timeoutMillis: Long) {

@@ -2,8 +2,10 @@ package dev.pschmitt.nyetbox
 
 import android.content.Intent
 import android.net.Uri
+import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextClearance
 import androidx.compose.ui.test.performTextInput
@@ -117,7 +119,7 @@ class NetBoxE2eTest : NetBoxJourneyTest() {
         ) {
             composeRule.onNodeWithContentDescription("Open navigation").performClick()
         }
-        composeRule.onNodeWithTag("e2e-device-list-entry").performClick()
+        openDeviceListFromDrawer()
         openDeviceFromList("CI E2E Device", timeoutMillis = 180_000)
         waitForTag("e2e-device-sticker", timeoutMillis = 30_000)
 
@@ -158,17 +160,21 @@ class NetBoxE2eTest : NetBoxJourneyTest() {
         composeRule.runOnUiThread {
             composeRule.activity.settingsRepository.setOfflineMode(true)
         }
-        composeRule.onNodeWithTag("e2e-device-list-entry").performClick()
+        openDeviceListFromDrawer()
         waitForDeviceRow("CI E2E Device", timeoutMillis = 30_000)
 
-        // The device-list-entry click above lands here through the offline-mode path, which - like
-        // every other post-click transition in this journey - needs a beat before the bottom bar's
-        // own "Home" tab has actually composed. Every other click after a navigation-triggering
-        // action in this file waits for its target first; this one didn't.
+        // A single tap can get lost on a busy emulator. Tap again until the home page is really
+        // open; only then does a missing notice mean anything.
         waitForTag("e2e-tab-dashboard", 30_000)
-        composeRule.onNodeWithTag("e2e-tab-dashboard").performClick()
+        waitForTagAbsent("e2e-home-title", 30_000)
+        clickUntilTagAppears(
+            clickTag = "e2e-tab-dashboard",
+            destinationTag = "e2e-home-title",
+        )
         waitForText("Showing cached data; network sync is paused", timeoutMillis = 30_000)
-        waitForTag("e2e-home-title", 30_000)
+        composeRule
+            .onNodeWithText("Showing cached data; network sync is paused", useUnmergedTree = true)
+            .assertIsDisplayed()
         captureE2eScreenshot("05-offline-dashboard")
         // Two consecutive runs failed only in teardown after this point - the test body itself
         // passed both times (zero assertion failures), but ActivityScenarioRule.after() then hung
