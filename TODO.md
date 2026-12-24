@@ -41,6 +41,7 @@ Status: done, 2026-12-24 - unit tests and lint on a remote worker, the server sw
 - [x] The header is the device's label tape: QR code, name, asset tag, model.
 - [x] "It is here" writes a journal entry through the offline queue and shows when the place was last confirmed. "Moved" opens the editor.
 - [x] Port grid with cabled, free and disabled ports, the far end of the selected one, and its cable. Folded above 48 ports; patch panels show their front ports. Ports with the same number are grouped by what comes before it.
+- [x] A long press on the sticker (or its TalkBack action) copies the asset tag. Long names break between their parts and get smaller.
 - [x] Edit moved from the menu to the top bar, "Print label" is also a button below the details.
 
 Status: in progress on the branch `redesign`.
@@ -61,7 +62,8 @@ Status: done, 2026-12-24 - unit tests and lint on a remote worker, the restart a
 - [x] Recent changes come first and say what changed, not only who changed what. Last viewed is a row of chips, counts are small links, racks appear as miniatures if NetBox has any.
 - [x] Sections can still be hidden and reordered. Search is hidden by default, it has its own tab.
 - [x] The sync card only shows when something needs attention, otherwise one quiet line at the end.
-- [x] A new journal entry shows the object it was written for and its text, not its date.
+- [x] A new journal entry shows the object it was written for and its text, not its date, and opens that object.
+- [x] Changes that follow each other, by one person to one object, share a row with a count. "All" shows each one.
 
 Status: in progress on the branch `redesign`.
 

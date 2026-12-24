@@ -156,6 +156,7 @@ internal fun WaitingChangesButton(count: Int, onClick: () -> Unit) {
 internal fun ChangeRow(
     change: ObjectChangeEntity,
     summary: ChangeLine?,
+    count: Int,
     onClick: () -> Unit,
     onDiffClick: () -> Unit,
 ) {
@@ -163,13 +164,20 @@ internal fun ChangeRow(
         Column(Modifier.weight(1f)) {
             Text(
                 if (summary is JournalNote)
-                    summary.objectName ?: stringResource(R.string.home_journal_entry)
+                    summary.target?.display ?: stringResource(R.string.home_journal_entry)
                 else change.objectRepr,
                 style = MaterialTheme.typography.titleLarge,
                 maxLines = 2,
                 overflow = TextOverflow.Ellipsis,
             )
             ChangeSentence(change, summary)
+            if (count > 1) {
+                Text(
+                    pluralStringResource(R.plurals.home_change_count, count, count),
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
         }
         val fullTime = formatNetBoxDateTime(change.time)
         Text(

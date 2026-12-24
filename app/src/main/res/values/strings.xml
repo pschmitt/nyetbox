@@ -1278,6 +1278,10 @@
     <string name="home_change_spoken">%1$s changed %2$s from %3$s to %4$s</string>
     <string name="home_change_spoken_set">%1$s set %2$s to %3$s</string>
     <string name="home_change_spoken_cleared">%1$s cleared %2$s</string>
+    <plurals name="home_change_count">
+        <item quantity="one">%1$d change</item>
+        <item quantity="other">%1$d changes</item>
+    </plurals>
     <plurals name="home_change_more">
         <item quantity="one">and %1$d more field</item>
         <item quantity="other">and %1$d more fields</item>
@@ -1299,7 +1303,9 @@
     <string name="device_place_in_rack">%1$s, unit %2$s</string>
     <string name="device_location_never_confirmed">Not confirmed yet. Confirming adds a journal entry.</string>
     <string name="device_location_confirmation_waiting">Confirmed just now, will sync when online.</string>
-    <string name="device_location_last_confirmed">Last confirmed %1$s. Confirming adds a journal entry.</string>
+    <string name="device_location_confirmed">Confirmed %1$s</string>
+    <string name="device_location_confirmed_just_now">Confirmed just now</string>
+    <string name="device_sticker_copy_asset_tag">Copy asset tag</string>
     <string name="device_port_cabled">cable connected</string>
     <string name="device_port_disabled">Disabled</string>
     <string name="device_port_free">Nothing connected</string>

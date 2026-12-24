@@ -1,6 +1,8 @@
 package dev.pschmitt.nyetbox.ui.devicedetail
 
 import dev.pschmitt.nyetbox.ui.generic.JournalEntryUi
+import java.time.Instant
+import java.time.temporal.ChronoUnit
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Test
@@ -46,5 +48,25 @@ class LocationConfirmationTest {
     fun aRackThatIsCalledRackIsNotNamedTwice() {
         assertEquals("rack B04", rackInSentence("B04"))
         assertEquals("Rack B04", rackInSentence("Rack B04"))
+    }
+
+    @Test
+    fun theAgeUsesTheLargestUnitThatFits() {
+        val now = Instant.parse("2026-12-24T12:00:00Z").toEpochMilli()
+        fun age(created: String) = confirmationAge(created, now)
+        assertEquals(ConfirmationAge.JustNow, age("2026-12-24T11:59:30Z"))
+        assertEquals(ConfirmationAge.JustNow, age("2026-12-24T12:00:30Z"))
+        assertEquals(ConfirmationAge.Past(5, ChronoUnit.MINUTES), age("2026-12-24T11:55:00Z"))
+        assertEquals(ConfirmationAge.Past(3, ChronoUnit.HOURS), age("2026-12-24T09:00:00Z"))
+        assertEquals(ConfirmationAge.Past(3, ChronoUnit.WEEKS), age("2026-12-02T12:00:00Z"))
+        assertEquals(ConfirmationAge.Past(2, ChronoUnit.YEARS), age("2024-12-01T12:00:00Z"))
+        assertEquals(ConfirmationAge.Unknown, age("2026-12-25T12:00:00Z"))
+        assertEquals(ConfirmationAge.Unknown, age("yesterday"))
+    }
+
+    @Test
+    fun namesBreakAfterTheirSeparators() {
+        assertEquals("core-\u200Bsw_\u200B01.\u200Blab", breakableName("core-sw_01.lab"))
+        assertEquals("a--\u200Bb-", breakableName("a--b-"))
     }
 }

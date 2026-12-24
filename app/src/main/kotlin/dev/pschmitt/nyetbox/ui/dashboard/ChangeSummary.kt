@@ -1,6 +1,9 @@
 package dev.pschmitt.nyetbox.ui.dashboard
 
+import dev.pschmitt.nyetbox.data.db.ObjectChangeEntity
 import dev.pschmitt.nyetbox.data.repository.CustomFieldDefinition
+import dev.pschmitt.nyetbox.data.schema.NetBoxRef
+import dev.pschmitt.nyetbox.ui.generic.RefTarget
 import dev.pschmitt.nyetbox.ui.theme.isOfflineStatus
 import java.time.Instant
 import java.time.OffsetDateTime
@@ -16,7 +19,7 @@ import kotlinx.serialization.json.contentOrNull
 sealed interface ChangeLine
 
 /** A new journal entry: its own name is only a date, so the object and the text stand in for it. */
-data class JournalNote(val objectName: String?, val text: String) : ChangeLine
+data class JournalNote(val target: RefTarget?, val text: String) : ChangeLine
 
 /** The one field of a change that tells most about it, ready to show on the home screen. */
 data class ChangeSummary(
@@ -55,7 +58,7 @@ internal suspend fun summarizeChange(
     change: JsonObject,
     labels: DiffLabels,
     customFieldDefinitions: List<CustomFieldDefinition> = emptyList(),
-    resolveJournalObject: suspend (journalEntryId: Int) -> String? = { null },
+    resolveJournalObject: suspend (journalEntryId: Int) -> JsonObject? = { null },
     resolveDisplay: suspend (endpointPath: String, id: Int) -> String?,
 ): ChangeLine? {
     journalNote(change, resolveJournalObject)?.let {
@@ -85,13 +88,50 @@ internal suspend fun summarizeChange(
 
 private suspend fun journalNote(
     change: JsonObject,
-    resolveObject: suspend (journalEntryId: Int) -> String?,
+    resolveObject: suspend (journalEntryId: Int) -> JsonObject?,
 ): JournalNote? {
     if (change.text("changed_object_type") != "extras.journalentry") return null
     if ((change["action"] as? JsonObject)?.text("value") != "create") return null
     val text = change.snapshot("postchange_data")?.text("comments")?.singleLine() ?: return null
     val id = change.text("changed_object_id")?.toIntOrNull()
-    return JournalNote(objectName = id?.let { resolveObject(it) }, text = text)
+    return JournalNote(target = id?.let { resolveObject(it) }?.toRefTarget(), text = text)
+}
+
+private fun JsonObject.toRefTarget(): RefTarget? {
+    val endpointPath = text("url")?.let(NetBoxRef::endpointFromDetailUrl) ?: return null
+    val id = text("id")?.toIntOrNull() ?: return null
+    return RefTarget(text("display") ?: "#$id", endpointPath, id)
+}
+
+/** Changes that follow each other, by one person to one object. [newest] stands for all of them. */
+data class ChangeGroup(val newest: ObjectChangeEntity, val count: Int)
+
+internal fun groupChanges(
+    changes: List<ObjectChangeEntity>,
+    lines: Map<Int, ChangeLine>,
+): List<ChangeGroup> {
+    val groups = mutableListOf<ChangeGroup>()
+    changes.forEach { change ->
+        val last = groups.lastOrNull()
+        val key = change.objectKey(lines[change.id])
+        if (
+            last != null &&
+                key != null &&
+                last.newest.userDisplay == change.userDisplay &&
+                last.newest.objectKey(lines[last.newest.id]) == key
+        ) {
+            groups[groups.lastIndex] = last.copy(count = last.count + 1)
+        } else {
+            groups += ChangeGroup(change, 1)
+        }
+    }
+    return groups
+}
+
+/** Null if the object is not known well enough to say that two changes are about the same one. */
+private fun ObjectChangeEntity.objectKey(line: ChangeLine?): Pair<String, Int>? {
+    if (line is JournalNote) return line.target?.let { it.endpointPath to it.id }
+    return targetEndpointPath?.let { path -> targetId?.let { path to it } }
 }
 
 private fun JsonObject.text(key: String): String? = (this[key] as? JsonPrimitive)?.contentOrNull

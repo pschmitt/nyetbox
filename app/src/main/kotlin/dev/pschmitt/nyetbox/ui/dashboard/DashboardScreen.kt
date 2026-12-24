@@ -141,6 +141,8 @@ fun DashboardScreen(
     val recentVisits by viewModel.recentVisits.collectAsStateWithLifecycle()
     val news by viewModel.news.collectAsStateWithLifecycle()
     val changeSummaries by viewModel.changeSummaries.collectAsStateWithLifecycle()
+    val changeGroups =
+        remember(changelog, changeSummaries) { groupChanges(changelog, changeSummaries) }
     val racks by viewModel.racks.collectAsStateWithLifecycle()
     val modelsByEndpointPath by viewModel.modelsByEndpointPath.collectAsStateWithLifecycle()
     val conflictCount by viewModel.conflictCount.collectAsStateWithLifecycle()
@@ -450,7 +452,8 @@ fun DashboardScreen(
                             action =
                                 when {
                                     section == DashboardSection.RecentChanges &&
-                                        changelog.size > RECENT_CHANGES_PREVIEW_LIMIT -> {
+                                        (changelog.size > RECENT_CHANGES_PREVIEW_LIMIT ||
+                                            changeGroups.size < changelog.size) -> {
                                         {
                                             ShowAllButton(
                                                 onClick = {
@@ -484,32 +487,35 @@ fun DashboardScreen(
                                             stringResource(R.string.dashboard_no_changes_cached),
                                         )
                                     } else {
-                                        changelog
-                                            .take(
-                                                if (recentChangesExpanded) Int.MAX_VALUE
-                                                else RECENT_CHANGES_PREVIEW_LIMIT
+                                        val shownChanges =
+                                            if (recentChangesExpanded)
+                                                changelog.map { ChangeGroup(it, 1) }
+                                            else changeGroups.take(RECENT_CHANGES_PREVIEW_LIMIT)
+                                        shownChanges.forEach { (change, count) ->
+                                            val noted =
+                                                (changeSummaries[change.id] as? JournalNote)?.target
+                                            val path =
+                                                noted?.endpointPath ?: change.targetEndpointPath
+                                            val id = noted?.id ?: change.targetId
+                                            ChangeRow(
+                                                change = change,
+                                                summary = changeSummaries[change.id],
+                                                count = count,
+                                                onClick = {
+                                                    // A deleted object has no page left.
+                                                    if (
+                                                        path == null ||
+                                                            id == null ||
+                                                            change.actionValue == "delete"
+                                                    ) {
+                                                        onChangeDiffClick(change.id)
+                                                    } else {
+                                                        onNavigateToReference(path, id)
+                                                    }
+                                                },
+                                                onDiffClick = { onChangeDiffClick(change.id) },
                                             )
-                                            .forEach { change ->
-                                                val path = change.targetEndpointPath
-                                                val id = change.targetId
-                                                ChangeRow(
-                                                    change = change,
-                                                    summary = changeSummaries[change.id],
-                                                    onClick = {
-                                                        // A deleted object has no page left.
-                                                        if (
-                                                            path == null ||
-                                                                id == null ||
-                                                                change.actionValue == "delete"
-                                                        ) {
-                                                            onChangeDiffClick(change.id)
-                                                        } else {
-                                                            onNavigateToReference(path, id)
-                                                        }
-                                                    },
-                                                    onDiffClick = { onChangeDiffClick(change.id) },
-                                                )
-                                            }
+                                        }
                                     }
                                 DashboardSection.RecentlyViewed ->
                                     if (recentVisits.isEmpty()) {

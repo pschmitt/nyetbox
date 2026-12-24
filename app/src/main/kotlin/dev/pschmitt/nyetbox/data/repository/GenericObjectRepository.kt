@@ -355,12 +355,11 @@ constructor(
     suspend fun cachedDisplay(endpointPath: String, id: Int): String? =
         dao.getById(endpointPath, id)?.display
 
-    /** The name of the object a cached journal entry was written for. */
-    suspend fun cachedJournalObjectName(journalEntryId: Int): String? {
+    /** The object a cached journal entry was written for, as NetBox nests it. */
+    suspend fun cachedJournalObject(journalEntryId: Int): JsonObject? {
         val cached = dao.getById(JOURNAL_ENTRY_ENDPOINT_PATH, journalEntryId) ?: return null
         val entry = runCatching { json.parseToJsonElement(cached.json).jsonObject }.getOrNull()
-        val target = entry?.get("assigned_object") as? JsonObject
-        return (target?.get("display") as? JsonPrimitive)?.contentOrNull
+        return entry?.get("assigned_object") as? JsonObject
     }
 
     suspend fun cachedCount(endpointPath: String): Int = dao.count(endpointPath)

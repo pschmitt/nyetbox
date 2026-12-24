@@ -290,7 +290,7 @@ constructor(
                                 change,
                                 labels,
                                 definitions,
-                                genericObjectRepository::cachedJournalObjectName,
+                                genericObjectRepository::cachedJournalObject,
                                 genericObjectRepository::cachedDisplay,
                             )
                             ?.let { put(id, it) }

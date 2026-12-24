@@ -602,11 +602,13 @@ fun DeviceDetailScreen(
                         val deviceTypePreview = deviceTypeViewerItems.firstOrNull { item ->
                             item.photoKind == MediaUploadKind.DeviceTypeFront
                         }
+                        val assetTagLabel = stringResource(R.string.device_detail_asset_tag)
                         DeviceSticker(
                             name = current.name,
                             assetTag = current.assetTag,
                             model = current.deviceTypeModel,
                             url = webUrl,
+                            onCopyAssetTag = { tag -> onCopyValue(assetTagLabel, tag) },
                         )
                         if (deviceTypePreview != null || isFieldVisible("status")) {
                             Row(

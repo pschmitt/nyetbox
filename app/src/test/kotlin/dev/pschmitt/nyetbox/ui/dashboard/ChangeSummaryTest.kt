@@ -1,5 +1,7 @@
 package dev.pschmitt.nyetbox.ui.dashboard
 
+import dev.pschmitt.nyetbox.data.db.ObjectChangeEntity
+import dev.pschmitt.nyetbox.ui.generic.RefTarget
 import java.time.Instant
 import java.time.ZoneId
 import java.util.Locale
@@ -71,16 +73,61 @@ class ChangeSummaryTest {
             summarizeChange(
                 entry(action),
                 labels,
-                resolveJournalObject = { id -> name.takeIf { id == 7 } },
+                resolveJournalObject = { id ->
+                    name
+                        ?.takeIf { id == 7 }
+                        ?.let {
+                            Json.parseToJsonElement(
+                                    """{"id":1,"display":"$it",
+                                    "url":"https://netbox.invalid/api/dcim/devices/1/"}"""
+                                )
+                                .jsonObject
+                        }
+                },
             ) { _, _ ->
                 null
             }
         assertEquals(
-            JournalNote("core-sw-01", "Location confirmed: rack B04"),
+            JournalNote(
+                RefTarget("core-sw-01", "api/dcim/devices/", 1),
+                "Location confirmed: rack B04",
+            ),
             line("create", "core-sw-01"),
         )
         assertEquals(JournalNote(null, "Location confirmed: rack B04"), line("create", null))
         assertNull(line("delete", "core-sw-01"))
+    }
+
+    @Test
+    fun `consecutive changes by one person to one object become one row`() {
+        fun change(id: Int, user: String, target: Int?, path: String = "api/dcim/devices/") =
+            ObjectChangeEntity(
+                id = id,
+                time = "",
+                userDisplay = user,
+                actionValue = "update",
+                actionLabel = "Updated",
+                objectRepr = "x",
+                targetEndpointPath = target?.let { path },
+                targetId = target,
+                syncedAt = 0,
+            )
+        val note = JournalNote(RefTarget("a", "api/dcim/devices/", 1), "Location confirmed")
+        val changes =
+            listOf(
+                change(9, "mara", 70, "api/extras/journal-entries/"),
+                change(8, "mara", 71, "api/extras/journal-entries/"),
+                change(7, "mara", 1),
+                change(6, "jon", 1),
+                change(5, "jon", 2),
+                change(4, "jon", 1),
+                change(3, "jon", null),
+                change(2, "jon", null),
+            )
+        assertEquals(
+            listOf(9 to 3, 6 to 1, 5 to 1, 4 to 1, 3 to 1, 2 to 1),
+            groupChanges(changes, mapOf(9 to note, 8 to note)).map { it.newest.id to it.count },
+        )
     }
 
     @Test
