@@ -36,6 +36,15 @@ Status: done, 2026-12-24 - unit tests and lint on a remote worker, restores agai
 
 Status: done, 2026-12-24 - unit tests and lint on a remote worker, the server switch against real databases in an emulator (`FirstRunDatabaseTest`).
 
+## NBC-512: a device page that looks like its sticker
+
+- [x] The header is the device's label tape: QR code, name, asset tag, model.
+- [x] "It is here" writes a journal entry through the offline queue and shows when the place was last confirmed. "Moved" opens the editor.
+- [x] Port grid with cabled, free and disabled ports, the far end of the selected one, and its cable. Folded above 48 ports; patch panels show their front ports.
+- [x] Edit moved from the menu to the top bar, "Print label" is also a button below the details.
+
+Status: in progress on the branch `redesign`.
+
 ## NBC-511: the first run uses the same database as every later one
 
 - [x] Connecting (by hand, with the setup QR code or from a backup) switches to the profile's own database. Before, the first process kept writing to `nyetbox.db` and the next start opened an empty `nyetbox-<id>.db`.

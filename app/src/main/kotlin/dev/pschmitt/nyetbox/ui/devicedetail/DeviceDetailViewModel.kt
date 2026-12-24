@@ -85,6 +85,7 @@ import timber.log.Timber
 private const val DEVICE_OBJECT_TYPE = "dcim.device"
 const val JOURNAL_TAB_ENDPOINT_PATH = "__journal__"
 const val INTERFACES_TAB_ENDPOINT_PATH = NetBoxRef.INTERFACES_ENDPOINT_PATH
+private const val FRONT_PORTS_TAB_ENDPOINT_PATH = "api/dcim/front-ports/"
 const val DEVICE_TYPES_ENDPOINT_PATH = NetBoxRef.DEVICE_TYPES_ENDPOINT_PATH
 const val CONNECTED_DEVICES_TAB_ENDPOINT_PATH = "__connected_devices__"
 private const val IP_ADDRESSES_ENDPOINT_PATH = NetBoxRef.IP_ADDRESSES_ENDPOINT_PATH
@@ -151,7 +152,7 @@ val DEVICE_RELATED_TABS =
             CONNECTED_DEVICES_TAB_ENDPOINT_PATH,
         ),
         DeviceRelatedTab(R.string.device_related_tab_interfaces, INTERFACES_TAB_ENDPOINT_PATH),
-        DeviceRelatedTab(R.string.device_related_tab_front_ports, "api/dcim/front-ports/"),
+        DeviceRelatedTab(R.string.device_related_tab_front_ports, FRONT_PORTS_TAB_ENDPOINT_PATH),
         DeviceRelatedTab(R.string.device_related_tab_rear_ports, "api/dcim/rear-ports/"),
         DeviceRelatedTab(R.string.device_related_tab_power_ports, "api/dcim/power-ports/"),
         DeviceRelatedTab(R.string.device_related_tab_console_ports, "api/dcim/console-ports/"),
@@ -444,6 +445,17 @@ constructor(
                     )
         }
 
+    /** The sockets drawn on the overview, parsed off the main thread like [relatedObjects]. */
+    internal val ports: StateFlow<List<DevicePort>> =
+        combine(
+                relatedObjectFlows.getValue(INTERFACES_TAB_ENDPOINT_PATH),
+                relatedObjectFlows.getValue(FRONT_PORTS_TAB_ENDPOINT_PATH),
+                ::devicePorts,
+            )
+            .distinctUntilChanged()
+            .flowOn(Dispatchers.Default)
+            .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+
     private val topologyGraphChecked = MutableStateFlow(false)
 
     /**
@@ -584,6 +596,14 @@ constructor(
                         )
                 }
         }
+    }
+
+    /**
+     * "It is here": a journal entry, so it needs no schema change and waits offline like others.
+     */
+    fun confirmLocation() {
+        val current = device.value ?: return
+        saveJournalEntry(entry = null, kind = "success", locationConfirmedComment(current))
     }
 
     fun journalMutationMessageShown() {

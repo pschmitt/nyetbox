@@ -37,6 +37,7 @@ import androidx.compose.material.icons.filled.Print
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Share
 import androidx.compose.material.icons.filled.Visibility
+import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
@@ -46,7 +47,6 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SnackbarHostState
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -78,7 +78,6 @@ import dev.pschmitt.nyetbox.data.repository.DeleteSubmission
 import dev.pschmitt.nyetbox.data.repository.hiddenFieldPreferenceKey
 import dev.pschmitt.nyetbox.data.schema.NetBoxRef
 import dev.pschmitt.nyetbox.ui.common.AppMessages
-import dev.pschmitt.nyetbox.ui.common.AssetTagBadge
 import dev.pschmitt.nyetbox.ui.common.CollapsibleCommentCard
 import dev.pschmitt.nyetbox.ui.common.CommentCard
 import dev.pschmitt.nyetbox.ui.common.DeleteConfirmationDialog
@@ -161,6 +160,7 @@ fun DeviceDetailScreen(
     val documentPluginAvailable by viewModel.documentPluginAvailable.collectAsStateWithLifecycle()
     val topologyPluginAvailable by viewModel.topologyPluginAvailable.collectAsStateWithLifecycle()
     val journalMutationState by viewModel.journalMutationState.collectAsStateWithLifecycle()
+    val ports by viewModel.ports.collectAsStateWithLifecycle()
     val customFieldRows by viewModel.customFieldRows.collectAsStateWithLifecycle()
     val isDownloading by viewModel.isDownloading.collectAsStateWithLifecycle()
     val fileToOpen by viewModel.fileToOpen.collectAsStateWithLifecycle()
@@ -200,7 +200,6 @@ fun DeviceDetailScreen(
     val hiddenFieldKeys by viewModel.hiddenFieldKeys.collectAsStateWithLifecycle()
     val objectTypeAccent by viewModel.objectTypeAccent.collectAsStateWithLifecycle()
     val context = LocalContext.current
-    val assetTagLabel = stringResource(R.string.device_detail_asset_tag)
     val resources = LocalResources.current
     val snackbarHostState = remember { SnackbarHostState() }
     // Full-screen image viewer state (NBC-20) - which item list + which index within it is open,
@@ -304,6 +303,15 @@ fun DeviceDetailScreen(
         }
     }
 
+    // The editor dialog shows its own errors; "It is here" has no dialog to show them in.
+    LaunchedEffect(journalMutationState.error, showJournalEditor) {
+        val error = journalMutationState.error
+        if (error != null && !showJournalEditor) {
+            snackbarHostState.showSnackbar(error)
+            viewModel.journalMutationMessageShown()
+        }
+    }
+
     LaunchedEffect(deleteResult) {
         deleteResult?.let { result ->
             showDeleteConfirmation = false
@@ -338,6 +346,20 @@ fun DeviceDetailScreen(
         copiedMessage = resources.getString(R.string.common_copied, label)
     }
 
+    fun printLabel() {
+        val current = device ?: return
+        val url = webUrl ?: return
+        printRequest =
+            PrintLabelRequest(
+                objectUrl = url,
+                labelText = current.assetTag?.takeIf { it.isNotBlank() } ?: current.name,
+                longLabelText =
+                    listOfNotNull(current.name, current.assetTag, current.serial)
+                        .filter(String::isNotBlank)
+                        .joinToString("\n"),
+            )
+    }
+
     ItemDetailScaffold(
         snackbarHostState = snackbarHostState,
         topBar = {
@@ -359,6 +381,12 @@ fun DeviceDetailScreen(
                     }
                 },
                 actions = {
+                    IconButton(onClick = onEditClick, enabled = device != null) {
+                        Icon(
+                            Icons.Default.Edit,
+                            contentDescription = stringResource(R.string.device_detail_edit),
+                        )
+                    }
                     Box {
                         IconButton(onClick = { actionMenuExpanded = true }) {
                             Icon(
@@ -399,25 +427,7 @@ fun DeviceDetailScreen(
                                 },
                                 enabled = device != null && webUrl != null,
                                 onClick = {
-                                    val current = device
-                                    val url = webUrl
-                                    if (current != null && url != null) {
-                                        printRequest =
-                                            PrintLabelRequest(
-                                                objectUrl = url,
-                                                labelText =
-                                                    current.assetTag?.takeIf { it.isNotBlank() }
-                                                        ?: current.name,
-                                                longLabelText =
-                                                    listOfNotNull(
-                                                            current.name,
-                                                            current.assetTag,
-                                                            current.serial,
-                                                        )
-                                                        .filter(String::isNotBlank)
-                                                        .joinToString("\n"),
-                                            )
-                                    }
+                                    printLabel()
                                     actionMenuExpanded = false
                                 },
                             )
@@ -456,17 +466,6 @@ fun DeviceDetailScreen(
                                 enabled = !isRefreshing,
                                 onClick = {
                                     viewModel.refresh(showConfirmation = true)
-                                    actionMenuExpanded = false
-                                },
-                            )
-                            DropdownMenuItem(
-                                text = { Text(stringResource(R.string.device_detail_edit)) },
-                                leadingIcon = {
-                                    Icon(Icons.Default.Edit, contentDescription = null)
-                                },
-                                enabled = device != null,
-                                onClick = {
-                                    onEditClick()
                                     actionMenuExpanded = false
                                 },
                             )
@@ -602,88 +601,46 @@ fun DeviceDetailScreen(
                         val deviceTypePreview = deviceTypeViewerItems.firstOrNull { item ->
                             item.photoKind == MediaUploadKind.DeviceTypeFront
                         }
-                        NyetboxCard(modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp)) {
-                            Column(modifier = Modifier.fillMaxWidth().padding(12.dp)) {
-                                Row(verticalAlignment = Alignment.CenterVertically) {
-                                    if (deviceTypePreview != null) {
-                                        RemoteThumbnail(
-                                            imageUrl = deviceTypePreview.url,
-                                            contentDescription = deviceTypePreview.title,
-                                            modifier =
-                                                Modifier.size(64.dp).clickable {
-                                                    imageViewer =
-                                                        allImageViewerItems to
-                                                            allImageViewerItems.indexOf(
-                                                                deviceTypePreview
-                                                            )
+                        DeviceSticker(
+                            name = current.name,
+                            assetTag = current.assetTag,
+                            model = current.deviceTypeModel,
+                            url = webUrl,
+                        )
+                        if (deviceTypePreview != null || isFieldVisible("status")) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                modifier = Modifier.padding(vertical = 8.dp),
+                            ) {
+                                if (deviceTypePreview != null) {
+                                    RemoteThumbnail(
+                                        imageUrl = deviceTypePreview.url,
+                                        contentDescription = deviceTypePreview.title,
+                                        modifier =
+                                            Modifier.padding(end = 12.dp).size(48.dp).clickable {
+                                                imageViewer =
+                                                    allImageViewerItems to
+                                                        allImageViewerItems.indexOf(
+                                                            deviceTypePreview
+                                                        )
+                                            },
+                                        contentScale = ContentScale.Fit,
+                                    )
+                                }
+                                if (isFieldVisible("status")) {
+                                    Box(
+                                        modifier =
+                                            Modifier.combinedClickable(
+                                                onClick = {},
+                                                onLongClick = {
+                                                    fieldAction =
+                                                        FieldActionTarget("status", statusLabel)
                                                 },
-                                            contentScale = ContentScale.Fit,
-                                        )
-                                    } else {
-                                        Surface(
-                                            color = detailAccent.copy(alpha = 0.18f),
-                                            shape =
-                                                androidx.compose.foundation.shape
-                                                    .RoundedCornerShape(14.dp),
-                                            modifier = Modifier.size(64.dp),
-                                        ) {
-                                            Box(contentAlignment = Alignment.Center) {
-                                                Icon(
-                                                    AppIcons.forEndpointPath(
-                                                        NetBoxRef.DEVICES_ENDPOINT_PATH
-                                                    ),
-                                                    contentDescription = null,
-                                                    tint = detailAccent,
-                                                    modifier = Modifier.size(34.dp),
-                                                )
-                                            }
-                                        }
-                                    }
-                                    Column(
-                                        Modifier.padding(start = 10.dp)
-                                            .padding(end = 8.dp)
-                                            .weight(1f)
-                                    ) {
-                                        current.deviceTypeModel?.let {
-                                            Text(
-                                                it,
-                                                style = MaterialTheme.typography.bodyMedium,
-                                                color = MaterialTheme.colorScheme.onSurfaceVariant,
                                             )
-                                        }
-                                        if (isFieldVisible("status")) {
-                                            Spacer(Modifier.height(2.dp))
-                                            Box(
-                                                modifier =
-                                                    Modifier.combinedClickable(
-                                                        onClick = {},
-                                                        onLongClick = {
-                                                            fieldAction =
-                                                                FieldActionTarget(
-                                                                    "status",
-                                                                    statusLabel,
-                                                                )
-                                                        },
-                                                    )
-                                            ) {
-                                                StatusChip(
-                                                    label = current.statusLabel,
-                                                    value = current.statusValue,
-                                                )
-                                            }
-                                        }
-                                    }
-                                    current.assetTag?.takeIf(String::isNotBlank)?.let { assetTag ->
-                                        AssetTagBadge(
-                                            assetTag = assetTag,
-                                            modifier =
-                                                Modifier.padding(start = 4.dp)
-                                                    .combinedClickable(
-                                                        onClick = {},
-                                                        onLongClick = {
-                                                            onCopyValue(assetTagLabel, assetTag)
-                                                        },
-                                                    ),
+                                    ) {
+                                        StatusChip(
+                                            label = current.statusLabel,
+                                            value = current.statusValue,
                                         )
                                     }
                                 }
@@ -691,6 +648,32 @@ fun DeviceDetailScreen(
                         }
                     }
                     if (visibleSelectedTab == 0) {
+                        item {
+                            LocationCheck(
+                                confirmation =
+                                    remember(journalEntries) {
+                                        lastLocationConfirmation(journalEntries)
+                                    },
+                                isSaving = journalMutationState.isSaving,
+                                onConfirm = viewModel::confirmLocation,
+                                onMoved = onEditClick,
+                                modifier = Modifier.padding(bottom = 8.dp),
+                            )
+                        }
+                        if (ports.isNotEmpty()) {
+                            item {
+                                DevicePortGrid(
+                                    ports = ports,
+                                    onOpenPort = { port ->
+                                        onReferenceClick(port.endpointPath, port.id, current.name)
+                                    },
+                                    onTraceCable = { cableId ->
+                                        onReferenceClick("api/dcim/cables/", cableId, current.name)
+                                    },
+                                    modifier = Modifier.padding(vertical = 4.dp),
+                                )
+                            }
+                        }
                         item {
                             MediaCarousel(
                                 attachments = imageAttachments,
@@ -1013,6 +996,19 @@ fun DeviceDetailScreen(
                             onMatterPairingCode = { matterPairingCode = it },
                         )
                         item {
+                            Button(
+                                onClick = ::printLabel,
+                                enabled = webUrl != null,
+                                modifier = Modifier.fillMaxWidth().padding(top = 16.dp),
+                            ) {
+                                Icon(
+                                    Icons.Default.Print,
+                                    contentDescription = null,
+                                    modifier = Modifier.size(20.dp),
+                                )
+                                Spacer(Modifier.width(8.dp))
+                                Text(stringResource(R.string.device_detail_print_label))
+                            }
                             Spacer(Modifier.height(24.dp))
                             Text(
                                 stringResource(

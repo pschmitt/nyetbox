@@ -1290,4 +1290,21 @@
     </plurals>
     <string name="home_rack_not_loaded">Layout not loaded yet</string>
     <string name="home_stat">%1$d %2$s</string>
+    <!-- Device page (redesign, NBC-512) -->
+    <string name="device_sticker_code">QR code of this device</string>
+    <string name="device_location_confirm">It is here</string>
+    <string name="device_location_moved">Moved</string>
+    <string name="device_location_never_confirmed">Not confirmed yet. Confirming adds a journal entry.</string>
+    <string name="device_location_confirmation_waiting">Confirmed just now, will sync when online.</string>
+    <string name="device_location_last_confirmed">Last confirmed %1$s. Confirming adds a journal entry.</string>
+    <string name="device_port_cabled">cable connected</string>
+    <string name="device_port_disabled">Disabled</string>
+    <string name="device_port_free">Nothing connected</string>
+    <string name="device_port_description">Port %1$s, %2$s</string>
+    <string name="device_port_goes_to_port">Goes to %1$s, port %2$s</string>
+    <string name="device_port_goes_to">Goes to %1$s</string>
+    <string name="device_port_far_end_unknown">Cable connected, other end not known</string>
+    <string name="device_port_trace">Trace cable</string>
+    <string name="device_ports_show_all">Show all %1$d ports</string>
+    <string name="device_ports_show_fewer">Show fewer ports</string>
 </resources>
