@@ -56,6 +56,7 @@ import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.CameraAlt
 import androidx.compose.material.icons.filled.Cameraswitch
 import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.Dns
 import androidx.compose.material.icons.filled.FlashOff
 import androidx.compose.material.icons.filled.FlashOn
 import androidx.compose.material.icons.filled.NoPhotography
@@ -105,6 +106,7 @@ import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.pschmitt.nyetbox.R
+import dev.pschmitt.nyetbox.data.db.DeviceEntity
 import dev.pschmitt.nyetbox.data.repository.ScannerLens
 import dev.pschmitt.nyetbox.data.repository.ScannerRearLens
 import dev.pschmitt.nyetbox.data.repository.ScannerResolution
@@ -198,7 +200,8 @@ fun ScannerScreen(
  * The camera with everything that belongs to it: permission, lenses, flashlight, and the answers to
  * a code that leads nowhere. With [keepScanning] it goes on after a hit, for a page that collects
  * several; without [allowServerSwitch] a code of another saved server is only named.
- * [onNothingFound] tells that page about a code that leads nowhere.
+ * [onNothingFound] tells that page about a code that leads nowhere. A serial number that several
+ * devices share is offered as a choice, unless [onAmbiguous] takes care of it.
  */
 @Composable
 internal fun ScannerPanel(
@@ -207,6 +210,7 @@ internal fun ScannerPanel(
     keepScanning: Boolean = false,
     allowServerSwitch: Boolean = true,
     onNothingFound: () -> Unit = {},
+    onAmbiguous: ((String, List<DeviceEntity>) -> Unit)? = null,
     viewModel: ScannerViewModel = hiltViewModel(),
 ) {
     val context = LocalContext.current
@@ -258,6 +262,13 @@ internal fun ScannerPanel(
             is ScanResultState.UnknownServer -> {
                 haptics.performHapticFeedback(HapticFeedbackType.Reject)
                 onNothingFound()
+            }
+            is ScanResultState.Ambiguous -> {
+                haptics.performHapticFeedback(HapticFeedbackType.Reject)
+                onAmbiguous?.let {
+                    it(current.code, current.devices)
+                    viewModel.scanNext()
+                }
             }
             else -> Unit
         }
@@ -422,13 +433,32 @@ internal fun ScannerPanel(
             }
             is ScanResultState.NotFound -> {
                 ScanMessageOverlay(
-                    stringResource(R.string.scanner_no_device_found_for_asset, current.assetTag)
+                    stringResource(
+                        if (current.onlyAssetTag) R.string.scanner_no_device_found_for_asset
+                        else R.string.scanner_no_device_found_for_code,
+                        current.code,
+                    )
                 )
                 LaunchedEffect(current) {
                     delay(NO_RESULT_MESSAGE_MS)
                     viewModel.reset()
                 }
             }
+            is ScanResultState.Ambiguous ->
+                if (onAmbiguous == null) {
+                    ScanMessageOverlay(
+                        stringResource(R.string.scanner_serial_shared, current.code)
+                    ) {
+                        current.devices.forEach { device ->
+                            Button(onClick = { viewModel.choose(device) }) {
+                                Icon(Icons.Default.Dns, contentDescription = null)
+                                Spacer(Modifier.width(8.dp))
+                                Text(deviceWithPlace(device), textAlign = TextAlign.Center)
+                            }
+                        }
+                        DismissButton(viewModel::reset)
+                    }
+                }
             is ScanResultState.UnknownServer -> {
                 ScanMessageOverlay(
                     stringResource(R.string.scanner_this_code_belongs_to_a, current.host)
@@ -452,14 +482,7 @@ internal fun ScannerPanel(
                             Text(stringResource(R.string.scanner_switch_to, current.serverName))
                         }
                     }
-                    OutlinedButton(
-                        onClick = viewModel::reset,
-                        colors = ButtonDefaults.outlinedButtonColors(contentColor = Color.White),
-                    ) {
-                        Icon(Icons.Default.Close, contentDescription = null)
-                        Spacer(Modifier.width(8.dp))
-                        Text(stringResource(R.string.common_dismiss))
-                    }
+                    DismissButton(viewModel::reset)
                 }
             }
             else -> Unit
@@ -568,12 +591,30 @@ private fun ScannerControls(
     }
 }
 
+/** Devices with the same serial number often have similar names; the place tells them apart. */
+private fun deviceWithPlace(device: DeviceEntity): String =
+    listOfNotNull(device.name, device.siteName, device.rackName)
+        .filter(String::isNotBlank)
+        .joinToString(", ")
+
+@Composable
+private fun DismissButton(onClick: () -> Unit) {
+    OutlinedButton(
+        onClick = onClick,
+        colors = ButtonDefaults.outlinedButtonColors(contentColor = Color.White),
+    ) {
+        Icon(Icons.Default.Close, contentDescription = null)
+        Spacer(Modifier.width(8.dp))
+        Text(stringResource(R.string.common_dismiss))
+    }
+}
+
 /** Readable (white on scrim) error text, optionally followed by actions. */
 @Composable
 private fun ScanMessageOverlay(message: String, actions: @Composable ColumnScope.() -> Unit = {}) {
     ScanOverlay {
         Column(
-            modifier = Modifier.padding(24.dp),
+            modifier = Modifier.verticalScroll(rememberScrollState()).padding(24.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {

@@ -3,6 +3,15 @@
 Running backlog/changelog for Nyetbox. One `## NBC-N:` entry per feature or fix,
 numbered sequentially (never reuse or renumber an id). See `AGENTS.md` for the full convention.
 
+## NBC-521: scanning a serial number finds the device
+
+- [x] A code that is neither a NetBox link nor an asset tag is looked up as a serial number, in the Scan tab and in a stocktake. Asset tags win. The whole serial number must match; case and surrounding spaces do not matter. The cache answers first, so it works without a connection.
+- [x] If several devices share the serial number, the Scan tab asks which one it is. A stocktake takes the only one NetBox has in the rack, or says that it cannot tell.
+- [x] Codes that are plain numbers are looked up too, as an asset tag or serial number and never as a device ID.
+- Prefixes such as "S/N:" are not removed, and serial numbers of modules and inventory items are not looked up.
+
+Status: in progress on the branch `redesign`.
+
 ## NBC-520: the scanner marks the code it read
 
 - [x] The green frame lies on the code. Since 1.5.9 it was turned by 180 degrees around the middle of the picture on every camera whose sensor is mounted sideways, which is nearly every phone.

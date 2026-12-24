@@ -17,6 +17,7 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.withTimeoutOrNull
 import retrofit2.HttpException
 import timber.log.Timber
 
@@ -142,6 +143,48 @@ constructor(
     }
 
     /**
+     * The devices a scanned [code] stands for: the one with this asset tag, else every device with
+     * this serial number. Several share a serial number at times, and it is not for this class to
+     * pick one. Asks NetBox only if the cache has nothing and [live] allows it.
+     */
+    suspend fun findByCode(code: String, live: Boolean): List<DeviceEntity> {
+        val trimmed = code.trim()
+        if (trimmed.isEmpty()) return emptyList()
+        val withoutPrefix = trimmed.removePrefix("#")
+        dao.getByAssetTag(trimmed, withoutPrefix)?.let {
+            return listOf(it)
+        }
+        val cached = dao.getBySerial(trimmed)
+        if (cached.isNotEmpty() || !live) return cached
+        val server = serverGuard.capture()
+        // Never let a slow server hang the scanner.
+        val results =
+            withTimeoutOrNull(LIVE_LOOKUP_TIMEOUT_MS) {
+                try {
+                    api.listDevices(limit = 50, search = withoutPrefix, server = server.server)
+                        .results
+                } catch (cancelled: CancellationException) {
+                    throw cancelled
+                } catch (error: Exception) {
+                    Timber.w(error, "Lookup of a scanned code failed")
+                    null
+                }
+            }
+        val matches =
+            results
+                .orEmpty()
+                .filter { normalizeAssetTag(it.assetTag) == normalizeAssetTag(trimmed) }
+                .take(1)
+                .ifEmpty {
+                    results.orEmpty().filter {
+                        it.serial.orEmpty().trim().equals(trimmed, ignoreCase = true)
+                    }
+                }
+        matches.forEach { cacheFetchedDevice(it, server) }
+        return matches.map { it.toEntity() }
+    }
+
+    /**
      * Full (or, with [lastUpdatedGte], incremental) paginated sync of every device NetBox knows
      * about.
      */
@@ -243,6 +286,8 @@ internal fun DeviceDto.toEntity(): DeviceEntity =
     )
 
 private const val MAX_NAME_LOOKUP = 900
+
+private const val LIVE_LOOKUP_TIMEOUT_MS = 3_000L
 
 private fun normalizeAssetTag(value: String?): String =
     value.orEmpty().trim().removePrefix("#").lowercase()

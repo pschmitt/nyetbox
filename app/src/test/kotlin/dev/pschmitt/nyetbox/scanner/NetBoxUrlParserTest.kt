@@ -106,16 +106,18 @@ class NetBoxUrlParserTest {
     }
 
     @Test
-    fun `recognizes a plain asset tag payload`() {
-        assertEquals("CZN-0001", NetBoxUrlParser.parseAssetTag(" CZN-0001\n"))
-        assertEquals("#CZN-0001", NetBoxUrlParser.parseAssetTag("#CZN-0001"))
+    fun `recognizes a plain asset tag or serial number payload`() {
+        assertEquals("CZN-0001", NetBoxUrlParser.parseDeviceCode(" CZN-0001\n"))
+        assertEquals("#CZN-0001", NetBoxUrlParser.parseDeviceCode("#CZN-0001"))
+        assertEquals("0012345678", NetBoxUrlParser.parseDeviceCode("0012345678"))
     }
 
     @Test
-    fun `does not treat urls or numeric ids as asset tags`() {
-        assertNull(NetBoxUrlParser.parseAssetTag("https://netbox.example.com/dcim/devices/393/"))
-        assertNull(NetBoxUrlParser.parseAssetTag("393"))
-        assertNull(NetBoxUrlParser.parseAssetTag("not a netbox url"))
+    fun `does not treat urls or other text as asset tags or serial numbers`() {
+        assertNull(NetBoxUrlParser.parseDeviceCode("https://netbox.example.com/dcim/devices/393/"))
+        assertNull(NetBoxUrlParser.parseDeviceCode("not a netbox url"))
+        assertNull(NetBoxUrlParser.parseDeviceCode("WIFI:S:lab;T:WPA;P:secret;;"))
+        assertNull(NetBoxUrlParser.parseDeviceCode(" "))
     }
 
     private val servers =
@@ -187,6 +189,6 @@ class NetBoxUrlParserTest {
             ScanClassification.NotRecognized,
             NetBoxUrlParser.classifyScan("CZN-0001", servers, "a"),
         )
-        assertEquals("CZN-0001", NetBoxUrlParser.parseAssetTag("CZN-0001"))
+        assertEquals("CZN-0001", NetBoxUrlParser.parseDeviceCode("CZN-0001"))
     }
 }

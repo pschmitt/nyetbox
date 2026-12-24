@@ -233,11 +233,13 @@ object NetBoxUrlParser {
             }
             .getOrDefault(segment)
 
-    /** Returns a barcode-friendly asset-tag candidate without changing URL/ID parsing semantics. */
-    fun parseAssetTag(text: String): String? {
+    /**
+     * [text] if it can be an asset tag or a serial number. A plain number is one too: it is looked
+     * up as printed, never as the ID of a device.
+     */
+    fun parseDeviceCode(text: String): String? {
         val trimmed = text.trim()
-        if (trimmed.isEmpty() || trimmed.toIntOrNull() != null || parse(trimmed) != null)
-            return null
+        if (trimmed.toIntOrNull() == null && parse(trimmed) != null) return null
         return trimmed.takeIf { ASSET_TAG_PATTERN.matches(it) }
     }
 }

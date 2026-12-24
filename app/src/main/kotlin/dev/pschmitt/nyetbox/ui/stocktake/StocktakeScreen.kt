@@ -159,6 +159,7 @@ fun StocktakeScreen(
                     keepScanning = true,
                     allowServerSwitch = false,
                     onNothingFound = viewModel::onNothingFound,
+                    onAmbiguous = viewModel::onAmbiguousSerial,
                     modifier =
                         Modifier.padding(horizontal = 16.dp)
                             .clip(MaterialTheme.shapes.extraLarge)
@@ -356,6 +357,8 @@ private fun ScanAnswer(scan: StocktakeScan) {
             is StocktakeScan.Expected -> stringResource(R.string.stocktake_scanned, scan.name)
             is StocktakeScan.Misplaced ->
                 stringResource(R.string.stocktake_scanned_misplaced, scan.device.name)
+            is StocktakeScan.Ambiguous ->
+                stringResource(R.string.stocktake_scanned_ambiguous, scan.serial)
         },
         style = MaterialTheme.typography.titleMedium,
         color =

@@ -131,6 +131,8 @@ private class RecordingDeviceDao : DeviceDao {
         assetTagWithoutPrefix: String,
     ): DeviceEntity? = null
 
+    override suspend fun getBySerial(serial: String): List<DeviceEntity> = emptyList()
+
     override fun observeInRack(rackId: Int): Flow<List<DeviceEntity>> =
         flowOf(upserted.filter { it.rackId == rackId })
 

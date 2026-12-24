@@ -8,6 +8,7 @@ import androidx.navigation.toRoute
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
 import dev.pschmitt.nyetbox.R
+import dev.pschmitt.nyetbox.data.db.DeviceEntity
 import dev.pschmitt.nyetbox.data.repository.DeviceRepository
 import dev.pschmitt.nyetbox.data.repository.JournalEntryRepository
 import dev.pschmitt.nyetbox.data.repository.SettingsRepository
@@ -90,15 +91,27 @@ constructor(
                 _message.value = context.getString(R.string.stocktake_unknown_device)
                 return@launch
             }
-            val scan = classifyStocktakeScan(device, route.rackId)
-            _lastScan.value = scan
-            when (scan) {
-                is StocktakeScan.Expected -> setFound { it + deviceId }
-                is StocktakeScan.Misplaced ->
-                    _misplaced.update { list ->
-                        list.filterNot { it.deviceId == deviceId } + scan.device
-                    }
-            }
+            onScan(classifyStocktakeScan(device, route.rackId))
+        }
+    }
+
+    fun onAmbiguousSerial(serial: String, devices: List<DeviceEntity>) {
+        val device = onlyOneInRack(devices, route.rackId)
+        onScan(
+            if (device == null) StocktakeScan.Ambiguous(serial)
+            else classifyStocktakeScan(device, route.rackId)
+        )
+    }
+
+    private fun onScan(scan: StocktakeScan) {
+        _lastScan.value = scan
+        when (scan) {
+            is StocktakeScan.Expected -> setFound { it + scan.deviceId }
+            is StocktakeScan.Misplaced ->
+                _misplaced.update { list ->
+                    list.filterNot { it.deviceId == scan.device.deviceId } + scan.device
+                }
+            is StocktakeScan.Ambiguous -> Unit
         }
     }
 

@@ -74,4 +74,23 @@ class StocktakeTest {
             ),
         )
     }
+
+    @Test
+    fun `a shared serial number means the only device of this rack that has it`() {
+        val here = device(3, "switch", 41.0)
+        val elsewhere = device(8, "spare", rackId = 5, rackName = "Rack B05")
+
+        assertEquals(here, onlyOneInRack(listOf(elsewhere, here), rackId = 4))
+    }
+
+    @Test
+    fun `a shared serial number is not guessed at`() {
+        val first = device(3, "psu-1", 41.0)
+        val second = device(4, "psu-2", 40.0)
+        val elsewhere = device(8, "psu-3", rackId = 5)
+        val nowhere = device(9, "psu-4", rackId = null)
+
+        assertEquals(null, onlyOneInRack(listOf(first, second, elsewhere), rackId = 4))
+        assertEquals(null, onlyOneInRack(listOf(elsewhere, nowhere), rackId = 4))
+    }
 }

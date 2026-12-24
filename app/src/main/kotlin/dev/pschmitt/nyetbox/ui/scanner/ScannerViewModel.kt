@@ -5,6 +5,7 @@ import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dev.pschmitt.nyetbox.data.db.CacheDatabaseManager
 import dev.pschmitt.nyetbox.data.db.DeviceDao
+import dev.pschmitt.nyetbox.data.db.DeviceEntity
 import dev.pschmitt.nyetbox.data.db.RecentVisitEntity
 import dev.pschmitt.nyetbox.data.repository.DeviceRepository
 import dev.pschmitt.nyetbox.data.repository.GenericObjectRepository
@@ -36,7 +37,11 @@ sealed interface ScanResultState {
 
     data class NotRecognized(val raw: String) : ScanResultState
 
-    data class NotFound(val assetTag: String) : ScanResultState
+    /** No device has [code] as its asset tag or, unless [onlyAssetTag], as its serial number. */
+    data class NotFound(val code: String, val onlyAssetTag: Boolean = false) : ScanResultState
+
+    /** Several [devices] have the serial number [code]. */
+    data class Ambiguous(val code: String, val devices: List<DeviceEntity>) : ScanResultState
 
     /** The code is a NetBox URL of another configured server; offer to switch to it. */
     data class OtherServer(val serverId: String, val serverName: String, val raw: String) :
@@ -100,12 +105,12 @@ constructor(
                 _state.value = ScanResultState.UnknownServer(classified.host)
             }
             ScanClassification.NotRecognized -> {
-                val assetTag = NetBoxUrlParser.parseAssetTag(raw)
-                if (assetTag == null) {
+                val code = NetBoxUrlParser.parseDeviceCode(raw)
+                if (code == null) {
                     handled = true
                     _state.value = ScanResultState.NotRecognized(raw)
                 } else {
-                    resolveAssetTag(assetTag)
+                    resolveCode(code)
                 }
             }
         }
@@ -130,6 +135,27 @@ constructor(
         }
     }
 
+    private fun resolveCode(code: String) {
+        handled = true
+        _state.value = ScanResultState.Resolving
+        viewModelScope.launch {
+            val devices =
+                deviceRepository.findByCode(code, live = !settingsRepository.offlineMode.value)
+            _state.value =
+                when (devices.size) {
+                    0 -> ScanResultState.NotFound(code)
+                    1 -> ScanResultState.Found(NetBoxTarget.Device(devices.single().id))
+                    else -> ScanResultState.Ambiguous(code, devices)
+                }
+        }
+    }
+
+    /** The user picked one of [ScanResultState.Ambiguous.devices]. */
+    fun choose(device: DeviceEntity) {
+        _state.value = ScanResultState.Found(NetBoxTarget.Device(device.id))
+    }
+
+    /** A link that names an asset tag, so a serial number is no answer to it. */
     private fun resolveAssetTag(assetTag: String) {
         handled = true
         _state.value = ScanResultState.Resolving
@@ -145,7 +171,7 @@ constructor(
             }
             _state.value =
                 device?.let { ScanResultState.Found(NetBoxTarget.Device(it.id)) }
-                    ?: ScanResultState.NotFound(assetTag)
+                    ?: ScanResultState.NotFound(assetTag, onlyAssetTag = true)
         }
     }
 

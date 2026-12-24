@@ -592,6 +592,8 @@
 
     <!-- scanner -->
     <string name="scanner_no_device_found_for_asset">No device found for asset tag %1$s</string>
+    <string name="scanner_no_device_found_for_code">No device with the asset tag or serial number %1$s found</string>
+    <string name="scanner_serial_shared">Several devices have the serial number %1$s. Which one is it?</string>
     <string name="scanner_that_doesn_t_look_like">That doesn\'t look like a NetBox device link</string>
     <string name="scanner_this_code_belongs_to_a">This code belongs to a different NetBox server (%1$s) that isn\'t configured in this app</string>
     <string name="scanner_this_code_belongs_to_server">This code belongs to server %1$s</string>
@@ -1352,6 +1354,7 @@
     <string name="stocktake_belongs_nowhere">NetBox has no place for it</string>
     <string name="stocktake_scanned">%1$s found</string>
     <string name="stocktake_scanned_misplaced">%1$s does not belong here</string>
+    <string name="stocktake_scanned_ambiguous">Several devices have the serial number %1$s. Tick the right one by hand.</string>
     <string name="stocktake_not_a_device">That code is not a device</string>
     <string name="stocktake_unknown_device">This device is not on the phone and NetBox did not answer</string>
     <string name="stocktake_other_server">You switched to another server. Go back to the one this stocktake is from.</string>

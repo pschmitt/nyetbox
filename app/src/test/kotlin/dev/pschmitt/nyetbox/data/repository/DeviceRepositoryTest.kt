@@ -90,11 +90,95 @@ class DeviceRepositoryTest {
         assertEquals(listOf(1, 2), withTypeFilter.map { it.id })
     }
 
+    private val racks =
+        listOf(
+            device(id = 1, name = "sw-1", assetTag = "ACME-1", serial = "FOC1234X0AB"),
+            device(id = 2, name = "sw-2", assetTag = "ACME-2", serial = " foc9999x0zz "),
+            // Its serial number is the asset tag of another device.
+            device(id = 3, name = "sw-3", serial = "ACME-1"),
+            device(id = 4, name = "psu-1", serial = "SHARED-7"),
+            device(id = 5, name = "psu-2", serial = "shared-7"),
+        )
+
+    private suspend fun cached(code: String): List<Int> {
+        val api = FakeNetBoxApi()
+        val found = DeviceRepository(api, FakeDeviceDao(racks)).findByCode(code, live = false)
+        assertEquals("offline, so NetBox must not be asked", emptyList<String>(), api.searches)
+        return found.map { it.id }
+    }
+
+    @Test
+    fun `an asset tag wins over the same serial number of another device`() = runTest {
+        assertEquals(listOf(1), cached("ACME-1"))
+        assertEquals(listOf(1), cached("#acme-1"))
+    }
+
+    @Test
+    fun `offline, a serial number is found whatever its case and surrounding spaces`() = runTest {
+        assertEquals(listOf(1), cached("FOC1234X0AB"))
+        assertEquals(listOf(1), cached(" foc1234x0ab "))
+        assertEquals(listOf(2), cached("FOC9999X0ZZ"))
+    }
+
+    @Test
+    fun `a part of a serial number is no match`() = runTest {
+        assertEquals(emptyList<Int>(), cached("FOC1234"))
+        assertEquals(emptyList<Int>(), cached("SFOC1234X0AB"))
+        assertEquals(emptyList<Int>(), cached(" "))
+    }
+
+    @Test
+    fun `all devices with the same serial number are reported`() = runTest {
+        assertEquals(listOf(4, 5), cached("Shared-7"))
+    }
+
+    @Test
+    fun `NetBox is only asked about a code the cache does not know`() = runTest {
+        val api = FakeNetBoxApi(emptyList())
+        val repository = DeviceRepository(api, FakeDeviceDao(racks))
+
+        assertEquals(listOf(1), repository.findByCode("FOC1234X0AB", live = true).map { it.id })
+        assertEquals(emptyList<String>(), api.searches)
+
+        assertEquals(emptyList<DeviceEntity>(), repository.findByCode("UNKNOWN", live = true))
+        assertEquals(listOf("UNKNOWN"), api.searches)
+    }
+
+    @Test
+    fun `of what NetBox finds, only whole asset tags and serial numbers count`() = runTest {
+        val live =
+            listOf(
+                DeviceDto(id = 11, name = "comment only"),
+                DeviceDto(id = 12, name = "longer", serial = "NEW-10"),
+                DeviceDto(id = 13, name = "serial", serial = "new-1"),
+                DeviceDto(id = 14, name = "serial too", serial = "NEW-1 "),
+            )
+        val dao = FakeDeviceDao(emptyList())
+        val bySerial = DeviceRepository(FakeNetBoxApi(live), dao).findByCode("NEW-1", live = true)
+        assertEquals(listOf(13, 14), bySerial.map { it.id })
+        assertEquals(listOf(13, 14), dao.upserted.map { it.id })
+
+        val tagged = live + DeviceDto(id = 15, name = "tag", assetTag = "New-1")
+        val byTag =
+            DeviceRepository(FakeNetBoxApi(tagged), FakeDeviceDao(emptyList()))
+                .findByCode("NEW-1", live = true)
+        assertEquals(listOf(15), byTag.map { it.id })
+    }
+
+    @Test
+    fun `a server that fails is no match`() = runTest {
+        val repository = DeviceRepository(FakeNetBoxApi(), FakeDeviceDao(racks))
+
+        assertEquals(emptyList<DeviceEntity>(), repository.findByCode("UNKNOWN", live = true))
+    }
+
     private fun device(
         id: Int,
         name: String,
         statusLabel: String? = null,
         siteName: String? = null,
+        assetTag: String? = null,
+        serial: String? = null,
     ) =
         DeviceEntity(
             id = id,
@@ -111,8 +195,8 @@ class DeviceRepositoryTest {
             manufacturerName = null,
             deviceTypeModel = null,
             deviceTypeId = null,
-            serial = null,
-            assetTag = null,
+            serial = serial,
+            assetTag = assetTag,
             primaryIp = null,
             comments = null,
             lastUpdated = null,
@@ -126,6 +210,8 @@ class DeviceRepositoryTest {
  * split can be exercised without a real Room database.
  */
 private class FakeDeviceDao(private val devices: List<DeviceEntity>) : DeviceDao {
+    val upserted = mutableListOf<DeviceEntity>()
+
     override fun observeAll(): Flow<List<DeviceEntity>> = flowOf(devices)
 
     override fun observeLookup(): Flow<List<DeviceLookup>> =
@@ -173,6 +259,10 @@ private class FakeDeviceDao(private val devices: List<DeviceEntity>) : DeviceDao
             it.assetTag.equals(assetTagWithoutPrefix, ignoreCase = true)
     }
 
+    override suspend fun getBySerial(serial: String): List<DeviceEntity> = devices.filter {
+        it.serial.orEmpty().trim().equals(serial.trim(), ignoreCase = true)
+    }
+
     override fun observeInRack(rackId: Int): Flow<List<DeviceEntity>> =
         flowOf(devices.filter { it.rackId == rackId })
 
@@ -182,7 +272,9 @@ private class FakeDeviceDao(private val devices: List<DeviceEntity>) : DeviceDao
 
     override suspend fun upsertAll(devices: List<DeviceEntity>) = error("unused")
 
-    override suspend fun upsert(device: DeviceEntity) = error("unused")
+    override suspend fun upsert(device: DeviceEntity) {
+        upserted += device
+    }
 
     override suspend fun clear() = error("unused")
 
@@ -204,14 +296,21 @@ private class FakeDeviceDao(private val devices: List<DeviceEntity>) : DeviceDao
     }
 }
 
-private class FakeNetBoxApi : NetBoxApi {
+/** Answers searches with [devices], or fails without them. */
+private class FakeNetBoxApi(private val devices: List<DeviceDto>? = null) : NetBoxApi {
+    val searches = mutableListOf<String>()
+
     override suspend fun listDevices(
         limit: Int,
         offset: Int,
         search: String?,
         lastUpdatedGte: String?,
         server: ServerPin?,
-    ): PagedResponseDto<DeviceDto> = error("unused")
+    ): PagedResponseDto<DeviceDto> {
+        searches += search.orEmpty()
+        val results = devices ?: error("no connection")
+        return PagedResponseDto(count = results.size, results = results)
+    }
 
     override suspend fun getDevice(id: Int, server: ServerPin?): DeviceDto = error("unused")
 

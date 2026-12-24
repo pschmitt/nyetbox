@@ -89,6 +89,16 @@ interface DeviceDao {
     )
     suspend fun getByAssetTag(assetTag: String, assetTagWithoutPrefix: String): DeviceEntity?
 
+    /** NetBox does not keep serial numbers unique, so this can be several devices. */
+    @Query(
+        """
+        SELECT * FROM devices
+        WHERE lower(trim(serial)) = lower(trim(:serial))
+        ORDER BY name COLLATE NOCASE
+        """
+    )
+    suspend fun getBySerial(serial: String): List<DeviceEntity>
+
     @Query("SELECT * FROM devices WHERE rackId = :rackId")
     fun observeInRack(rackId: Int): Flow<List<DeviceEntity>>
 

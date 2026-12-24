@@ -569,6 +569,8 @@ internal class MemDeviceDao : DeviceDao {
         assetTagWithoutPrefix: String,
     ): DeviceEntity? = null
 
+    override suspend fun getBySerial(serial: String): List<DeviceEntity> = emptyList()
+
     override fun observeInRack(rackId: Int): Flow<List<DeviceEntity>> =
         flowOf(rows.values.filter { it.rackId == rackId })
 

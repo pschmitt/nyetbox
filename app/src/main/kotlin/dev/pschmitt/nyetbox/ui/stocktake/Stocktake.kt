@@ -26,7 +26,16 @@ internal sealed interface StocktakeScan {
     data class Expected(val deviceId: Int, val name: String) : StocktakeScan
 
     data class Misplaced(val device: MisplacedDevice) : StocktakeScan
+
+    /** Several devices have the serial number [serial], and the rack does not tell which it is. */
+    data class Ambiguous(val serial: String) : StocktakeScan
 }
+
+/** Of [devices] with the same serial number the one that [rackId] expects, if it is only one. */
+internal fun onlyOneInRack(devices: List<DeviceEntity>, rackId: Int): DeviceEntity? =
+    devices.singleOrNull {
+        it.rackId == rackId
+    }
 
 /** What a scanned [device] means for the stocktake of [rackId]. */
 internal fun classifyStocktakeScan(device: DeviceEntity, rackId: Int): StocktakeScan =
