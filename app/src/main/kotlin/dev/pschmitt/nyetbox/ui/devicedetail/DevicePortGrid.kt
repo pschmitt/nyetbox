@@ -11,6 +11,8 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.relocation.BringIntoViewRequester
+import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -25,10 +27,14 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -61,6 +67,15 @@ internal fun DevicePortGrid(
     if (ports.isEmpty()) return
     var selectedId by rememberSaveable { mutableStateOf<Int?>(null) }
     var unfolded by rememberSaveable { mutableStateOf(false) }
+    val details = remember { BringIntoViewRequester() }
+    var taps by remember { mutableIntStateOf(0) }
+    LaunchedEffect(taps) {
+        if (taps > 0) {
+            // The details of the tapped port have to be laid out first.
+            withFrameNanos {}
+            details.bringIntoView()
+        }
+    }
     val selected =
         ports.firstOrNull { it.id == selectedId }
             ?: ports.firstOrNull { it.cableId != null }
@@ -92,7 +107,10 @@ internal fun DevicePortGrid(
                                 PortSquare(
                                     port = port,
                                     selected = port.id == selected.id,
-                                    onClick = { selectedId = port.id },
+                                    onClick = {
+                                        selectedId = port.id
+                                        taps++
+                                    },
                                     modifier = Modifier.weight(1f),
                                 )
                             }
@@ -115,7 +133,13 @@ internal fun DevicePortGrid(
                     )
                 }
             }
-            SelectedPort(selected, onOpen = { onOpenPort(selected) }, onTraceCable = onTraceCable)
+            Box(Modifier.bringIntoViewRequester(details)) {
+                SelectedPort(
+                    selected,
+                    onOpen = { onOpenPort(selected) },
+                    onTraceCable = onTraceCable,
+                )
+            }
         }
     }
 }

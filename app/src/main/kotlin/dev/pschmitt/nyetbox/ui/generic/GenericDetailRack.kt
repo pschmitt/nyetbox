@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -25,14 +26,19 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.ArrowDropDown
-import androidx.compose.material.icons.filled.Cached
+import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.FlipToBack
+import androidx.compose.material.icons.filled.FlipToFront
 import androidx.compose.material.icons.filled.Storage
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.SegmentedButton
+import androidx.compose.material3.SegmentedButtonDefaults
+import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -48,6 +54,7 @@ import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.compositeOver
@@ -108,6 +115,9 @@ internal fun RackElevationView(
     onDeviceClick: (Int) -> Unit,
     onRackClick: (Int) -> Unit,
     onAddDevice: (position: Int, face: RackFace) -> Unit,
+    showDiagram: Boolean,
+    onShowDiagram: (Boolean) -> Unit,
+    diagram: @Composable () -> Unit,
 ) {
     var face by rememberSaveable { mutableStateOf(RackFace.FRONT) }
     LaunchedEffect(highlightDeviceId, front, rear) {
@@ -122,9 +132,18 @@ internal fun RackElevationView(
     val slots = if (face == RackFace.FRONT) front else rear
     val blocks = remember(slots, offlineDeviceIds) { rackBlocks(slots, offlineDeviceIds) }
     Column(
-        verticalArrangement = Arrangement.spacedBy(12.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
         modifier = Modifier.fillMaxWidth().testTag("e2e-rack-elevation"),
     ) {
+        FlowRow(
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            itemVerticalAlignment = Alignment.CenterVertically,
+        ) {
+            // NetBox's drawing shows both sides at once.
+            if (!showDiagram) FaceSwitch(face, onFace = { face = it })
+            DiagramChip(showDiagram, onShowDiagram)
+            if (otherRacks.isNotEmpty()) OtherRacksButton(otherRacks, onRackClick)
+        }
         if (blocks.isNotEmpty()) {
             val total = blocks.sumOf { it.units }.toInt()
             val free =
@@ -136,16 +155,9 @@ internal fun RackElevationView(
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
-        FlowRow(
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
-            FaceButton(face) {
-                face = if (face == RackFace.FRONT) RackFace.REAR else RackFace.FRONT
-            }
-            if (otherRacks.isNotEmpty()) OtherRacksButton(otherRacks, onRackClick)
-        }
-        if (blocks.isEmpty()) {
+        if (showDiagram) {
+            diagram()
+        } else if (blocks.isEmpty()) {
             Text(
                 stringResource(
                     if (isLoading) R.string.dashboard_loading
@@ -167,15 +179,27 @@ internal fun RackElevationView(
 }
 
 @Composable
-private fun FaceButton(face: RackFace, onClick: () -> Unit) {
-    val description = stringResource(R.string.rack_turn_around)
-    OutlinedButton(
-        onClick = onClick,
-        modifier = Modifier.semantics { stateDescription = description },
-    ) {
-        Icon(Icons.Default.Cached, contentDescription = null, Modifier.size(18.dp))
-        Spacer(Modifier.width(8.dp))
-        Text(stringResource(face.labelRes))
+private fun FaceSwitch(face: RackFace, onFace: (RackFace) -> Unit) {
+    SingleChoiceSegmentedButtonRow {
+        RackFace.entries.forEachIndexed { index, entry ->
+            SegmentedButton(
+                selected = entry == face,
+                onClick = { onFace(entry) },
+                shape = SegmentedButtonDefaults.itemShape(index, RackFace.entries.size),
+                icon = {
+                    Icon(
+                        when {
+                            entry == face -> Icons.Default.Check
+                            entry == RackFace.FRONT -> Icons.Default.FlipToFront
+                            else -> Icons.Default.FlipToBack
+                        },
+                        contentDescription = null,
+                        modifier = Modifier.size(18.dp),
+                    )
+                },
+                label = { Text(stringResource(entry.labelRes), maxLines = 1) },
+            )
+        }
     }
 }
 
@@ -183,10 +207,15 @@ private fun FaceButton(face: RackFace, onClick: () -> Unit) {
 private fun OtherRacksButton(racks: List<RefTarget>, onRackClick: (Int) -> Unit) {
     var expanded by remember { mutableStateOf(false) }
     Box {
-        OutlinedButton(onClick = { expanded = true }) {
-            Icon(Icons.Default.Storage, contentDescription = null, Modifier.size(18.dp))
-            Spacer(Modifier.width(8.dp))
-            Text(stringResource(R.string.rack_other_racks))
+        TextButton(
+            onClick = { expanded = true },
+            contentPadding = PaddingValues(horizontal = 8.dp),
+        ) {
+            Icon(
+                Icons.Default.Storage,
+                contentDescription = stringResource(R.string.rack_other_racks),
+                modifier = Modifier.size(20.dp),
+            )
             Icon(Icons.Default.ArrowDropDown, contentDescription = null)
         }
         DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
@@ -416,10 +445,16 @@ private fun DeviceBlock(
     val content = if (offline) scheme.onSurface else scheme.onSecondaryContainer
     val bringIntoViewRequester = remember { BringIntoViewRequester() }
     val flashAlpha = remember { Animatable(0f) }
+    val area =
+        with(LocalDensity.current) {
+            val height = (unitHeight * block.drawnUnits.toFloat()).toPx()
+            Rect(0f, -unitHeight.toPx(), 1f, height + 88.dp.toPx())
+        }
     LaunchedEffect(highlighted) {
         if (highlighted) {
             delay(150) // let the tab switch/recomposition settle first
-            bringIntoViewRequester.bringIntoView()
+            // With its neighbours, and clear of the button at the bottom.
+            bringIntoViewRequester.bringIntoView(area)
             flashAlpha.snapTo(1f)
             flashAlpha.animateTo(0f, animationSpec = tween(1200))
         }

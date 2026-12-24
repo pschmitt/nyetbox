@@ -22,6 +22,9 @@ sealed interface Route {
 
     @Serializable data class Scanner(val fromOnboarding: Boolean = false) : Route
 
+    /** Ticking off the devices of a rack by scanning them. */
+    @Serializable data class Stocktake(val rackId: Int, val rackName: String) : Route
+
     @Serializable data object Settings : Route
 
     @Serializable

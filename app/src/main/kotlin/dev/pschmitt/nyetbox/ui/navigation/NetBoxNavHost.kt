@@ -33,6 +33,7 @@ import dev.pschmitt.nyetbox.ui.search.GlobalSearchScreen
 import dev.pschmitt.nyetbox.ui.settings.LibrariesScreen
 import dev.pschmitt.nyetbox.ui.settings.SettingsCategoryScreen
 import dev.pschmitt.nyetbox.ui.settings.SettingsScreen
+import dev.pschmitt.nyetbox.ui.stocktake.StocktakeScreen
 import dev.pschmitt.nyetbox.ui.sync.SyncDiagnosticsScreen
 import dev.pschmitt.nyetbox.ui.sync.SyncSummaryScreen
 import dev.pschmitt.nyetbox.ui.topology.TopologyScreen
@@ -330,9 +331,27 @@ fun NetBoxNavHost(
                         )
                     )
                 },
+                onOpenRack = { rackId, deviceId ->
+                    navController.navigate(
+                        Route.Generic(
+                            endpointPath = "api/dcim/racks/",
+                            id = rackId,
+                            highlightDeviceId = deviceId,
+                        )
+                    )
+                },
+                onStocktake = { rackId, rackName ->
+                    navController.navigate(Route.Stocktake(rackId, rackName))
+                },
                 onChangeDiffClick = { changeId ->
                     navController.navigate(Route.ObjectChangeDiff(changeId))
                 },
+            )
+        }
+        composable<Route.Stocktake> {
+            StocktakeScreen(
+                onBack = { navController.navigateBackSafely() },
+                onOpenDevice = { navController.navigate(Route.DeviceDetail(it)) },
             )
         }
         composable<Route.Add> {

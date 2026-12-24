@@ -89,6 +89,9 @@ interface DeviceDao {
     )
     suspend fun getByAssetTag(assetTag: String, assetTagWithoutPrefix: String): DeviceEntity?
 
+    @Query("SELECT * FROM devices WHERE rackId = :rackId")
+    fun observeInRack(rackId: Int): Flow<List<DeviceEntity>>
+
     @Query("SELECT * FROM devices") suspend fun getAll(): List<DeviceEntity>
 
     @Query("DELETE FROM devices WHERE id = :id") suspend fun deleteById(id: Int)

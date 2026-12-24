@@ -32,20 +32,25 @@ import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.CameraAlt
@@ -77,6 +82,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
@@ -102,6 +108,7 @@ import dev.pschmitt.nyetbox.R
 import dev.pschmitt.nyetbox.data.repository.ScannerLens
 import dev.pschmitt.nyetbox.data.repository.ScannerRearLens
 import dev.pschmitt.nyetbox.data.repository.ScannerResolution
+import dev.pschmitt.nyetbox.data.schema.NetBoxRef
 import dev.pschmitt.nyetbox.scanner.BarcodeAnalyzer
 import dev.pschmitt.nyetbox.scanner.NetBoxTarget
 import dev.pschmitt.nyetbox.ui.common.NetBoxBottomBar
@@ -123,6 +130,82 @@ fun ScannerScreen(
     onBack: () -> Unit,
     onNavigate: (Route) -> Unit,
     showBottomBar: Boolean = true,
+    viewModel: ScannerViewModel = hiltViewModel(),
+) {
+    val recentVisits by viewModel.recentVisits.collectAsStateWithLifecycle()
+    NetBoxResponsiveScaffold(
+        // While connecting there is nothing but the camera, on tablets too.
+        fullScreenOnRail = !showBottomBar,
+        bottomBar = {
+            if (showBottomBar) {
+                NetBoxBottomBar(onNavigate = onNavigate)
+            }
+        },
+        topBar = {
+            TopAppBar(
+                title = { Text(stringResource(R.string.scanner_point_at_a_sticker)) },
+                navigationIcon = {
+                    IconButton(onClick = onBack) {
+                        Icon(
+                            Icons.AutoMirrored.Filled.ArrowBack,
+                            contentDescription = stringResource(R.string.common_back),
+                        )
+                    }
+                },
+            )
+        },
+    ) { padding ->
+        val panel: @Composable (Modifier) -> Unit = { modifier ->
+            ScannerPanel(onTargetFound = onTargetFound, modifier = modifier, viewModel = viewModel)
+        }
+        if (!showBottomBar) {
+            panel(Modifier.padding(padding).fillMaxSize())
+            return@NetBoxResponsiveScaffold
+        }
+        val camera = Modifier.padding(horizontal = 16.dp).clip(MaterialTheme.shapes.extraLarge)
+        val lastHandled: @Composable (Modifier) -> Unit = { modifier ->
+            LastHandled(
+                visits = recentVisits,
+                onSearch = { onNavigate(Route.GlobalSearch) },
+                onOpen = { visit ->
+                    onTargetFound(
+                        if (visit.endpointPath == NetBoxRef.DEVICES_ENDPOINT_PATH) {
+                            NetBoxTarget.Device(visit.id)
+                        } else {
+                            NetBoxTarget.Object(visit.endpointPath, visit.id)
+                        }
+                    )
+                },
+                modifier = modifier,
+            )
+        }
+        BoxWithConstraints(Modifier.padding(padding).fillMaxSize()) {
+            if (maxWidth > maxHeight) {
+                Row(Modifier.fillMaxSize()) {
+                    panel(camera.weight(1f).fillMaxHeight().padding(bottom = 16.dp))
+                    lastHandled(Modifier.weight(1f).fillMaxHeight())
+                }
+            } else {
+                Column(Modifier.fillMaxSize()) {
+                    panel(camera.weight(1f).fillMaxWidth())
+                    lastHandled(Modifier.weight(1f).fillMaxWidth())
+                }
+            }
+        }
+    }
+}
+
+/**
+ * The camera with everything that belongs to it: permission, lenses, flashlight, and the answers to
+ * a code that leads nowhere. With [keepScanning] it goes on after a hit, for a page that collects
+ * several; without [allowServerSwitch] a code of another saved server is only named.
+ */
+@Composable
+internal fun ScannerPanel(
+    onTargetFound: (NetBoxTarget) -> Unit,
+    modifier: Modifier = Modifier,
+    keepScanning: Boolean = false,
+    allowServerSwitch: Boolean = true,
     viewModel: ScannerViewModel = hiltViewModel(),
 ) {
     val context = LocalContext.current
@@ -166,7 +249,7 @@ fun ScannerScreen(
                 onTargetFound(current.target)
                 // The scanner stays on the back stack under the detail screen; consume the result
                 // so returning to it doesn't navigate again.
-                viewModel.onFoundConsumed()
+                if (keepScanning) viewModel.scanNext() else viewModel.onFoundConsumed()
             }
             is ScanResultState.NotRecognized,
             is ScanResultState.NotFound,
@@ -193,195 +276,190 @@ fun ScannerScreen(
         onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
     }
 
-    NetBoxResponsiveScaffold(
-        // The camera preview is an immersive surface. On tablets it must cover the area normally
-        // occupied by the navigation rail, otherwise the rail remains visible behind the preview.
-        fullScreenOnRail = true,
-        bottomBar = {
-            if (showBottomBar) {
-                NetBoxBottomBar(onNavigate = onNavigate)
-            }
-        },
-        topBar = {
-            TopAppBar(
-                title = { Text(stringResource(R.string.scanner_scan_device_sticker)) },
-                navigationIcon = {
-                    IconButton(onClick = onBack) {
-                        Icon(
-                            Icons.AutoMirrored.Filled.ArrowBack,
-                            contentDescription = stringResource(R.string.common_back),
-                        )
+    Box(modifier.background(Color.Black)) {
+        if (hasCameraPermission) {
+            CameraPreview(
+                desiredLens = scannerLens,
+                selectedCameraId = selectedRearCameraId,
+                resolution = scannerResolution,
+                onCodeScanned = viewModel::onCodeScanned,
+                onAvailableCameras = { options ->
+                    availableCameras = options
+                    if (
+                        selectedRearCameraId !in
+                            options.filter { it.lens == ScannerLens.Back }.map { it.id }
+                    ) {
+                        selectedRearCameraId =
+                            defaultRearCamera(
+                                    options.filter { it.lens == ScannerLens.Back },
+                                    scannerRearLens,
+                                )
+                                ?.id
                     }
                 },
+                onCameraReady = { camera = it },
+                zoomRatio = zoomRatio,
+                onZoomRatioChanged = { zoomRatio = it },
             )
-        },
-    ) { padding ->
-        Box(Modifier.padding(padding).fillMaxSize()) {
-            if (hasCameraPermission) {
-                CameraPreview(
-                    desiredLens = scannerLens,
-                    selectedCameraId = selectedRearCameraId,
-                    resolution = scannerResolution,
-                    onCodeScanned = viewModel::onCodeScanned,
-                    onAvailableCameras = { options ->
-                        availableCameras = options
-                        if (
-                            selectedRearCameraId !in
-                                options.filter { it.lens == ScannerLens.Back }.map { it.id }
-                        ) {
-                            selectedRearCameraId =
-                                defaultRearCamera(
-                                        options.filter { it.lens == ScannerLens.Back },
-                                        scannerRearLens,
-                                    )
-                                    ?.id
-                        }
-                    },
-                    onCameraReady = { camera = it },
-                    zoomRatio = zoomRatio,
-                    onZoomRatioChanged = { zoomRatio = it },
-                )
-            } else {
-                Column(
-                    modifier = Modifier.align(Alignment.Center).padding(24.dp),
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.spacedBy(12.dp),
-                ) {
-                    Icon(
-                        Icons.Default.NoPhotography,
-                        contentDescription = null,
-                        modifier = Modifier.size(48.dp),
-                    )
-                    Text(
-                        stringResource(R.string.scanner_camera_permission_is_required_to),
-                        textAlign = TextAlign.Center,
-                    )
-                    Button(onClick = { permissionLauncher.launch(Manifest.permission.CAMERA) }) {
-                        Icon(Icons.Default.CameraAlt, contentDescription = null)
-                        Spacer(Modifier.width(8.dp))
-                        Text(stringResource(R.string.scanner_grant_permission))
-                    }
-                    OutlinedButton(
-                        onClick = {
-                            context.startActivity(
-                                Intent(
-                                    Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
-                                    Uri.fromParts("package", context.packageName, null),
-                                )
-                            )
-                        }
-                    ) {
-                        Icon(Icons.Default.Settings, contentDescription = null)
-                        Spacer(Modifier.width(8.dp))
-                        Text(stringResource(R.string.scanner_open_app_settings))
-                    }
-                }
-            }
-
+        } else {
             Column(
-                modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 16.dp),
+                modifier =
+                    Modifier.align(Alignment.Center)
+                        .verticalScroll(rememberScrollState())
+                        .padding(24.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(8.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
-                if (scannerLens == ScannerLens.Back && rearCameras.size > 1) {
-                    RearLensSelector(
-                        cameras = rearCameras,
-                        selectedCameraId = selectedRearCamera?.id,
-                        onCameraSelected = { option ->
-                            selectedRearCameraId = option.id
-                            viewModel.setScannerLens(ScannerLens.Back)
-                            camera?.cameraControl?.enableTorch(false)
-                            torchOn = false
-                        },
-                    )
+                Icon(
+                    Icons.Default.NoPhotography,
+                    contentDescription = null,
+                    tint = Color.White,
+                    modifier = Modifier.size(48.dp),
+                )
+                Text(
+                    stringResource(R.string.scanner_camera_permission_is_required_to),
+                    color = Color.White,
+                    textAlign = TextAlign.Center,
+                )
+                Button(onClick = { permissionLauncher.launch(Manifest.permission.CAMERA) }) {
+                    Icon(Icons.Default.CameraAlt, contentDescription = null)
+                    Spacer(Modifier.width(8.dp))
+                    Text(stringResource(R.string.scanner_grant_permission))
                 }
-                if (zoomRatio > 1.01f) {
-                    Surface(
-                        modifier = Modifier.zIndex(1f),
-                        shape = MaterialTheme.shapes.extraLarge,
-                        color = MaterialTheme.colorScheme.scrim.copy(alpha = 0.55f),
-                        contentColor = Color.White,
-                    ) {
-                        Text(
-                            text = formatZoomLabel(zoomRatio),
-                            style = MaterialTheme.typography.labelLarge,
-                            modifier = Modifier.padding(horizontal = 14.dp, vertical = 7.dp),
+                OutlinedButton(
+                    onClick = {
+                        context.startActivity(
+                            Intent(
+                                Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                                Uri.fromParts("package", context.packageName, null),
+                            )
                         )
                     }
+                ) {
+                    Icon(Icons.Default.Settings, contentDescription = null)
+                    Spacer(Modifier.width(8.dp))
+                    Text(stringResource(R.string.scanner_open_app_settings))
                 }
-                ScannerControls(
-                    modifier = Modifier.zIndex(1f),
-                    showTorch = camera?.cameraInfo?.hasFlashUnit() == true,
-                    torchOn = torchOn,
-                    onTorchClick = {
-                        torchOn = !torchOn
-                        camera?.cameraControl?.enableTorch(torchOn)
-                    },
-                    showFacingSwitch = canSwitchFacing,
-                    showingFront = scannerLens == ScannerLens.Front,
-                    onFacingSwitchClick = {
-                        val nextLens =
-                            if (scannerLens == ScannerLens.Front) ScannerLens.Back
-                            else ScannerLens.Front
-                        viewModel.setScannerLens(nextLens)
+            }
+        }
+
+        Column(
+            modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 16.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(8.dp),
+        ) {
+            if (scannerLens == ScannerLens.Back && rearCameras.size > 1) {
+                RearLensSelector(
+                    cameras = rearCameras,
+                    selectedCameraId = selectedRearCamera?.id,
+                    onCameraSelected = { option ->
+                        selectedRearCameraId = option.id
+                        viewModel.setScannerLens(ScannerLens.Back)
                         camera?.cameraControl?.enableTorch(false)
                         torchOn = false
                     },
                 )
             }
+            if (zoomRatio > 1.01f) {
+                Surface(
+                    modifier = Modifier.zIndex(1f),
+                    shape = MaterialTheme.shapes.extraLarge,
+                    color = ScannerScrim,
+                    contentColor = Color.White,
+                ) {
+                    Text(
+                        text = formatZoomLabel(zoomRatio),
+                        style = MaterialTheme.typography.labelLarge,
+                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 7.dp),
+                    )
+                }
+            }
+            Text(
+                stringResource(R.string.scanner_reads),
+                style = MaterialTheme.typography.bodyMedium,
+                color = Color.White,
+                textAlign = TextAlign.Center,
+                modifier =
+                    Modifier.zIndex(1f)
+                        .background(ScannerScrim, CircleShape)
+                        .padding(horizontal = 16.dp, vertical = 6.dp),
+            )
+        }
 
-            when (val current = state) {
-                is ScanResultState.Resolving -> ScanOverlay { CircularProgressIndicator() }
-                is ScanResultState.NotRecognized -> {
-                    ScanMessageOverlay(stringResource(R.string.scanner_that_doesn_t_look_like))
-                    LaunchedEffect(current) {
-                        delay(1500)
-                        viewModel.reset()
-                    }
+        val hasTorch = camera?.cameraInfo?.hasFlashUnit() == true
+        if (hasTorch || canSwitchFacing)
+            ScannerControls(
+                modifier = Modifier.align(Alignment.TopEnd).padding(12.dp).zIndex(1f),
+                showTorch = hasTorch,
+                torchOn = torchOn,
+                onTorchClick = {
+                    torchOn = !torchOn
+                    camera?.cameraControl?.enableTorch(torchOn)
+                },
+                showFacingSwitch = canSwitchFacing,
+                showingFront = scannerLens == ScannerLens.Front,
+                onFacingSwitchClick = {
+                    val nextLens =
+                        if (scannerLens == ScannerLens.Front) ScannerLens.Back
+                        else ScannerLens.Front
+                    viewModel.setScannerLens(nextLens)
+                    camera?.cameraControl?.enableTorch(false)
+                    torchOn = false
+                },
+            )
+
+        when (val current = state) {
+            is ScanResultState.Resolving -> ScanOverlay { CircularProgressIndicator() }
+            is ScanResultState.NotRecognized -> {
+                ScanMessageOverlay(stringResource(R.string.scanner_that_doesn_t_look_like))
+                LaunchedEffect(current) {
+                    delay(1500)
+                    viewModel.reset()
                 }
-                is ScanResultState.NotFound -> {
-                    ScanMessageOverlay(
-                        stringResource(R.string.scanner_no_device_found_for_asset, current.assetTag)
+            }
+            is ScanResultState.NotFound -> {
+                ScanMessageOverlay(
+                    stringResource(R.string.scanner_no_device_found_for_asset, current.assetTag)
+                )
+                LaunchedEffect(current) {
+                    delay(1500)
+                    viewModel.reset()
+                }
+            }
+            is ScanResultState.UnknownServer -> {
+                ScanMessageOverlay(
+                    stringResource(R.string.scanner_this_code_belongs_to_a, current.host)
+                )
+                LaunchedEffect(current) {
+                    delay(3000)
+                    viewModel.reset()
+                }
+            }
+            is ScanResultState.OtherServer -> {
+                ScanMessageOverlay(
+                    stringResource(
+                        R.string.scanner_this_code_belongs_to_server,
+                        current.serverName,
                     )
-                    LaunchedEffect(current) {
-                        delay(1500)
-                        viewModel.reset()
-                    }
-                }
-                is ScanResultState.UnknownServer -> {
-                    ScanMessageOverlay(
-                        stringResource(R.string.scanner_this_code_belongs_to_a, current.host)
-                    )
-                    LaunchedEffect(current) {
-                        delay(3000)
-                        viewModel.reset()
-                    }
-                }
-                is ScanResultState.OtherServer -> {
-                    ScanMessageOverlay(
-                        stringResource(
-                            R.string.scanner_this_code_belongs_to_server,
-                            current.serverName,
-                        )
-                    ) {
+                ) {
+                    if (allowServerSwitch) {
                         Button(onClick = { viewModel.switchToServerAndResolve(current) }) {
                             Icon(Icons.Default.SwapHoriz, contentDescription = null)
                             Spacer(Modifier.width(8.dp))
                             Text(stringResource(R.string.scanner_switch_to, current.serverName))
                         }
-                        OutlinedButton(
-                            onClick = viewModel::reset,
-                            colors =
-                                ButtonDefaults.outlinedButtonColors(contentColor = Color.White),
-                        ) {
-                            Icon(Icons.Default.Close, contentDescription = null)
-                            Spacer(Modifier.width(8.dp))
-                            Text(stringResource(R.string.common_dismiss))
-                        }
+                    }
+                    OutlinedButton(
+                        onClick = viewModel::reset,
+                        colors = ButtonDefaults.outlinedButtonColors(contentColor = Color.White),
+                    ) {
+                        Icon(Icons.Default.Close, contentDescription = null)
+                        Spacer(Modifier.width(8.dp))
+                        Text(stringResource(R.string.common_dismiss))
                     }
                 }
-                else -> Unit
             }
+            else -> Unit
         }
     }
 }
@@ -395,7 +473,7 @@ private fun RearLensSelector(
     Surface(
         modifier = Modifier.zIndex(1f),
         shape = MaterialTheme.shapes.extraLarge,
-        color = MaterialTheme.colorScheme.scrim.copy(alpha = 0.55f),
+        color = ScannerScrim,
         contentColor = Color.White,
     ) {
         Row(
@@ -414,6 +492,9 @@ private fun RearLensSelector(
         }
     }
 }
+
+/** Behind controls on top of the camera picture. */
+private val ScannerScrim = Color.Black.copy(alpha = 0.55f)
 
 /** A round lens button, like the Pixel Camera app's zoom selector. */
 @Composable
@@ -449,7 +530,7 @@ private fun ScannerControls(
     Surface(
         modifier = modifier.zIndex(1f),
         shape = MaterialTheme.shapes.extraLarge,
-        color = MaterialTheme.colorScheme.scrim.copy(alpha = 0.55f),
+        color = ScannerScrim,
         contentColor = Color.White,
     ) {
         Row(

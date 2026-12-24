@@ -15,17 +15,12 @@ import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.compositionLocalOf
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import androidx.lifecycle.Lifecycle
-import androidx.lifecycle.compose.LocalLifecycleOwner
 import dev.pschmitt.nyetbox.ui.navigation.Route
 
 /** True while a screen is being laid out with the tablet navigation rail. */
@@ -55,16 +50,7 @@ fun NetBoxResponsiveScaffold(
         val useNavigationRail = maxWidth >= 600.dp
         CompositionLocalProvider(LocalUseNavigationRail provides useNavigationRail) {
             val appMessageHost = remember { SnackbarHostState() }
-            val pendingMessage by AppMessages.pending.collectAsState()
-            val lifecycleState by
-                LocalLifecycleOwner.current.lifecycle.currentStateFlow.collectAsState()
-            // Show a message posted by a screen that was just popped, but only once this screen is
-            // actually resumed (not while it is still the one animating away).
-            LaunchedEffect(pendingMessage, lifecycleState) {
-                if (pendingMessage != null && lifecycleState == Lifecycle.State.RESUMED) {
-                    AppMessages.take()?.let { appMessageHost.showSnackbar(it) }
-                }
-            }
+            ShowAppMessages(appMessageHost)
             Scaffold(
                 topBar = topBar,
                 snackbarHost = {

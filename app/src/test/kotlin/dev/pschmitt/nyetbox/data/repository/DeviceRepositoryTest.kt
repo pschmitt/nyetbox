@@ -173,6 +173,9 @@ private class FakeDeviceDao(private val devices: List<DeviceEntity>) : DeviceDao
             it.assetTag.equals(assetTagWithoutPrefix, ignoreCase = true)
     }
 
+    override fun observeInRack(rackId: Int): Flow<List<DeviceEntity>> =
+        flowOf(devices.filter { it.rackId == rackId })
+
     override suspend fun getAll(): List<DeviceEntity> = devices
 
     override suspend fun deleteById(id: Int) = error("unused")

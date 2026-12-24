@@ -131,6 +131,9 @@ private class RecordingDeviceDao : DeviceDao {
         assetTagWithoutPrefix: String,
     ): DeviceEntity? = null
 
+    override fun observeInRack(rackId: Int): Flow<List<DeviceEntity>> =
+        flowOf(upserted.filter { it.rackId == rackId })
+
     override suspend fun getAll(): List<DeviceEntity> = upserted
 
     override suspend fun deleteById(id: Int) = error("unused")

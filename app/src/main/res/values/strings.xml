@@ -194,7 +194,6 @@
     <string name="generic_id">ID #%1$s</string>
     <string name="generic_insert">Insert %1$s</string>
     <string name="generic_item_types">Item types</string>
-    <string name="generic_list">List</string>
     <string name="generic_matched">Matched %1$s</string>
     <string name="generic_no_cable">No cable</string>
     <string name="generic_no_cable_path_to_trace">No cable path to trace.</string>
@@ -258,7 +257,6 @@
     <string name="scanner_camera_permission_is_required_to">Camera permission is required to scan device stickers</string>
     <string name="scanner_grant_permission">Grant permission</string>
     <string name="scanner_open_app_settings">Open app settings</string>
-    <string name="scanner_scan_device_sticker">Scan device sticker</string>
     <string name="scanner_switch_to">Switch to %1$s</string>
 
     <!-- search -->
@@ -1322,7 +1320,6 @@
         <item quantity="other">%1$d units</item>
     </plurals>
     <string name="rack_site_and_free_units">%1$s, %2$s</string>
-    <string name="rack_turn_around">Tap to see the other side</string>
     <string name="rack_other_racks">Other racks</string>
     <string name="rack_add_device">Add a device here</string>
     <string name="rack_slot_free">%1$s free</string>
@@ -1331,8 +1328,47 @@
     <string name="rack_unit">Unit %1$d</string>
     <string name="rack_units">Units %1$d to %2$d</string>
     <string name="rack_marked_offline">Marked offline</string>
+    <string name="scanner_point_at_a_sticker">Point at a sticker</string>
+    <string name="scanner_reads">Reads QR codes and barcodes</string>
+    <string name="scanner_or_type">Or type a name, address or serial</string>
+    <string name="scanner_last_handled">Last handled</string>
+    <string name="scanner_nothing_handled">Whatever you scan or open shows up here.</string>
+    <string name="scanner_tape_legend">The colour tells the type: yellow device, white place, blue address, green cable.</string>
+    <string name="stocktake_start">Stocktake</string>
+    <string name="stocktake_title">%1$s stocktake</string>
+    <string name="stocktake_progress">%1$d of %2$d found, %3$d to go</string>
+    <string name="stocktake_complete">All %1$d found</string>
+    <string name="stocktake_empty">NetBox has no devices in this rack.</string>
+    <string name="stocktake_unit_found">Unit %1$s, found</string>
+    <string name="stocktake_unit_open">Unit %1$s, not scanned yet</string>
+    <string name="stocktake_found">No unit, found</string>
+    <string name="stocktake_open">No unit, not scanned yet</string>
+    <string name="stocktake_offline_note">Works offline. Nothing changes in NetBox until you finish.</string>
+    <string name="stocktake_scan_next">Scan next</string>
+    <string name="stocktake_stop_scanning">Close camera</string>
+    <string name="stocktake_finish">Finish</string>
+    <string name="stocktake_start_over">Start over</string>
+    <string name="stocktake_not_expected">Not in this rack according to NetBox</string>
+    <string name="stocktake_belongs_to">NetBox has it in %1$s</string>
+    <string name="stocktake_belongs_nowhere">NetBox has no place for it</string>
+    <string name="stocktake_scanned">%1$s found</string>
+    <string name="stocktake_scanned_misplaced">%1$s does not belong here</string>
+    <string name="stocktake_not_a_device">That code is not a device</string>
+    <string name="stocktake_unknown_device">This device is not on the phone and NetBox did not answer</string>
+    <string name="stocktake_other_server">You switched to another server. Go back to the one this stocktake is from.</string>
+    <string name="stocktake_finish_title">Finish the stocktake?</string>
+    <string name="stocktake_finish_missing">The devices you did not find stay as they are in NetBox.</string>
+    <plurals name="stocktake_finish_text">
+        <item quantity="one">%1$d device gets a journal entry saying that it is here.</item>
+        <item quantity="other">%1$d devices get a journal entry saying that they are here.</item>
+    </plurals>
+    <plurals name="stocktake_done">
+        <item quantity="one">Stocktake finished: place of %1$d device confirmed</item>
+        <item quantity="other">Stocktake finished: place of %1$d devices confirmed</item>
+    </plurals>
     <string name="trace_from_to">%1$s to %2$s</string>
     <string name="trace_cable_label">label %1$s</string>
-    <string name="trace_print_both_labels">Print both labels</string>
+    <string name="trace_print_two_labels">Print 2 labels</string>
+    <string name="trace_show_in_rack">Show in the rack</string>
     <string name="trace_report_fault">Report a fault</string>
 </resources>

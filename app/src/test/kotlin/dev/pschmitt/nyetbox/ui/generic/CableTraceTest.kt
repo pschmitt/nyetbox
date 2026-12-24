@@ -44,6 +44,13 @@ class CableTraceTest {
     }
 
     @Test
+    fun `only a way with more than three stops needs its ends named above it`() {
+        fun way(stops: Int) = (1..stops).map { CableTraceStep.Hop(listOf(node(it, it, "Port"))) }
+        assertNull(traceTitle(way(3)))
+        assertEquals("dev-1" to "dev-4", traceTitle(way(4)))
+    }
+
+    @Test
     fun `an unconnected end is said so`() {
         val a = node(1, 1, "Port 3")
         assertEquals(

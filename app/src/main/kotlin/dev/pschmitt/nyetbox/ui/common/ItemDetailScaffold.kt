@@ -34,11 +34,14 @@ import dev.pschmitt.nyetbox.R
 fun ItemDetailScaffold(
     snackbarHostState: SnackbarHostState,
     topBar: @Composable () -> Unit,
+    floatingActionButton: @Composable () -> Unit = {},
     content: @Composable (PaddingValues) -> Unit,
 ) {
+    ShowAppMessages(snackbarHostState)
     Scaffold(
         snackbarHost = { SnackbarHost(snackbarHostState) },
         topBar = topBar,
+        floatingActionButton = floatingActionButton,
     ) { padding ->
         Box(Modifier.fillMaxSize().centeredMaxWidth()) { content(padding) }
     }
@@ -84,6 +87,7 @@ fun ItemDetailTabLayout(
     onTabSelected: (Int) -> Unit,
     tabCount: Int = tabs.size,
     modifier: Modifier = Modifier,
+    hasFloatingButton: Boolean = false,
     content: LazyListScope.() -> Unit,
 ) {
     Column(modifier.fillMaxSize()) {
@@ -104,7 +108,14 @@ fun ItemDetailTabLayout(
                 Modifier.fillMaxWidth()
                     .weight(1f)
                     .itemTabSwipe(selectedTab, tabCount, onTabSelected),
-            contentPadding = PaddingValues(16.dp),
+            contentPadding =
+                PaddingValues(
+                    start = 16.dp,
+                    top = 16.dp,
+                    end = 16.dp,
+                    // The last item can be scrolled out from under the button.
+                    bottom = if (hasFloatingButton) 88.dp else 16.dp,
+                ),
             content = content,
         )
     }

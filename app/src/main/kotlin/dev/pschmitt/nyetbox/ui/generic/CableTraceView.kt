@@ -19,6 +19,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Print
 import androidx.compose.material.icons.filled.ReportProblem
+import androidx.compose.material.icons.filled.Storage
 import androidx.compose.material3.Button
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -42,6 +43,7 @@ import dev.pschmitt.nyetbox.ui.theme.OfflineOrange
 
 /** Where a device on the way is, from the cached device list. */
 data class TraceDevicePlace(
+    val rackId: Int?,
     val rackName: String?,
     val position: String?,
     val siteName: String?,
@@ -57,16 +59,10 @@ internal fun CableTraceView(
     places: Map<Int, TraceDevicePlace>,
     facts: Map<Int, CableFacts>,
     onNavigate: (endpointPath: String, id: Int) -> Unit,
+    onOpenRack: (rackId: Int, deviceId: Int) -> Unit,
 ) {
     val steps = remember(segments) { cableTraceSteps(segments) }
     Column(Modifier.fillMaxWidth().testTag("e2e-cable-trace")) {
-        traceTitle(steps)?.let { (from, to) ->
-            Text(
-                stringResource(R.string.trace_from_to, from, to),
-                style = MaterialTheme.typography.headlineSmall,
-                modifier = Modifier.padding(bottom = 16.dp),
-            )
-        }
         steps.forEachIndexed { index, step ->
             TraceRow(
                 isStop = step !is CableTraceStep.Link,
@@ -74,7 +70,7 @@ internal fun CableTraceView(
                 isLast = index == steps.lastIndex,
             ) {
                 when (step) {
-                    is CableTraceStep.Hop -> TraceHop(step, places, onNavigate)
+                    is CableTraceStep.Hop -> TraceHop(step, places, onNavigate, onOpenRack)
                     is CableTraceStep.Link -> TraceLink(step.cable, facts, onNavigate)
                     CableTraceStep.OpenEnd ->
                         Text(
@@ -88,12 +84,33 @@ internal fun CableTraceView(
     }
 }
 
-private fun traceTitle(steps: List<CableTraceStep>): Pair<String, String>? {
+/** With more stops than this the far end may be below the visible part. */
+private const val STOPS_ON_ONE_SCREEN = 3
+
+/** The two ends of a long way; a short one shows them anyway. */
+internal fun traceTitle(steps: List<CableTraceStep>): Pair<String, String>? {
     val hops = steps.filterIsInstance<CableTraceStep.Hop>()
-    if (hops.size < 2) return null
+    if (hops.size <= STOPS_ON_ONE_SCREEN) return null
     fun name(hop: CableTraceStep.Hop) =
         hop.nodes.first().let { it.deviceTarget?.display ?: it.portLabel }
     return name(hops.first()) to name(hops.last())
+}
+
+@Composable
+internal fun CableTraceHeader(
+    segments: List<CableTraceSegment>,
+    showDiagram: Boolean,
+    onShowDiagram: (Boolean) -> Unit,
+) {
+    val ends = remember(segments) { traceTitle(cableTraceSteps(segments)) }
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Text(
+            ends?.let { (from, to) -> stringResource(R.string.trace_from_to, from, to) }.orEmpty(),
+            style = MaterialTheme.typography.titleSmall,
+            modifier = Modifier.weight(1f).padding(end = 8.dp),
+        )
+        DiagramChip(showDiagram, onShowDiagram)
+    }
 }
 
 /** Draws the line on the left, with a ring where the way stops. */
@@ -127,7 +144,7 @@ private fun TraceRow(
             }
         }
         Spacer(Modifier.width(18.dp))
-        Box(Modifier.weight(1f).padding(bottom = 16.dp, top = 4.dp)) { content() }
+        Box(Modifier.weight(1f).padding(bottom = 4.dp, top = 2.dp)) { content() }
     }
 }
 
@@ -136,6 +153,7 @@ private fun TraceHop(
     hop: CableTraceStep.Hop,
     places: Map<Int, TraceDevicePlace>,
     onNavigate: (String, Int) -> Unit,
+    onOpenRack: (rackId: Int, deviceId: Int) -> Unit,
 ) {
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
         hop.nodes
@@ -153,16 +171,21 @@ private fun TraceHop(
                                 Modifier.offset(x = (-8).dp)
                                     .clip(MaterialTheme.shapes.small)
                                     .clickable { onNavigate(device.endpointPath, device.id) }
-                                    .padding(horizontal = 8.dp, vertical = 4.dp),
+                                    .padding(horizontal = 8.dp, vertical = 2.dp),
                         )
-                        places[device.id]?.let { TracePlace(it) }
+                        places[device.id]?.let { place ->
+                            TracePlace(
+                                place,
+                                onOpenRack = place.rackId?.let { { onOpenRack(it, device.id) } },
+                            )
+                        }
                     }
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         nodes.forEach { node ->
                             Box(
                                 contentAlignment = Alignment.Center,
                                 modifier =
-                                    Modifier.heightIn(min = 48.dp).clip(CircleShape).clickable {
+                                    Modifier.heightIn(min = 40.dp).clip(CircleShape).clickable {
                                         onNavigate(node.target.endpointPath, node.target.id)
                                     },
                             ) {
@@ -186,14 +209,38 @@ private fun TraceHop(
 }
 
 @Composable
-private fun TracePlace(place: TraceDevicePlace) {
+private fun TracePlace(place: TraceDevicePlace, onOpenRack: (() -> Unit)?) {
     val where =
         when {
             place.rackName == null -> place.siteName
             place.position == null -> place.rackName
             else -> stringResource(R.string.device_place_in_rack, place.rackName, place.position)
         }
-    Row(verticalAlignment = Alignment.CenterVertically) {
+    val color =
+        if (onOpenRack == null) MaterialTheme.colorScheme.onSurfaceVariant
+        else MaterialTheme.colorScheme.primary
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        modifier =
+            Modifier.offset(x = (-8).dp)
+                .clip(MaterialTheme.shapes.small)
+                .clickable(
+                    enabled = onOpenRack != null,
+                    onClickLabel = stringResource(R.string.trace_show_in_rack),
+                ) {
+                    onOpenRack?.invoke()
+                }
+                .padding(horizontal = 8.dp, vertical = 4.dp),
+    ) {
+        if (onOpenRack != null) {
+            Icon(
+                Icons.Default.Storage,
+                contentDescription = null,
+                tint = color,
+                modifier = Modifier.size(16.dp),
+            )
+            Spacer(Modifier.width(6.dp))
+        }
         if (place.isOffline) {
             Box(Modifier.size(10.dp).background(OfflineOrange, CircleShape))
             Spacer(Modifier.width(6.dp))
@@ -205,7 +252,7 @@ private fun TracePlace(place: TraceDevicePlace) {
                 )
                 .joinToString(", "),
             style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            color = color,
         )
     }
 }
@@ -237,7 +284,7 @@ private fun TraceLink(
     Row(
         verticalAlignment = Alignment.CenterVertically,
         modifier =
-            Modifier.heightIn(min = 48.dp).clip(MaterialTheme.shapes.small).clickable(
+            Modifier.heightIn(min = 40.dp).clip(MaterialTheme.shapes.small).clickable(
                 enabled = target != null
             ) {
                 target?.let { onNavigate(it.endpointPath, it.id) }
@@ -267,7 +314,7 @@ internal fun CableTraceActions(onPrintLabels: (() -> Unit)?, onReportFault: () -
             Button(onClick = onPrintLabels) {
                 Icon(Icons.Default.Print, contentDescription = null, Modifier.size(18.dp))
                 Spacer(Modifier.width(8.dp))
-                Text(stringResource(R.string.trace_print_both_labels))
+                Text(stringResource(R.string.trace_print_two_labels))
             }
         }
         OutlinedButton(onClick = onReportFault) {

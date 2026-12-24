@@ -524,6 +524,7 @@ constructor(
                         devices.filterNotNull().associate { device ->
                             device.id to
                                 TraceDevicePlace(
+                                    rackId = device.rackId,
                                     rackName = device.rackName,
                                     position = device.position?.let(::formatRackUnit),
                                     siteName = device.siteName,

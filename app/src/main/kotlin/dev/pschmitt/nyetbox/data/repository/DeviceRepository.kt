@@ -65,6 +65,16 @@ constructor(
                 .mapTo(mutableSetOf()) { it.id }
         }
 
+    fun observeDevicesInRack(rackId: Int): Flow<List<DeviceEntity>> = dao.observeInRack(rackId)
+
+    /** The cached device, or a live one if this phone has not seen it yet. */
+    suspend fun getDevice(id: Int): DeviceEntity? =
+        dao.getById(id)
+            ?: run {
+                refreshDevice(id)
+                dao.getById(id)
+            }
+
     /** Narrow rows of the devices named [names] only, see [DeviceDao.observeByNames]. */
     fun observeConnectedDevices(names: Collection<String>): Flow<List<ConnectedDeviceRow>> {
         val limited = names.filter { it.isNotBlank() }.distinct().take(MAX_NAME_LOOKUP)

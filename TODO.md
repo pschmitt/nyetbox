@@ -27,16 +27,27 @@ Status: done, 2026-12-24 - unit tests and lint on a remote worker, each case aga
 
 Status: done, 2026-12-24 - unit tests and lint on a remote worker, restores against real databases in an emulator (`FirstRunDatabaseTest`).
 
+## NBC-515: Scan tab and rack stocktake
+
+- [x] The Scan tab shows the camera in a card, a search field for things without a readable code, and what was opened last as label tape in the colour of its type.
+- [x] A rack with devices has a "Stocktake" button: scan or tick what is there. The list stays on the phone, also when the page is left, until it is finished.
+- [x] Finishing writes the same journal entry as "It is here" for every device found, through the offline queue. Devices not found get no entry.
+- [x] A scanned device that NetBox has somewhere else is listed separately, with a button to open it.
+
+Status: in progress on the branch `redesign`.
+
 ## NBC-514: rack view and cable trace
 
 - [x] A rack opens on its drawing: one side at a time, units to scale, rounded blocks with model and height, offline devices marked, and a small map of the whole rack that stays in view.
 - [x] Long free runs are drawn shorter. A free slot opens the device form with site, rack, unit and side filled in.
 - [x] "Other racks" switches to a rack of the same site.
 - [x] A cable opens on its way from end to end: devices with rack and unit, ports, and type, length and label of each cable. A patch panel is one stop.
-- [x] "Print both labels" suggests two copies of a label that names both ends. "Report a fault" starts a journal entry on the cable, which also works offline.
+- [x] "Print 2 labels" suggests two copies of a label that names both ends. "Report a fault" starts a journal entry on the cable, which also works offline.
+- [x] Drawings start near the top: the summary card stays on Overview, and side, diagram and other racks share one row. A missing asset tag is no longer flagged on racks.
+- [x] The place of a device in the trace opens the rack at that unit. A tap on a port scrolls to its details.
 - NetBox's own drawings stay behind "Diagram".
 
-Status: in progress on the branch `redesign`
+Status: in progress on the branch `redesign`.
 
 ## NBC-513: a setup code scanned while connected leaves the current server alone
 

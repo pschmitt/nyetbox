@@ -5,8 +5,10 @@ import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dev.pschmitt.nyetbox.data.db.CacheDatabaseManager
 import dev.pschmitt.nyetbox.data.db.DeviceDao
+import dev.pschmitt.nyetbox.data.db.RecentVisitEntity
 import dev.pschmitt.nyetbox.data.repository.DeviceRepository
 import dev.pschmitt.nyetbox.data.repository.GenericObjectRepository
+import dev.pschmitt.nyetbox.data.repository.RecentVisitRepository
 import dev.pschmitt.nyetbox.data.repository.ScannerLens
 import dev.pschmitt.nyetbox.data.repository.ScannerRearLens
 import dev.pschmitt.nyetbox.data.repository.ScannerResolution
@@ -18,8 +20,10 @@ import dev.pschmitt.nyetbox.scanner.ScanClassification
 import dev.pschmitt.nyetbox.sync.SyncScheduler
 import javax.inject.Inject
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
 
@@ -52,6 +56,7 @@ constructor(
     private val settingsRepository: SettingsRepository,
     private val syncScheduler: SyncScheduler,
     private val cacheDatabaseManager: CacheDatabaseManager,
+    recentVisitRepository: RecentVisitRepository,
 ) : ViewModel() {
 
     private val _state = MutableStateFlow<ScanResultState>(ScanResultState.Scanning)
@@ -60,6 +65,12 @@ constructor(
     val scannerLens: StateFlow<ScannerLens> = settingsRepository.scannerLens
     val scannerRearLens: StateFlow<ScannerRearLens> = settingsRepository.scannerRearLens
     val scannerResolution: StateFlow<ScannerResolution> = settingsRepository.scannerResolution
+
+    /** What was opened last, for the tab's "Last handled". */
+    val recentVisits: StateFlow<List<RecentVisitEntity>> =
+        recentVisitRepository
+            .observeRecent()
+            .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
 
     private var handled = false
     private var lastRaw: String? = null
@@ -168,6 +179,14 @@ constructor(
 
     /** The detail screen has been opened for a [ScanResultState.Found]; stop re-emitting it. */
     fun onFoundConsumed() {
+        _state.value = ScanResultState.Scanning
+    }
+
+    /** Scans on without leaving the page, but not the same code again while it is in view. */
+    fun scanNext() {
+        ignoredRaw = lastRaw
+        ignoredUntilMs = System.currentTimeMillis() + IGNORE_SAME_CODE_MS
+        handled = false
         _state.value = ScanResultState.Scanning
     }
 

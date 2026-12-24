@@ -9,16 +9,15 @@ import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ViewList
 import androidx.compose.material.icons.filled.Bookmark
 import androidx.compose.material.icons.filled.BookmarkBorder
 import androidx.compose.material.icons.filled.Cable
 import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.Checklist
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Difference
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.History
-import androidx.compose.material.icons.filled.Image
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.OpenInBrowser
@@ -33,7 +32,7 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FilterChip
+import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -65,6 +64,7 @@ import dev.pschmitt.nyetbox.data.repository.CachedDocument
 import dev.pschmitt.nyetbox.data.repository.DeleteSubmission
 import dev.pschmitt.nyetbox.data.repository.RackFace
 import dev.pschmitt.nyetbox.data.repository.hiddenFieldObjectKey
+import dev.pschmitt.nyetbox.data.schema.AssetTagState
 import dev.pschmitt.nyetbox.data.schema.Humanize
 import dev.pschmitt.nyetbox.ui.common.AppMessages
 import dev.pschmitt.nyetbox.ui.common.CommentCard
@@ -115,6 +115,8 @@ fun GenericDetailScreen(
         ) -> Unit,
     onAddComponent: () -> Unit,
     onAddDeviceToRack: (siteId: Int?, rackId: Int, position: Int, face: String) -> Unit,
+    onStocktake: (rackId: Int, rackName: String) -> Unit,
+    onOpenRack: (rackId: Int, deviceId: Int) -> Unit,
     onChangeDiffClick: (changeId: Int) -> Unit,
     viewModel: GenericDetailViewModel = hiltViewModel(),
 ) {
@@ -418,8 +420,20 @@ fun GenericDetailScreen(
         viewModel.fileOpened()
     }
 
+    // Racks always have the elevation as their second tab.
+    val showsStocktake =
+        viewModel.isRack && selectedTab == 1 && !isEditing && rackDevicePreviews.isNotEmpty()
     ItemDetailScaffold(
         snackbarHostState = snackbarHostState,
+        // In the scaffold's own slot, so that a message pushes it up instead of covering it.
+        floatingActionButton = {
+            if (showsStocktake)
+                ExtendedFloatingActionButton(
+                    onClick = { onStocktake(viewModel.route.id, title.orEmpty()) },
+                    icon = { Icon(Icons.Default.Checklist, contentDescription = null) },
+                    text = { Text(stringResource(R.string.stocktake_start)) },
+                )
+        },
         topBar = {
             ItemDetailTopBar(
                 onBack = onBack,
@@ -873,27 +887,38 @@ fun GenericDetailScreen(
                                 openChangelogRequested = false
                             }
                         }
+                        val showsRack = viewModel.isRack && visibleSelectedTab == 1
                         ItemDetailTabLayout(
                             tabs = tabs,
                             selectedTab = visibleSelectedTab,
                             onTabSelected = { selectedTab = it },
                             tabCount = tabCount,
+                            hasFloatingButton = showsStocktake,
                         ) {
-                            item {
-                                GenericDetailIdentityCard(
-                                    id = viewModel.route.id,
-                                    endpointPath = viewModel.route.endpointPath,
-                                    title = title,
-                                    preview = deviceTypePreview,
-                                    onPreviewClick = openDeviceTypePreview,
-                                    onPreviewLongPress = onDeviceTypePreviewLongPress,
-                                    statusField = statusField,
-                                    detailAccent = detailAccent,
-                                    onStatusLongPress = { fieldActionLabel = statusField?.label },
-                                    assetTag = assetTag,
-                                    onAssetTagLongPress = { onCopyValue(assetTagLabel, it) },
-                                )
-                            }
+                            // A drawing needs the space, and the title is in the top bar.
+                            if (!showsRack && visibleSelectedTab != traceTabIndex)
+                                item {
+                                    GenericDetailIdentityCard(
+                                        id = viewModel.route.id,
+                                        endpointPath = viewModel.route.endpointPath,
+                                        title = title,
+                                        preview = deviceTypePreview,
+                                        onPreviewClick = openDeviceTypePreview,
+                                        onPreviewLongPress = onDeviceTypePreviewLongPress,
+                                        statusField = statusField,
+                                        detailAccent = detailAccent,
+                                        onStatusLongPress = {
+                                            fieldActionLabel = statusField?.label
+                                        },
+                                        // Racks rarely have one, so its absence is not worth a
+                                        // warning.
+                                        assetTag =
+                                            if (viewModel.isRack && assetTag.value == null)
+                                                AssetTagState(hasField = false, value = null)
+                                            else assetTag,
+                                        onAssetTagLongPress = { onCopyValue(assetTagLabel, it) },
+                                    )
+                                }
                             if (visibleSelectedTab == 0) {
                                 item { Spacer(Modifier.height(8.dp)) }
                                 val showDocuments = documentPluginAvailable && supportsDocuments
@@ -968,108 +993,98 @@ fun GenericDetailScreen(
                                     onFieldLongPress = { fieldActionLabel = it },
                                     onMatterPairingCode = { matterPairingCode = it },
                                 )
-                            } else if (viewModel.isRack && visibleSelectedTab == 1) {
-                                item { Spacer(Modifier.height(8.dp)) }
+                            } else if (showsRack) {
                                 item {
-                                    DiagramViewToggle(
-                                        showSvg = showRackElevationSvg,
-                                        onToggle = { toSvg ->
-                                            showRackElevationSvg = toSvg
-                                            if (toSvg) {
+                                    RackElevationView(
+                                        front = frontElevation,
+                                        rear = rearElevation,
+                                        devices = rackDevicePreviews,
+                                        offlineDeviceIds = offlineDeviceIds,
+                                        siteName = rackSite?.display,
+                                        otherRacks = otherRacks,
+                                        isLoading = isRefreshing,
+                                        highlightDeviceId = highlightDeviceId,
+                                        onDeviceClick = { id ->
+                                            onNavigateToReference(
+                                                "api/dcim/devices/",
+                                                id,
+                                                title ?: modelLabel,
+                                            )
+                                        },
+                                        onRackClick = { id ->
+                                            onNavigateToReference(
+                                                viewModel.route.endpointPath,
+                                                id,
+                                                title ?: modelLabel,
+                                            )
+                                        },
+                                        showDiagram = showRackElevationSvg,
+                                        onShowDiagram = { show ->
+                                            showRackElevationSvg = show
+                                            if (show) {
                                                 viewModel.loadRackElevationSvg(RackFace.FRONT)
                                                 viewModel.loadRackElevationSvg(RackFace.REAR)
                                             }
                                         },
-                                        modifier = Modifier.padding(horizontal = 16.dp),
+                                        diagram = {
+                                            Column(
+                                                verticalArrangement = Arrangement.spacedBy(12.dp)
+                                            ) {
+                                                Text(
+                                                    stringResource(R.string.generic_front),
+                                                    style = MaterialTheme.typography.labelLarge,
+                                                    modifier = Modifier.padding(horizontal = 16.dp),
+                                                )
+                                                SvgDiagramView(
+                                                    svg = rackElevationSvg[RackFace.FRONT],
+                                                    baseUrl = netboxBaseUrl.orEmpty(),
+                                                    onNavigate = { endpointPath, id ->
+                                                        onNavigateToReference(
+                                                            endpointPath,
+                                                            id,
+                                                            title ?: modelLabel,
+                                                        )
+                                                    },
+                                                )
+                                                Text(
+                                                    stringResource(R.string.generic_rear),
+                                                    style = MaterialTheme.typography.labelLarge,
+                                                    modifier = Modifier.padding(horizontal = 16.dp),
+                                                )
+                                                SvgDiagramView(
+                                                    svg = rackElevationSvg[RackFace.REAR],
+                                                    baseUrl = netboxBaseUrl.orEmpty(),
+                                                    onNavigate = { endpointPath, id ->
+                                                        onNavigateToReference(
+                                                            endpointPath,
+                                                            id,
+                                                            title ?: modelLabel,
+                                                        )
+                                                    },
+                                                )
+                                            }
+                                        },
+                                        onAddDevice = { position, face ->
+                                            onAddDeviceToRack(
+                                                rackSite?.id,
+                                                viewModel.route.id,
+                                                position,
+                                                face.apiValue,
+                                            )
+                                        },
                                     )
-                                }
-                                item { Spacer(Modifier.height(8.dp)) }
-                                if (showRackElevationSvg) {
-                                    item {
-                                        Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                                            Text(
-                                                stringResource(R.string.generic_front),
-                                                style = MaterialTheme.typography.labelLarge,
-                                                modifier = Modifier.padding(horizontal = 16.dp),
-                                            )
-                                            SvgDiagramView(
-                                                svg = rackElevationSvg[RackFace.FRONT],
-                                                baseUrl = netboxBaseUrl.orEmpty(),
-                                                onNavigate = { endpointPath, id ->
-                                                    onNavigateToReference(
-                                                        endpointPath,
-                                                        id,
-                                                        title ?: modelLabel,
-                                                    )
-                                                },
-                                            )
-                                            Text(
-                                                stringResource(R.string.generic_rear),
-                                                style = MaterialTheme.typography.labelLarge,
-                                                modifier = Modifier.padding(horizontal = 16.dp),
-                                            )
-                                            SvgDiagramView(
-                                                svg = rackElevationSvg[RackFace.REAR],
-                                                baseUrl = netboxBaseUrl.orEmpty(),
-                                                onNavigate = { endpointPath, id ->
-                                                    onNavigateToReference(
-                                                        endpointPath,
-                                                        id,
-                                                        title ?: modelLabel,
-                                                    )
-                                                },
-                                            )
-                                        }
-                                    }
-                                } else {
-                                    item {
-                                        RackElevationView(
-                                            front = frontElevation,
-                                            rear = rearElevation,
-                                            devices = rackDevicePreviews,
-                                            offlineDeviceIds = offlineDeviceIds,
-                                            siteName = rackSite?.display,
-                                            otherRacks = otherRacks,
-                                            isLoading = isRefreshing,
-                                            highlightDeviceId = highlightDeviceId,
-                                            onDeviceClick = { id ->
-                                                onNavigateToReference(
-                                                    "api/dcim/devices/",
-                                                    id,
-                                                    title ?: modelLabel,
-                                                )
-                                            },
-                                            onRackClick = { id ->
-                                                onNavigateToReference(
-                                                    viewModel.route.endpointPath,
-                                                    id,
-                                                    title ?: modelLabel,
-                                                )
-                                            },
-                                            onAddDevice = { position, face ->
-                                                onAddDeviceToRack(
-                                                    rackSite?.id,
-                                                    viewModel.route.id,
-                                                    position,
-                                                    face.apiValue,
-                                                )
-                                            },
-                                        )
-                                    }
                                 }
                             } else if (visibleSelectedTab == traceTabIndex) {
-                                item { Spacer(Modifier.height(8.dp)) }
                                 item {
-                                    DiagramViewToggle(
-                                        showSvg = showTraceSvg,
-                                        onToggle = { toSvg ->
-                                            showTraceSvg = toSvg
-                                            if (toSvg) viewModel.loadCableTraceSvg()
+                                    CableTraceHeader(
+                                        traceSegments,
+                                        showDiagram = showTraceSvg,
+                                        onShowDiagram = { show ->
+                                            showTraceSvg = show
+                                            if (show) viewModel.loadCableTraceSvg()
                                         },
-                                        modifier = Modifier.padding(horizontal = 16.dp),
                                     )
                                 }
-                                item { Spacer(Modifier.height(8.dp)) }
                                 if (showTraceSvg) {
                                     item {
                                         SvgDiagramView(
@@ -1099,6 +1114,7 @@ fun GenericDetailScreen(
                                             segments = traceSegments,
                                             places = tracePlaces,
                                             facts = traceCableFacts,
+                                            onOpenRack = onOpenRack,
                                             onNavigate = { endpointPath, id ->
                                                 val isThisCable =
                                                     id == viewModel.route.id &&
@@ -1405,41 +1421,6 @@ fun GenericDetailScreen(
                 onNavigateToReference(target.endpointPath, id, title ?: modelLabel)
             },
             onDismiss = viewModel::dismissRelatedItems,
-        )
-    }
-}
-
-/** Switches an Elevation/Trace tab between its JSON-derived list and NetBox's own SVG rendering. */
-@Composable
-private fun DiagramViewToggle(
-    showSvg: Boolean,
-    onToggle: (Boolean) -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    Row(modifier, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        FilterChip(
-            selected = !showSvg,
-            onClick = { onToggle(false) },
-            label = { Text(stringResource(R.string.generic_list)) },
-            leadingIcon = {
-                Icon(
-                    Icons.AutoMirrored.Filled.ViewList,
-                    contentDescription = null,
-                    modifier = Modifier.size(18.dp),
-                )
-            },
-        )
-        FilterChip(
-            selected = showSvg,
-            onClick = { onToggle(true) },
-            label = { Text(stringResource(R.string.generic_diagram)) },
-            leadingIcon = {
-                Icon(
-                    Icons.Default.Image,
-                    contentDescription = null,
-                    modifier = Modifier.size(18.dp),
-                )
-            },
         )
     }
 }
