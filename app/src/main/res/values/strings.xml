@@ -106,7 +106,6 @@
     <string name="dashboard_couldn_t_load_this_change">Couldn\'t load this change</string>
     <string name="dashboard_customize">Customize %1$s</string>
     <string name="dashboard_customize_stats">Customize stats</string>
-    <string name="dashboard_dashboard">Dashboard</string>
     <string name="dashboard_dashboard_sections">Dashboard sections</string>
     <string name="dashboard_done">Done</string>
     <string name="dashboard_drag_to_reorder">Drag to reorder %1$s</string>
@@ -118,7 +117,6 @@
     <string name="dashboard_hide_search_netbox">Hide Search NetBox</string>
     <string name="dashboard_image">%1$s %2$s image</string>
     <string name="dashboard_inline_diff">Inline diff</string>
-    <string name="dashboard_more_stats_scroll_right">More stats - scroll right</string>
     <string name="dashboard_no_field_level_differences_recorded">No field-level differences recorded for this change</string>
     <string name="dashboard_offline_mode">Offline mode</string>
     <string name="dashboard_open_changed_item">Open changed item</string>
@@ -131,7 +129,6 @@
     <string name="dashboard_show_or_hide_dashboard_sections">Show or hide dashboard sections</string>
     <string name="dashboard_showing_cached_data_network_sync">Showing cached data; network sync is paused</string>
     <string name="dashboard_view_change_diff">View change diff</string>
-    <string name="dashboard_viewed">Viewed %1$s</string>
 
     <!-- device_detail -->
     <string name="device_detail_add_component">Add component</string>
@@ -273,7 +270,7 @@
     <string name="search_no_asset_tag">No asset tag</string>
     <string name="search_no_matches">No matches</string>
     <string name="search_pick_up_where_you_left">Pick up where you left off</string>
-    <string name="search_recently_viewed">Recently viewed</string>
+    <string name="search_recently_viewed">Last viewed</string>
     <string name="search_recently_visited">Recently visited</string>
     <string name="search_scope">Scope</string>
     <string name="search_search_your_netbox">Search your NetBox</string>
@@ -951,9 +948,9 @@
     <string name="dashboard_section_stats">Stats</string>
     <string name="dashboard_section_search_netbox">Search NetBox</string>
     <string name="dashboard_section_netbox_news">NetBox news</string>
-    <string name="dashboard_section_recently_viewed">Recently viewed</string>
+    <string name="dashboard_section_recently_viewed">Last viewed</string>
     <string name="dashboard_section_bookmarks">Bookmarks</string>
-    <string name="dashboard_section_recent_changes">Recent changes</string>
+    <string name="dashboard_section_recent_changes">Recently changed</string>
     <string name="settings_category_connection">Connection</string>
     <string name="settings_category_connection_subtitle">NetBox server and credentials</string>
     <string name="settings_category_backup">Backup &amp; restore</string>
@@ -1231,8 +1228,6 @@
     <string name="device_detail_mac_address">MAC address</string>
     <string name="dashboard_no_stats_cached">No stats cached yet - pull to sync</string>
     <string name="dashboard_no_changes_cached">No changes cached yet - pull to sync</string>
-    <string name="dashboard_show_all_recently_viewed">Show all %1$d recently viewed</string>
-    <string name="dashboard_show_all_changes">Show all %1$d changes</string>
     <string name="shared_media_upload_attachment">Upload attachment</string>
     <string name="error_active_server_changed">The active NetBox server changed while this request was in progress</string>
 
@@ -1258,4 +1253,41 @@
     <string name="sync_trigger_files">Photos and files</string>
     <string name="refresh_list_updated">List updated</string>
     <string name="refresh_list_not_kept_offline">This list isn\'t stored on the device</string>
+    <!-- Home (redesign, NBC-510) -->
+    <string name="home_show_all">All</string>
+    <string name="home_section_racks">Racks</string>
+    <string name="home_no_racks">No racks cached yet</string>
+    <plurals name="home_waiting">
+        <item quantity="one">%1$d waiting</item>
+        <item quantity="other">%1$d waiting</item>
+    </plurals>
+    <plurals name="home_waiting_description">
+        <item quantity="one">%1$d change waiting to be sent to NetBox</item>
+        <item quantity="other">%1$d changes waiting to be sent to NetBox</item>
+    </plurals>
+    <string name="home_more_options">More options</string>
+    <string name="home_check_for_changes">Check for changes</string>
+    <string name="home_sync_status">Sync status</string>
+    <string name="home_organize">Organize this page</string>
+    <string name="home_change_field">%1$s changed %2$s</string>
+    <string name="home_change_created">%1$s added this</string>
+    <string name="home_change_deleted">%1$s deleted this</string>
+    <string name="home_change_updated">%1$s changed this</string>
+    <string name="home_change_spoken">%1$s changed %2$s from %3$s to %4$s</string>
+    <string name="home_change_spoken_set">%1$s set %2$s to %3$s</string>
+    <string name="home_change_spoken_cleared">%1$s cleared %2$s</string>
+    <plurals name="home_change_more">
+        <item quantity="one">and %1$d more field</item>
+        <item quantity="other">and %1$d more fields</item>
+    </plurals>
+    <plurals name="home_rack_units_free">
+        <item quantity="one">%1$d unit free</item>
+        <item quantity="other">%1$d units free</item>
+    </plurals>
+    <plurals name="home_rack_offline">
+        <item quantity="one">%1$d offline</item>
+        <item quantity="other">%1$d offline</item>
+    </plurals>
+    <string name="home_rack_not_loaded">Layout not loaded yet</string>
+    <string name="home_stat">%1$d %2$s</string>
 </resources>

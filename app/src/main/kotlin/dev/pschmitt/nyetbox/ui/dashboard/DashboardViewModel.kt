@@ -5,23 +5,27 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
+import dev.pschmitt.nyetbox.R
 import dev.pschmitt.nyetbox.data.db.BookmarkEntity
 import dev.pschmitt.nyetbox.data.db.CacheDatabaseManager
 import dev.pschmitt.nyetbox.data.db.DashboardStatEntity
-import dev.pschmitt.nyetbox.data.db.DeviceLookup
 import dev.pschmitt.nyetbox.data.db.NetBoxModelEntity
 import dev.pschmitt.nyetbox.data.db.NewsItemEntity
 import dev.pschmitt.nyetbox.data.db.ObjectChangeEntity
 import dev.pschmitt.nyetbox.data.db.RecentVisitEntity
+import dev.pschmitt.nyetbox.data.repository.CustomFieldRepository
 import dev.pschmitt.nyetbox.data.repository.DashboardRepository
 import dev.pschmitt.nyetbox.data.repository.DeviceRepository
 import dev.pschmitt.nyetbox.data.repository.DirectoryRepository
 import dev.pschmitt.nyetbox.data.repository.FileDownloadRepository
 import dev.pschmitt.nyetbox.data.repository.GenericObjectRepository
-import dev.pschmitt.nyetbox.data.repository.GlobalSearchRepository
 import dev.pschmitt.nyetbox.data.repository.PendingEditRepository
+import dev.pschmitt.nyetbox.data.repository.RackElevationRepository
+import dev.pschmitt.nyetbox.data.repository.RackFace
 import dev.pschmitt.nyetbox.data.repository.RecentVisitRepository
 import dev.pschmitt.nyetbox.data.repository.SettingsRepository
+import dev.pschmitt.nyetbox.data.repository.naturalCompare
+import dev.pschmitt.nyetbox.data.schema.NetBoxRef
 import dev.pschmitt.nyetbox.sync.SyncHistoryRepository
 import dev.pschmitt.nyetbox.sync.SyncOverview
 import dev.pschmitt.nyetbox.sync.SyncProgress
@@ -32,20 +36,44 @@ import dev.pschmitt.nyetbox.sync.SyncTrigger
 import dev.pschmitt.nyetbox.sync.reportManualSync
 import dev.pschmitt.nyetbox.ui.common.CacheSummary
 import dev.pschmitt.nyetbox.ui.common.OFFLINE_REFRESH_MESSAGE
+import dev.pschmitt.nyetbox.ui.rack.RackBlock
+import dev.pschmitt.nyetbox.ui.rack.rackBlocks
 import javax.inject.Inject
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
-data class DashboardThumbnail(val url: String)
+/** A rack on the home screen; [blocks] is empty until its elevation is cached. */
+data class HomeRack(val id: Int, val name: String, val blocks: List<RackBlock>)
+
+private const val HOME_RACK_LIMIT = 4
+
+/** The racks people looked at last, then the first ones by name. */
+internal fun pickHomeRacks(
+    racks: List<Pair<Int, String>>,
+    recentlyViewedRackIds: List<Int>,
+    limit: Int = HOME_RACK_LIMIT,
+): List<Pair<Int, String>> {
+    val recentRank = recentlyViewedRackIds.withIndex().associate { it.value to it.index }
+    return racks
+        .sortedWith(
+            compareBy<Pair<Int, String>> { recentRank[it.first] ?: Int.MAX_VALUE }
+                .then { a, b -> naturalCompare(a.second, b.second) }
+        )
+        .take(limit)
+}
 
 /** Whether a profile's first sync has nothing to show yet and is still expected to deliver. */
 internal fun shouldShowInitialSyncOverlay(
@@ -72,6 +100,8 @@ constructor(
     private val syncHistoryRepository: SyncHistoryRepository,
     private val cacheDatabaseManager: CacheDatabaseManager,
     private val fileDownloadRepository: FileDownloadRepository,
+    rackElevationRepository: RackElevationRepository,
+    customFieldRepository: CustomFieldRepository,
 ) : ViewModel() {
 
     private val _cacheSummary = MutableStateFlow<CacheSummary?>(null)
@@ -103,7 +133,6 @@ constructor(
     val hiddenDashboardSections = settingsRepository.hiddenDashboardSections
     val statsOrder = settingsRepository.statsOrder
     val hiddenStats = settingsRepository.hiddenStats
-    val objectTypeAccents = settingsRepository.objectTypeAccents
 
     val modelsByEndpointPath: StateFlow<Map<String, NetBoxModelEntity>> =
         directoryRepository
@@ -204,20 +233,69 @@ constructor(
             .observeRecent(limit = 50)
             .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
 
-    val devicesById: StateFlow<Map<Int, DeviceLookup>> =
-        deviceRepository
-            .observeDeviceLookup()
-            .map { devices -> devices.associateBy { it.id } }
+    @OptIn(ExperimentalCoroutinesApi::class)
+    val racks: StateFlow<List<HomeRack>> =
+        combine(
+                genericObjectRepository
+                    .observeObjects(NetBoxRef.RACKS_ENDPOINT_PATH, query = "")
+                    .map { rows ->
+                        rows.map { it.id to it.display }
+                    },
+                recentVisits.map { visits ->
+                    visits.filter { it.endpointPath == NetBoxRef.RACKS_ENDPOINT_PATH }.map { it.id }
+                },
+                ::pickHomeRacks,
+            )
+            .distinctUntilChanged()
+            .flatMapLatest { picked ->
+                if (picked.isEmpty()) return@flatMapLatest flowOf(emptyList())
+                combine(
+                    combine(
+                        picked.map { (id, _) ->
+                            rackElevationRepository.observe(id, RackFace.FRONT)
+                        }
+                    ) {
+                        it.toList()
+                    },
+                    deviceRepository.observeOfflineDeviceIds(),
+                ) { elevations, offlineIds ->
+                    picked.zip(elevations) { (id, name), slots ->
+                        HomeRack(id, name, rackBlocks(slots, offlineIds))
+                    }
+                }
+            }
             .flowOn(Dispatchers.Default)
-            .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyMap())
+            .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
 
-    // Sourced from the device type's own generically-synced object, not the DeviceTypeEntity
-    // cache table - that table is only populated for device types referenced by a synced Device,
-    // so a device type with zero devices (e.g. one just added to NetBox) would never get a
-    // thumbnail here otherwise.
-    val deviceTypeFrontImagesById: StateFlow<Map<Int, String>> =
-        genericObjectRepository
-            .observeThumbnails(GlobalSearchRepository.DEVICE_TYPES_ENDPOINT_PATH)
+    /** What each recent change did, by change id. Read from the cache only. */
+    @OptIn(ExperimentalCoroutinesApi::class)
+    val changeSummaries: StateFlow<Map<Int, ChangeSummary>> =
+        combine(
+                changelog
+                    .map { changes -> changes.map { it.id } }
+                    .distinctUntilChanged()
+                    .flatMapLatest(repository::observeCachedChanges)
+                    .distinctUntilChanged(),
+                customFieldRepository.observeDefinitions(),
+            ) { changes, definitions ->
+                val labels =
+                    DiffLabels(
+                        enabled = context.getString(R.string.field_row_enabled),
+                        disabled = context.getString(R.string.field_row_disabled),
+                        customFields = context.getString(R.string.generic_custom_fields),
+                    )
+                buildMap {
+                    changes.forEach { (id, change) ->
+                        summarizeChange(
+                                change,
+                                labels,
+                                definitions,
+                                genericObjectRepository::cachedDisplay,
+                            )
+                            ?.let { put(id, it) }
+                    }
+                }
+            }
             .flowOn(Dispatchers.Default)
             .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyMap())
 
@@ -281,20 +359,4 @@ constructor(
     fun setStatHidden(endpointPath: String, hidden: Boolean) {
         settingsRepository.setStatHidden(endpointPath, hidden)
     }
-
-    fun thumbnailFor(
-        endpointPath: String,
-        id: Int,
-        devicesById: Map<Int, DeviceLookup>,
-        deviceTypeFrontImagesById: Map<Int, String>,
-    ): DashboardThumbnail? =
-        when (endpointPath) {
-            GlobalSearchRepository.DEVICE_TYPES_ENDPOINT_PATH ->
-                deviceTypeFrontImagesById[id]?.let { url -> DashboardThumbnail(url) }
-            GlobalSearchRepository.DEVICES_ENDPOINT_PATH ->
-                devicesById[id]?.deviceTypeId?.let { deviceTypeId ->
-                    deviceTypeFrontImagesById[deviceTypeId]?.let { url -> DashboardThumbnail(url) }
-                }
-            else -> null
-        }
 }

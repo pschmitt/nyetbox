@@ -1,0 +1,77 @@
+package dev.pschmitt.nyetbox.ui.dashboard
+
+import java.time.Instant
+import java.time.ZoneId
+import java.util.Locale
+import kotlinx.coroutines.test.runTest
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.jsonObject
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
+import org.junit.Test
+
+class ChangeSummaryTest {
+    private val labels = DiffLabels("Enabled", "Disabled", "Custom fields")
+
+    @Test
+    fun `the status wins over other fields and bookkeeping fields do not count`() = runTest {
+        assertEquals(
+            ChangeSummary(
+                field = "status",
+                before = "Active",
+                after = "Offline",
+                toOffline = true,
+                otherFields = 1,
+            ),
+            summarize(
+                """{"comments":"a","status":"active","last_updated":"1"}""",
+                """{"comments":"b","status":"offline","last_updated":"2"}""",
+            ),
+        )
+    }
+
+    @Test
+    fun `linked objects show their cached name and unknown ones their id`() = runTest {
+        assertEquals(
+            ChangeSummary(field = "rack", before = "Rack A1", after = "9"),
+            summarize("""{"rack":4}""", """{"rack":9}"""),
+        )
+    }
+
+    @Test
+    fun `a rack position loses its decimal`() = runTest {
+        assertEquals(
+            ChangeSummary(field = "position", before = "40", after = "40.5"),
+            summarize("""{"position":"40.0"}""", """{"position":"40.5"}"""),
+        )
+    }
+
+    @Test
+    fun `created and unchanged objects have no summary`() = runTest {
+        assertNull(summarize(null, """{"name":"x"}"""))
+        assertNull(summarize("""{"last_updated":"1"}""", """{"last_updated":"2"}"""))
+    }
+
+    @Test
+    fun `times get shorter the closer they are`() {
+        val now = Instant.parse("2026-01-15T12:00:00Z")
+        fun label(iso: String) = changeTimeLabel(iso, now, ZoneId.of("UTC"), Locale.GERMANY)
+
+        assertEquals("09:12", label("2026-01-15T09:12:33.123456Z"))
+        assertEquals("Di", label("2026-01-13T09:12:33Z").removeSuffix("."))
+        assertEquals("02.01.2026", label("2026-01-02T09:12:33Z"))
+        assertEquals("soon", label("soon"))
+    }
+
+    private suspend fun summarize(pre: String?, post: String): ChangeSummary? =
+        summarizeChange(
+            Json.parseToJsonElement(
+                    """{"changed_object_type":"dcim.device",
+                        "prechange_data":${pre ?: "null"},"postchange_data":$post}"""
+                )
+                .jsonObject,
+            labels,
+        ) { endpointPath, id ->
+            if (endpointPath == "api/dcim/racks/" && id == 4) "Rack A1" else null
+        }
+}

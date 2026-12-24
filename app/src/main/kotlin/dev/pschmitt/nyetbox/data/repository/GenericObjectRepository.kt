@@ -350,6 +350,10 @@ constructor(
         server.dao(CacheDaos::netBoxObjectDao, dao).pruneStale(endpointPath, cutoff)
     }
 
+    /** The cached name of one object, without decoding anything. */
+    suspend fun cachedDisplay(endpointPath: String, id: Int): String? =
+        dao.getById(endpointPath, id)?.display
+
     suspend fun cachedCount(endpointPath: String): Int = dao.count(endpointPath)
 
     /** How many objects [endpointPath] has on the server right now (one tiny request). */

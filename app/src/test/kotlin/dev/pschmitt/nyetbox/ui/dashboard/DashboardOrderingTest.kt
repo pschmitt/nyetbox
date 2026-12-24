@@ -7,9 +7,9 @@ import org.junit.Test
 
 class DashboardOrderingTest {
     @Test
-    fun `news is hidden by default while the remaining sections retain their order`() {
+    fun `recent changes lead and hidden sections leave the order of the others alone`() {
         assertEquals(
-            listOf("stats", "search", "recently_viewed", "bookmarks", "recent_changes"),
+            listOf("recent_changes", "recently_viewed", "racks", "stats", "bookmarks", "search"),
             orderedDashboardSections(emptyList(), setOf("news")).map { it.key },
         )
     }
@@ -20,8 +20,20 @@ class DashboardOrderingTest {
             listOf(DashboardSection.RecentChanges, DashboardSection.Stats),
             orderedDashboardSections(
                 savedOrder = listOf("recent_changes", "stats", "news"),
-                hidden = setOf("search", "bookmarks", "news", "recently_viewed"),
+                hidden = setOf("search", "bookmarks", "news", "recently_viewed", "racks"),
             ),
+        )
+    }
+
+    @Test
+    fun `racks opened last come first, the rest follows in natural order`() {
+        val racks = listOf(1 to "B10", 2 to "B2", 3 to "B1", 4 to "A1")
+
+        assertEquals(
+            listOf("B10", "A1", "B1"),
+            pickHomeRacks(racks, recentlyViewedRackIds = listOf(1, 99), limit = 3).map {
+                it.second
+            },
         )
     }
 

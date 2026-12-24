@@ -24,7 +24,9 @@ import javax.inject.Inject
 import javax.inject.Singleton
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
@@ -106,6 +108,23 @@ constructor(
     /** Cached changes for one object; opening a detail page never needs a live changelog lookup. */
     fun observeChangelog(endpointPath: String, id: Int): Flow<List<ObjectChangeEntity>> =
         objectChangeDao.observeForTarget(endpointPath, id)
+
+    /** The cached snapshots of [ids]; changes whose details are not cached yet are left out. */
+    fun observeCachedChanges(ids: List<Int>): Flow<Map<Int, JsonObject>> =
+        if (ids.isEmpty()) {
+            flowOf(emptyMap())
+        } else {
+            combine(ids.map { netBoxObjectDao.observeById(OBJECT_CHANGE_CACHE_PATH, it) }) { rows ->
+                rows
+                    .filterNotNull()
+                    .mapNotNull { row ->
+                        runCatching { json.decodeFromString(JsonObject.serializer(), row.json) }
+                            .getOrNull()
+                            ?.let { row.id to it }
+                    }
+                    .toMap()
+            }
+        }
 
     fun observeStats(): Flow<List<DashboardStatEntity>> = statDao.observeAll()
 

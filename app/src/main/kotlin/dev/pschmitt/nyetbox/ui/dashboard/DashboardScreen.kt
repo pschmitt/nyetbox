@@ -8,14 +8,13 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -24,38 +23,29 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
-import androidx.compose.material.icons.automirrored.filled.OpenInNew
-import androidx.compose.material.icons.filled.AddCircle
-import androidx.compose.material.icons.filled.BarChart
-import androidx.compose.material.icons.filled.Bookmark
 import androidx.compose.material.icons.filled.CloudOff
-import androidx.compose.material.icons.filled.Dashboard
-import androidx.compose.material.icons.filled.Delete
-import androidx.compose.material.icons.filled.Difference
 import androidx.compose.material.icons.filled.Done
 import androidx.compose.material.icons.filled.DragHandle
-import androidx.compose.material.icons.filled.Edit
-import androidx.compose.material.icons.filled.ExpandLess
-import androidx.compose.material.icons.filled.ExpandMore
-import androidx.compose.material.icons.filled.History
 import androidx.compose.material.icons.filled.Menu
-import androidx.compose.material.icons.filled.Newspaper
+import androidx.compose.material.icons.filled.MoreVert
+import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Search
+import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material.icons.filled.Sync
 import androidx.compose.material.icons.filled.Tune
 import androidx.compose.material.icons.filled.Visibility
 import androidx.compose.material.icons.filled.VisibilityOff
 import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -70,7 +60,6 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -78,12 +67,13 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.blur
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -92,22 +82,14 @@ import androidx.core.net.toUri
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.pschmitt.nyetbox.R
-import dev.pschmitt.nyetbox.data.db.BookmarkEntity
-import dev.pschmitt.nyetbox.data.db.DashboardStatEntity
-import dev.pschmitt.nyetbox.data.db.NewsItemEntity
-import dev.pschmitt.nyetbox.data.db.ObjectChangeEntity
-import dev.pschmitt.nyetbox.data.db.RecentVisitEntity
 import dev.pschmitt.nyetbox.data.repository.SyncIssue
-import dev.pschmitt.nyetbox.data.schema.NetBoxEndpointCatalog
+import dev.pschmitt.nyetbox.data.schema.NetBoxRef
+import dev.pschmitt.nyetbox.sync.SyncOverview
 import dev.pschmitt.nyetbox.sync.SyncProgress
 import dev.pschmitt.nyetbox.sync.notificationSubText
 import dev.pschmitt.nyetbox.ui.common.NetBoxBottomBar
 import dev.pschmitt.nyetbox.ui.common.NetBoxResponsiveScaffold
 import dev.pschmitt.nyetbox.ui.common.NyetboxActionCard
-import dev.pschmitt.nyetbox.ui.common.NyetboxCard
-import dev.pschmitt.nyetbox.ui.common.NyetboxListItem
-import dev.pschmitt.nyetbox.ui.common.ObjectTypeBadge
-import dev.pschmitt.nyetbox.ui.common.RemoteThumbnail
 import dev.pschmitt.nyetbox.ui.common.SectionReorderState
 import dev.pschmitt.nyetbox.ui.common.SuppressiblePullToRefreshBox
 import dev.pschmitt.nyetbox.ui.common.SyncIssueCard
@@ -116,16 +98,18 @@ import dev.pschmitt.nyetbox.ui.common.SyncStatusCard
 import dev.pschmitt.nyetbox.ui.common.SyncStatusDetailsDialog
 import dev.pschmitt.nyetbox.ui.common.asString
 import dev.pschmitt.nyetbox.ui.common.buildSyncIssueReport
-import dev.pschmitt.nyetbox.ui.common.detailAccentFor
 import dev.pschmitt.nyetbox.ui.common.formatNetBoxDateTime
-import dev.pschmitt.nyetbox.ui.common.objectTypeLabel
+import dev.pschmitt.nyetbox.ui.common.formatRelativeSyncTime
 import dev.pschmitt.nyetbox.ui.common.rememberReorderWiggle
 import dev.pschmitt.nyetbox.ui.common.rememberSectionReorderState
+import dev.pschmitt.nyetbox.ui.common.rememberSyncClock
 import dev.pschmitt.nyetbox.ui.common.sectionDragOffset
 import dev.pschmitt.nyetbox.ui.common.sectionReorderGesture
 import dev.pschmitt.nyetbox.ui.common.textResolver
-import dev.pschmitt.nyetbox.ui.directory.AppIcons
 import dev.pschmitt.nyetbox.ui.navigation.Route
+import dev.pschmitt.nyetbox.ui.sync.headline
+import dev.pschmitt.nyetbox.ui.sync.headlineIcon
+import dev.pschmitt.nyetbox.ui.sync.isProblem
 import kotlinx.coroutines.delay
 
 internal fun shouldShowSyncIssue(offlineMode: Boolean): Boolean = !offlineMode
@@ -137,8 +121,7 @@ internal fun shouldShowSyncIssue(offlineMode: Boolean): Boolean = !offlineMode
 internal fun shouldShowSyncStatus(offlineMode: Boolean, hasSyncIssue: Boolean): Boolean =
     !offlineMode && !hasSyncIssue
 
-private const val RECENT_VISITS_PREVIEW_LIMIT = 3
-private const val RECENT_CHANGES_PREVIEW_LIMIT = 3
+private const val RECENT_CHANGES_PREVIEW_LIMIT = 4
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -157,9 +140,8 @@ fun DashboardScreen(
     val changelog by viewModel.changelog.collectAsStateWithLifecycle()
     val recentVisits by viewModel.recentVisits.collectAsStateWithLifecycle()
     val news by viewModel.news.collectAsStateWithLifecycle()
-    val devicesById by viewModel.devicesById.collectAsStateWithLifecycle()
-    val deviceTypeFrontImagesById by
-        viewModel.deviceTypeFrontImagesById.collectAsStateWithLifecycle()
+    val changeSummaries by viewModel.changeSummaries.collectAsStateWithLifecycle()
+    val racks by viewModel.racks.collectAsStateWithLifecycle()
     val modelsByEndpointPath by viewModel.modelsByEndpointPath.collectAsStateWithLifecycle()
     val conflictCount by viewModel.conflictCount.collectAsStateWithLifecycle()
     val pendingChangeCount by viewModel.pendingChangeCount.collectAsStateWithLifecycle()
@@ -177,7 +159,6 @@ fun DashboardScreen(
     val hiddenDashboardSections by viewModel.hiddenDashboardSections.collectAsStateWithLifecycle()
     val statsSavedOrder by viewModel.statsOrder.collectAsStateWithLifecycle()
     val hiddenStats by viewModel.hiddenStats.collectAsStateWithLifecycle()
-    val objectTypeAccents by viewModel.objectTypeAccents.collectAsStateWithLifecycle()
     val snackbarHostState = remember { SnackbarHostState() }
     val context = LocalContext.current
     val resources = LocalResources.current
@@ -191,14 +172,27 @@ fun DashboardScreen(
     val dashboardListState = rememberLazyListState()
     val dashboardReorderState = rememberSectionReorderState()
     var dashboardReorderMode by remember { mutableStateOf(false) }
+    // Racks and bookmarks are not for everyone: without any, their section only shows up while
+    // organizing the page.
+    val shownSections = dashboardSections.filter {
+        dashboardReorderMode ||
+            when (it) {
+                DashboardSection.Racks -> racks.isNotEmpty()
+                DashboardSection.Bookmarks -> bookmarks.isNotEmpty()
+                else -> true
+            }
+    }
     var showDashboardVisibilityDialog by remember { mutableStateOf(false) }
     var showStatsCustomizeDialog by remember { mutableStateOf(false) }
-    var recentVisitsExpanded by remember { mutableStateOf(false) }
     var recentChangesExpanded by remember { mutableStateOf(false) }
     var syncIssueDetails by remember { mutableStateOf<SyncIssue?>(null) }
     var showSyncStatusDetails by remember { mutableStateOf(false) }
     val cacheSummary by viewModel.cacheSummary.collectAsStateWithLifecycle()
     var copiedMessage by remember { mutableStateOf<String?>(null) }
+    val showSyncDetails = {
+        showSyncStatusDetails = true
+        viewModel.loadCacheSummary()
+    }
 
     LaunchedEffect(errorMessage) {
         errorMessage?.let {
@@ -245,13 +239,13 @@ fun DashboardScreen(
             topBar = {
                 TopAppBar(
                     title = {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Icon(Icons.Default.Dashboard, contentDescription = null)
-                            Text(
-                                stringResource(R.string.dashboard_dashboard),
-                                modifier = Modifier.padding(start = 8.dp),
-                            )
-                        }
+                        Text(
+                            stringResource(R.string.common_home),
+                            style = MaterialTheme.typography.headlineLarge,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.testTag("e2e-home-title").semantics { heading() },
+                        )
                     },
                     navigationIcon = {
                         IconButton(onClick = onOpenDrawer) {
@@ -282,6 +276,16 @@ fun DashboardScreen(
                                         ),
                                 )
                             }
+                        } else {
+                            if (pendingChangeCount > 0) {
+                                WaitingChangesButton(pendingChangeCount, onPendingChangesClick)
+                            }
+                            HomeMenu(
+                                onRefresh = viewModel::refresh,
+                                onShowSyncStatus = showSyncDetails,
+                                onOrganize = { dashboardReorderMode = true },
+                                onOpenSettings = { onNavigate(Route.Settings) },
+                            )
                         }
                     },
                 )
@@ -295,60 +299,48 @@ fun DashboardScreen(
                 onRefresh = viewModel::refresh,
                 modifier = Modifier.padding(padding).fillMaxSize(),
             ) {
-                val bookmarkTargets =
-                    bookmarks
-                        .mapNotNull { bookmark ->
-                            val path = bookmark.targetEndpointPath
-                            val id = bookmark.targetId
-                            if (path != null && id != null) bookmark.id to (path to id) else null
-                        }
-                        .toMap()
-                val changeTargets =
-                    changelog
-                        .mapNotNull { change ->
-                            val path = change.targetEndpointPath
-                            val id = change.targetId
-                            if (path != null && id != null) change.id to (path to id) else null
-                        }
-                        .toMap()
-
                 LazyColumn(
                     state = dashboardListState,
                     modifier = Modifier.fillMaxSize(),
-                    contentPadding = PaddingValues(16.dp),
+                    contentPadding = PaddingValues(vertical = 4.dp),
                 ) {
                     if (shouldShowSyncIssue(offlineMode)) {
                         syncIssue?.let { issue ->
                             item {
                                 SyncIssueCard(
                                     issue,
+                                    modifier = Modifier.padding(horizontal = 12.dp),
                                     onRetry = viewModel::retrySync,
                                     isSyncing = isRefreshing,
                                     onShowDetails = { syncIssueDetails = issue },
                                 )
-                                Spacer(Modifier.height(16.dp))
+                                Spacer(Modifier.height(12.dp))
                             }
                         }
                     }
-                    if (shouldShowSyncStatus(offlineMode, hasSyncIssue = syncIssue != null)) {
+                    // Routine syncs only show in the status line at the end of the page, so that
+                    // the
+                    // content does not jump every time one starts.
+                    if (
+                        shouldShowSyncStatus(offlineMode, hasSyncIssue = syncIssue != null) &&
+                            syncNeedsAttention(syncOverview, lastSuccessfulSyncAt)
+                    ) {
                         item {
                             SyncStatusCard(
                                 overview = syncOverview,
                                 lastSuccessfulSyncAt = lastSuccessfulSyncAt,
                                 offlineMode = offlineMode,
-                                onShowDetails = {
-                                    showSyncStatusDetails = true
-                                    viewModel.loadCacheSummary()
-                                },
+                                onShowDetails = showSyncDetails,
+                                modifier = Modifier.padding(horizontal = 12.dp),
                             )
-                            Spacer(Modifier.height(16.dp))
+                            Spacer(Modifier.height(12.dp))
                         }
                     }
                     if (offlineMode) {
                         item {
                             NyetboxActionCard(
                                 onClick = onPendingChangesClick,
-                                modifier = Modifier.fillMaxWidth(),
+                                modifier = Modifier.padding(horizontal = 12.dp),
                             ) {
                                 Row(
                                     modifier = Modifier.fillMaxWidth().padding(16.dp),
@@ -398,14 +390,14 @@ fun DashboardScreen(
                                     }
                                 }
                             }
-                            Spacer(Modifier.height(16.dp))
+                            Spacer(Modifier.height(12.dp))
                         }
                     }
                     if (conflictCount > 0) {
                         item {
                             NyetboxActionCard(
                                 onClick = onConflictsClick,
-                                modifier = Modifier.fillMaxWidth(),
+                                modifier = Modifier.padding(horizontal = 12.dp),
                             ) {
                                 Row(
                                     modifier = Modifier.fillMaxWidth().padding(16.dp),
@@ -435,10 +427,10 @@ fun DashboardScreen(
                                     }
                                 }
                             }
-                            Spacer(Modifier.height(24.dp))
+                            Spacer(Modifier.height(12.dp))
                         }
                     }
-                    items(dashboardSections, key = { "dashboard-section-${it.key}" }) { section ->
+                    items(shownSections, key = { "dashboard-section-${it.key}" }) { section ->
                         DashboardSectionContainer(
                             section = section,
                             reorderMode = dashboardReorderMode,
@@ -455,18 +447,112 @@ fun DashboardScreen(
                                 if (section == DashboardSection.Stats) {
                                     { showStatsCustomizeDialog = true }
                                 } else null,
+                            action =
+                                when {
+                                    section == DashboardSection.RecentChanges &&
+                                        changelog.size > RECENT_CHANGES_PREVIEW_LIMIT -> {
+                                        {
+                                            ShowAllButton(
+                                                onClick = {
+                                                    recentChangesExpanded = !recentChangesExpanded
+                                                },
+                                                expanded = recentChangesExpanded,
+                                            )
+                                        }
+                                    }
+                                    section == DashboardSection.Racks && racks.isNotEmpty() -> {
+                                        {
+                                            val label = stringResource(R.string.home_section_racks)
+                                            ShowAllButton(
+                                                onClick = {
+                                                    onStatClick(
+                                                        NetBoxRef.RACKS_ENDPOINT_PATH,
+                                                        label,
+                                                    )
+                                                }
+                                            )
+                                        }
+                                    }
+                                    else -> null
+                                },
                         ) {
                             when (section) {
-                                DashboardSection.Stats -> {
+                                DashboardSection.RecentChanges ->
+                                    if (changelog.isEmpty()) {
+                                        EmptyHint(
+                                            isRefreshing,
+                                            stringResource(R.string.dashboard_no_changes_cached),
+                                        )
+                                    } else {
+                                        changelog
+                                            .take(
+                                                if (recentChangesExpanded) Int.MAX_VALUE
+                                                else RECENT_CHANGES_PREVIEW_LIMIT
+                                            )
+                                            .forEach { change ->
+                                                val path = change.targetEndpointPath
+                                                val id = change.targetId
+                                                ChangeRow(
+                                                    change = change,
+                                                    summary = changeSummaries[change.id],
+                                                    onClick = {
+                                                        // A deleted object has no page left.
+                                                        if (
+                                                            path == null ||
+                                                                id == null ||
+                                                                change.actionValue == "delete"
+                                                        ) {
+                                                            onChangeDiffClick(change.id)
+                                                        } else {
+                                                            onNavigateToReference(path, id)
+                                                        }
+                                                    },
+                                                    onDiffClick = { onChangeDiffClick(change.id) },
+                                                )
+                                            }
+                                    }
+                                DashboardSection.RecentlyViewed ->
+                                    if (recentVisits.isEmpty()) {
+                                        // Recent visits are local history, not sync data. A running
+                                        // sync must not turn this honest empty state into a
+                                        // permanent "Loading…" message on a fresh install.
+                                        EmptyHint(
+                                            false,
+                                            stringResource(
+                                                R.string.dashboard_no_recently_viewed_items_yet
+                                            ),
+                                            Modifier.padding(horizontal = 24.dp),
+                                        )
+                                    } else {
+                                        RecentVisitChips(recentVisits) {
+                                            onNavigateToReference(it.endpointPath, it.id)
+                                        }
+                                    }
+                                DashboardSection.Racks ->
+                                    if (racks.isEmpty()) {
+                                        EmptyHint(
+                                            isRefreshing,
+                                            stringResource(R.string.home_no_racks),
+                                            Modifier.padding(horizontal = 12.dp),
+                                        )
+                                    } else {
+                                        RackCards(racks) {
+                                            onNavigateToReference(
+                                                NetBoxRef.RACKS_ENDPOINT_PATH,
+                                                it.id,
+                                            )
+                                        }
+                                    }
+                                DashboardSection.Stats ->
                                     if (orderedStatsList.isEmpty()) {
                                         EmptyHint(
                                             isRefreshing,
                                             stringResource(R.string.dashboard_no_stats_cached),
+                                            Modifier.padding(horizontal = 8.dp),
                                         )
                                     } else {
-                                        StatsRow(orderedStatsList, objectTypeAccents, onStatClick)
+                                        StatLinks(orderedStatsList, onStatClick)
                                     }
-                                }
                                 DashboardSection.Search ->
                                     GlobalSearchCard(
                                         onClick = { onNavigate(Route.GlobalSearch) },
@@ -477,6 +563,28 @@ fun DashboardScreen(
                                             dashboardReorderMode = true
                                         },
                                     )
+                                DashboardSection.Bookmarks -> {
+                                    if (bookmarks.isEmpty()) {
+                                        EmptyHint(
+                                            isRefreshing,
+                                            stringResource(R.string.widget_no_bookmarks_yet),
+                                        )
+                                    }
+                                    bookmarks.forEach { bookmark ->
+                                        BookmarkRow(
+                                            bookmark,
+                                            bookmark.targetEndpointPath?.let {
+                                                modelsByEndpointPath[it]?.modelLabel
+                                            },
+                                        ) {
+                                            val path = bookmark.targetEndpointPath
+                                            val id = bookmark.targetId
+                                            if (path != null && id != null) {
+                                                onNavigateToReference(path, id)
+                                            }
+                                        }
+                                    }
+                                }
                                 DashboardSection.News -> {
                                     if (news.isEmpty()) {
                                         EmptyHint(
@@ -485,190 +593,30 @@ fun DashboardScreen(
                                                 R.string.dashboard_no_news_cached_yet_pull
                                             ),
                                         )
-                                    } else {
-                                        news.forEach { newsItem ->
-                                            NewsRow(newsItem) {
-                                                runCatching {
-                                                    context.startActivity(
-                                                        Intent(
-                                                            Intent.ACTION_VIEW,
-                                                            newsItem.link.toUri(),
-                                                        )
-                                                    )
-                                                }
-                                            }
-                                        }
                                     }
-                                }
-                                DashboardSection.RecentlyViewed -> {
-                                    if (recentVisits.isEmpty()) {
-                                        // Recent visits are local history, not sync data. A running
-                                        // sync must not turn this honest empty state into a
-                                        // permanent
-                                        // "Loading…" message on a fresh install.
-                                        EmptyHint(
-                                            false,
-                                            stringResource(
-                                                R.string.dashboard_no_recently_viewed_items_yet
-                                            ),
-                                        )
-                                    } else {
-                                        recentVisits
-                                            .let { visits ->
-                                                if (recentVisitsExpanded) visits
-                                                else visits.take(RECENT_VISITS_PREVIEW_LIMIT)
-                                            }
-                                            .forEach { visit ->
-                                                val thumbnail =
-                                                    viewModel.thumbnailFor(
-                                                        visit.endpointPath,
-                                                        visit.id,
-                                                        devicesById,
-                                                        deviceTypeFrontImagesById,
+                                    news.forEach { newsItem ->
+                                        NewsRow(newsItem) {
+                                            runCatching {
+                                                context.startActivity(
+                                                    Intent(
+                                                        Intent.ACTION_VIEW,
+                                                        newsItem.link.toUri(),
                                                     )
-                                                RecentVisitRow(
-                                                    visit = visit,
-                                                    thumbnail = thumbnail,
-                                                    modelLabel =
-                                                        modelsByEndpointPath[visit.endpointPath]
-                                                            ?.modelLabel,
-                                                    typeColor =
-                                                        MaterialTheme.colorScheme.detailAccentFor(
-                                                            visit.endpointPath,
-                                                            objectTypeAccents[
-                                                                visit.endpointPath.trim('/')],
-                                                        ),
-                                                    onClick = {
-                                                        onNavigateToReference(
-                                                            visit.endpointPath,
-                                                            visit.id,
-                                                        )
-                                                    },
                                                 )
                                             }
-                                        if (recentVisits.size > RECENT_VISITS_PREVIEW_LIMIT) {
-                                            ExpandSectionButton(
-                                                expanded = recentVisitsExpanded,
-                                                collapsedLabel =
-                                                    stringResource(
-                                                        R.string.dashboard_show_all_recently_viewed,
-                                                        recentVisits.size,
-                                                    ),
-                                                onClick = {
-                                                    recentVisitsExpanded = !recentVisitsExpanded
-                                                },
-                                            )
-                                        }
-                                    }
-                                }
-                                DashboardSection.Bookmarks -> {
-                                    if (bookmarks.isEmpty()) {
-                                        EmptyHint(
-                                            isRefreshing,
-                                            stringResource(R.string.widget_no_bookmarks_yet),
-                                        )
-                                    } else {
-                                        bookmarks.forEach { bookmark ->
-                                            val thumbnail =
-                                                bookmark.targetEndpointPath?.let { path ->
-                                                    bookmark.targetId?.let { id ->
-                                                        viewModel.thumbnailFor(
-                                                            path,
-                                                            id,
-                                                            devicesById,
-                                                            deviceTypeFrontImagesById,
-                                                        )
-                                                    }
-                                                }
-                                            BookmarkRow(
-                                                bookmark = bookmark,
-                                                thumbnail = thumbnail,
-                                                modelLabel =
-                                                    bookmark.targetEndpointPath?.let {
-                                                        modelsByEndpointPath[it]?.modelLabel
-                                                    },
-                                                typeColor =
-                                                    bookmark.targetEndpointPath?.let { path ->
-                                                        MaterialTheme.colorScheme.detailAccentFor(
-                                                            path,
-                                                            objectTypeAccents[path.trim('/')],
-                                                        )
-                                                    } ?: MaterialTheme.colorScheme.onSurfaceVariant,
-                                            ) {
-                                                bookmarkTargets[bookmark.id]?.let { (path, id) ->
-                                                    onNavigateToReference(path, id)
-                                                }
-                                            }
-                                        }
-                                    }
-                                }
-                                DashboardSection.RecentChanges -> {
-                                    if (changelog.isEmpty()) {
-                                        EmptyHint(
-                                            isRefreshing,
-                                            stringResource(R.string.dashboard_no_changes_cached),
-                                        )
-                                    } else {
-                                        changelog
-                                            .let { changes ->
-                                                if (recentChangesExpanded) changes
-                                                else changes.take(RECENT_CHANGES_PREVIEW_LIMIT)
-                                            }
-                                            .forEach { change ->
-                                                val thumbnail =
-                                                    change.targetEndpointPath?.let { path ->
-                                                        change.targetId?.let { id ->
-                                                            viewModel.thumbnailFor(
-                                                                path,
-                                                                id,
-                                                                devicesById,
-                                                                deviceTypeFrontImagesById,
-                                                            )
-                                                        }
-                                                    }
-                                                ChangeRow(
-                                                    change = change,
-                                                    thumbnail = thumbnail,
-                                                    modelLabel =
-                                                        change.targetEndpointPath?.let {
-                                                            modelsByEndpointPath[it]?.modelLabel
-                                                        },
-                                                    typeColor =
-                                                        change.targetEndpointPath?.let { path ->
-                                                            MaterialTheme.colorScheme
-                                                                .detailAccentFor(
-                                                                    path,
-                                                                    objectTypeAccents[
-                                                                        path.trim('/')],
-                                                                )
-                                                        }
-                                                            ?: MaterialTheme.colorScheme
-                                                                .onSurfaceVariant,
-                                                    onClick = {
-                                                        changeTargets[change.id]?.let { (path, id)
-                                                            ->
-                                                            onNavigateToReference(path, id)
-                                                        }
-                                                    },
-                                                    onDiffClick = { onChangeDiffClick(change.id) },
-                                                )
-                                            }
-                                        if (changelog.size > RECENT_CHANGES_PREVIEW_LIMIT) {
-                                            ExpandSectionButton(
-                                                expanded = recentChangesExpanded,
-                                                collapsedLabel =
-                                                    stringResource(
-                                                        R.string.dashboard_show_all_changes,
-                                                        changelog.size,
-                                                    ),
-                                                onClick = {
-                                                    recentChangesExpanded = !recentChangesExpanded
-                                                },
-                                            )
                                         }
                                     }
                                 }
                             }
+                        }
+                    }
+                    if (shouldShowSyncStatus(offlineMode, hasSyncIssue = syncIssue != null)) {
+                        item(key = "sync-line") {
+                            SyncStatusLine(
+                                overview = syncOverview,
+                                lastSuccessfulSyncAt = lastSuccessfulSyncAt,
+                                onClick = showSyncDetails,
+                            )
                         }
                     }
                 }
@@ -748,6 +696,7 @@ private fun DashboardSectionContainer(
     onHide: () -> Unit,
     onOrderChanged: (List<String>) -> Unit,
     onCustomize: (() -> Unit)? = null,
+    action: (@Composable RowScope.() -> Unit)? = null,
     content: @Composable ColumnScope.() -> Unit,
 ) {
     Column(
@@ -765,86 +714,43 @@ private fun DashboardSectionContainer(
                     },
                 )
     ) {
-        if (section == DashboardSection.Search) {
-            content()
-        } else {
-            // Keep each dashboard section together like the grouped Settings cards: the
-            // heading is part of the surface and the individual rows remain independently
-            // actionable cards inside it.
-            NyetboxCard(modifier = Modifier.padding(vertical = 4.dp)) {
-                DashboardSectionHeader(
-                    section = section,
-                    reorderMode = reorderMode,
-                    onLongPress = onEnterReorder,
-                    onHide = onHide,
-                    onCustomize = onCustomize,
-                )
-                Column(Modifier.padding(horizontal = 8.dp)) { content() }
-            }
+        val title = stringResource(section.titleRes)
+        val heading: @Composable (Modifier) -> Unit = { modifier ->
+            HomeSectionHeading(
+                title = title,
+                reorderMode = reorderMode,
+                onLongPress = onEnterReorder,
+                onHide = onHide,
+                onCustomize = onCustomize,
+                modifier = modifier,
+                action = action,
+            )
         }
-        Spacer(Modifier.height(24.dp))
-    }
-}
-
-@OptIn(ExperimentalFoundationApi::class)
-@Composable
-private fun DashboardSectionHeader(
-    section: DashboardSection,
-    reorderMode: Boolean,
-    onLongPress: () -> Unit,
-    onHide: () -> Unit,
-    onCustomize: (() -> Unit)? = null,
-) {
-    val wiggle = rememberReorderWiggle(reorderMode)
-    Row(
-        verticalAlignment = Alignment.CenterVertically,
-        modifier =
-            Modifier.fillMaxWidth()
-                .graphicsLayer { rotationZ = wiggle }
-                .combinedClickable(onClick = {}, onLongClick = onLongPress)
-                .padding(horizontal = 8.dp, vertical = 4.dp),
-    ) {
-        Icon(
-            when (section) {
-                DashboardSection.Stats -> Icons.Default.BarChart
-                DashboardSection.News -> Icons.Default.Newspaper
-                DashboardSection.RecentlyViewed -> Icons.Default.History
-                DashboardSection.Bookmarks -> Icons.Default.Bookmark
-                DashboardSection.RecentChanges -> Icons.Default.Difference
-                DashboardSection.Search -> Icons.Default.Search
-            },
-            contentDescription = null,
-            tint = MaterialTheme.colorScheme.primary,
-            modifier = Modifier.size(20.dp),
-        )
-        Spacer(Modifier.width(8.dp))
-        Text(
-            stringResource(section.titleRes),
-            style = MaterialTheme.typography.titleMedium,
-            color = MaterialTheme.colorScheme.primary,
-            modifier = Modifier.weight(1f),
-        )
-        if (reorderMode && onCustomize != null) {
-            IconButton(onClick = onCustomize) {
-                Icon(
-                    Icons.Default.Tune,
-                    contentDescription =
-                        stringResource(
-                            R.string.dashboard_customize,
-                            stringResource(section.titleRes),
-                        ),
-                )
+        when (section) {
+            DashboardSection.Search -> content()
+            DashboardSection.RecentlyViewed -> {
+                heading(Modifier.padding(horizontal = 24.dp))
+                // Scrolls edge to edge, unlike everything else on the page.
+                content()
             }
-        }
-        if (reorderMode) {
-            IconButton(onClick = onHide) {
-                Icon(
-                    Icons.Default.VisibilityOff,
-                    contentDescription =
-                        stringResource(R.string.dashboard_hide, stringResource(section.titleRes)),
-                )
+            DashboardSection.Racks -> {
+                heading(Modifier.padding(start = 24.dp, end = 16.dp))
+                Column(Modifier.padding(horizontal = 12.dp)) { content() }
             }
+            DashboardSection.Stats -> {
+                // The totals explain themselves; the title is only a handle for organizing.
+                if (reorderMode) heading(Modifier.padding(horizontal = 24.dp))
+                Column(Modifier.padding(horizontal = 16.dp)) { content() }
+            }
+            else ->
+                Column(Modifier.padding(horizontal = 12.dp)) {
+                    HomeCard {
+                        heading(Modifier)
+                        content()
+                    }
+                }
         }
+        Spacer(Modifier.height(12.dp))
     }
 }
 
@@ -1005,186 +911,6 @@ private fun DashboardVisibilityDialog(
 }
 
 @Composable
-private fun ExpandSectionButton(
-    expanded: Boolean,
-    collapsedLabel: String,
-    onClick: () -> Unit,
-) {
-    TextButton(onClick = onClick, modifier = Modifier.fillMaxWidth()) {
-        Icon(
-            if (expanded) Icons.Default.ExpandLess else Icons.Default.ExpandMore,
-            contentDescription = null,
-        )
-        Spacer(Modifier.width(8.dp))
-        Text(if (expanded) stringResource(R.string.dashboard_show_less) else collapsedLabel)
-    }
-}
-
-@Composable
-private fun NewsRow(item: NewsItemEntity, onClick: () -> Unit) {
-    NyetboxCard(modifier = Modifier.padding(vertical = 4.dp)) {
-        NyetboxListItem(
-            leadingContent = { Icon(Icons.Default.Newspaper, contentDescription = null) },
-            headlineContent = { Text(item.title, maxLines = 2, overflow = TextOverflow.Ellipsis) },
-            supportingContent = {
-                Column {
-                    item.summary?.let { Text(it, maxLines = 2, overflow = TextOverflow.Ellipsis) }
-                    if (item.publishedAt > 0) {
-                        Text(
-                            formatTimestamp(
-                                java.time.Instant.ofEpochMilli(item.publishedAt).toString()
-                            ),
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            style = MaterialTheme.typography.labelSmall,
-                        )
-                    }
-                }
-            },
-            trailingContent = {
-                Icon(
-                    Icons.AutoMirrored.Filled.OpenInNew,
-                    contentDescription = stringResource(R.string.dashboard_open_news_article),
-                )
-            },
-            modifier = Modifier.clickable(onClick = onClick),
-        )
-    }
-}
-
-@Composable
-private fun StatsRow(
-    stats: List<DashboardStatEntity>,
-    objectTypeAccents: Map<String, dev.pschmitt.nyetbox.data.repository.ThemeAccent>,
-    onStatClick: (String, String) -> Unit,
-) {
-    val listState = rememberLazyListState()
-    val scrim = MaterialTheme.colorScheme.scrim
-    // Precise "is there more this way" instead of LazyListState.canScrollForward/canScrollBackward
-    // directly: those report true the instant the content is even a fraction of a pixel wider than
-    // the viewport, which can flag "more to scroll" when every tile is already effectively fully on
-    // screen. Checking whether the actual first/last stat's visible bounds cover the viewport edge
-    // only shows the hint when a tile is genuinely, visibly cut off.
-    val hasMoreForward by remember {
-        derivedStateOf {
-            val info = listState.layoutInfo
-            val last = info.visibleItemsInfo.lastOrNull()
-            last == null ||
-                last.index != info.totalItemsCount - 1 ||
-                last.offset + last.size > info.viewportEndOffset
-        }
-    }
-    val hasMoreBackward by remember {
-        derivedStateOf {
-            val first = listState.layoutInfo.visibleItemsInfo.firstOrNull()
-            first == null ||
-                first.index != 0 ||
-                first.offset < listState.layoutInfo.viewportStartOffset
-        }
-    }
-    Box {
-        LazyRow(state = listState, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            items(stats, key = { it.endpointPath }) { stat ->
-                val statLabel = statLabel(stat)
-                StatTile(
-                    stat,
-                    typeColor =
-                        MaterialTheme.colorScheme.detailAccentFor(
-                            stat.endpointPath,
-                            objectTypeAccents[stat.endpointPath.trim('/')],
-                        ),
-                    onClick = { onStatClick(stat.endpointPath, statLabel) },
-                )
-            }
-        }
-        // Fixed-width tiles can land on a screen width that fits exactly N of them with nothing
-        // peeking past the edge, so the row reads as "that's all of them" even though it scrolls -
-        // and a tile's own card background is the same color as the surrounding section card, so a
-        // fade-to-background-color edge is invisible wherever nothing happens to be cut off right
-        // at the boundary. A scrim (visible against any backdrop, tile or bare card background)
-        // plus a chevron reads unambiguously as "more this way" instead. Only shown on whichever
-        // side there's actually more content, not permanently - and never when every tile already
-        // fully fits (e.g. only 3 stats configured on a wide enough screen).
-        if (hasMoreForward) {
-            Box(
-                Modifier.align(Alignment.CenterEnd)
-                    .fillMaxHeight()
-                    .width(32.dp)
-                    .background(
-                        Brush.horizontalGradient(
-                            listOf(scrim.copy(alpha = 0f), scrim.copy(alpha = 0.28f))
-                        )
-                    ),
-                contentAlignment = Alignment.Center,
-            ) {
-                Icon(
-                    Icons.AutoMirrored.Filled.KeyboardArrowRight,
-                    contentDescription = stringResource(R.string.dashboard_more_stats_scroll_right),
-                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            }
-        }
-        if (hasMoreBackward) {
-            Box(
-                Modifier.align(Alignment.CenterStart)
-                    .fillMaxHeight()
-                    .width(24.dp)
-                    .background(
-                        Brush.horizontalGradient(
-                            listOf(scrim.copy(alpha = 0.28f), scrim.copy(alpha = 0f))
-                        )
-                    )
-            )
-        }
-    }
-}
-
-@Composable
-private fun StatTile(
-    stat: DashboardStatEntity,
-    typeColor: androidx.compose.ui.graphics.Color,
-    onClick: () -> Unit,
-) {
-    // Fixed height too, not just width - the label ("Device Types" vs. "Racks") wraps to a
-    // different number of lines depending on its length, which otherwise leaves the cards in a
-    // row at different heights.
-    Card(
-        onClick = onClick,
-        modifier = Modifier.size(110.dp, 136.dp),
-        shape = RoundedCornerShape(20.dp),
-        colors =
-            CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
-        // Matching the parent Stats card's own elevation (1.dp) still rendered a visible outline
-        // around every tile - Material3's Card applies a tonal elevation overlay on top of
-        // containerColor, so a tile "at 1.dp" inside a surface already "at 1.dp" ends up more
-        // tinted than its parent despite requesting the identical nominal color, showing up as a
-        // seam (confirmed visible in the Play Store screenshots). 0.dp renders flush instead.
-        elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
-    ) {
-        Column(
-            modifier = Modifier.fillMaxSize().padding(12.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.Center,
-        ) {
-            Icon(
-                AppIcons.forEndpointPath(stat.endpointPath),
-                contentDescription = null,
-                tint = typeColor,
-            )
-            Spacer(Modifier.height(8.dp))
-            Text(stat.count.toString(), style = MaterialTheme.typography.headlineSmall)
-            Text(
-                statLabel(stat),
-                style = MaterialTheme.typography.labelMedium,
-                textAlign = TextAlign.Center,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis,
-            )
-        }
-    }
-}
-
-@Composable
 @OptIn(ExperimentalFoundationApi::class)
 private fun GlobalSearchCard(
     onClick: () -> Unit,
@@ -1201,6 +927,7 @@ private fun GlobalSearchCard(
         color = MaterialTheme.colorScheme.surfaceContainerHighest,
         modifier =
             Modifier.fillMaxWidth()
+                .padding(horizontal = 12.dp)
                 .testTag("e2e-search-card")
                 .graphicsLayer { rotationZ = wiggle }
                 .combinedClickable(onClick = onClick, onLongClick = onLongPress),
@@ -1245,221 +972,89 @@ private fun GlobalSearchCard(
 }
 
 @Composable
-private fun BookmarkRow(
-    bookmark: BookmarkEntity,
-    thumbnail: DashboardThumbnail?,
-    modelLabel: String?,
-    typeColor: androidx.compose.ui.graphics.Color,
-    onClick: () -> Unit,
+private fun EmptyHint(
+    isRefreshing: Boolean,
+    idleText: String,
+    modifier: Modifier = Modifier,
 ) {
-    val hasTarget = bookmark.targetEndpointPath != null && bookmark.targetId != null
-    val icon =
-        bookmark.targetEndpointPath?.let { AppIcons.forEndpointPath(it) } ?: Icons.Default.Bookmark
-    NyetboxCard(modifier = Modifier.padding(vertical = 4.dp)) {
-        NyetboxListItem(
-            leadingContent = {
-                if (thumbnail == null) {
-                    Box(Modifier.size(56.dp), contentAlignment = Alignment.Center) {
-                        Icon(icon, contentDescription = null, tint = typeColor)
-                    }
-                } else {
-                    RemoteThumbnail(
-                        imageUrl = thumbnail.url,
-                        contentDescription = bookmark.display,
-                        modifier = Modifier.size(56.dp),
-                        fallbackTint = typeColor,
-                    )
-                }
-            },
-            headlineContent = {
-                Text(bookmark.display, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            },
-            supportingContent = {
-                Column {
-                    bookmark.targetEndpointPath?.let { endpointPath ->
-                        ObjectTypeBadge(
-                            label =
-                                objectTypeLabel(
-                                    modelLabel,
-                                    endpointPath,
-                                    stringResource(R.string.common_object),
-                                ),
-                            icon = AppIcons.forEndpointPath(endpointPath),
-                            color = typeColor,
-                        )
-                        Spacer(Modifier.height(4.dp))
-                    }
-                    Text(formatTimestamp(bookmark.created))
-                }
-            },
-            modifier = Modifier.clickable(enabled = hasTarget, onClick = onClick),
-        )
-    }
-}
-
-@Composable
-private fun RecentVisitRow(
-    visit: RecentVisitEntity,
-    thumbnail: DashboardThumbnail?,
-    modelLabel: String?,
-    typeColor: androidx.compose.ui.graphics.Color,
-    onClick: () -> Unit,
-) {
-    NyetboxCard(modifier = Modifier.padding(vertical = 4.dp)) {
-        NyetboxListItem(
-            leadingContent = {
-                if (thumbnail == null) {
-                    Box(Modifier.size(56.dp), contentAlignment = Alignment.Center) {
-                        Icon(
-                            AppIcons.forEndpointPath(visit.endpointPath),
-                            contentDescription = null,
-                            tint = typeColor,
-                        )
-                    }
-                } else {
-                    RemoteThumbnail(
-                        imageUrl = thumbnail.url,
-                        contentDescription = visit.display,
-                        modifier = Modifier.size(56.dp),
-                        fallbackTint = typeColor,
-                    )
-                }
-            },
-            headlineContent = {
-                Text(visit.display, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            },
-            supportingContent = {
-                Column {
-                    visit.secondaryLine?.takeIf(String::isNotBlank)?.let {
-                        Text(it, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    }
-                    ObjectTypeBadge(
-                        label =
-                            objectTypeLabel(
-                                modelLabel,
-                                visit.endpointPath,
-                                stringResource(R.string.common_object),
-                            ),
-                        icon = AppIcons.forEndpointPath(visit.endpointPath),
-                        color = typeColor,
-                        modifier = Modifier.padding(top = 4.dp),
-                    )
-                    Text(
-                        stringResource(
-                            R.string.dashboard_viewed,
-                            formatTimestamp(
-                                java.time.Instant.ofEpochMilli(visit.visitedAt).toString()
-                            ),
-                        ),
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
-            },
-            modifier = Modifier.clickable(onClick = onClick),
-        )
-    }
-}
-
-@Composable
-private fun ChangeRow(
-    change: ObjectChangeEntity,
-    thumbnail: DashboardThumbnail?,
-    modelLabel: String?,
-    typeColor: androidx.compose.ui.graphics.Color,
-    onClick: () -> Unit,
-    onDiffClick: () -> Unit,
-) {
-    val hasTarget = change.targetEndpointPath != null && change.targetId != null
-    val icon =
-        when (change.actionValue) {
-            "create" -> Icons.Default.AddCircle
-            "update" -> Icons.Default.Edit
-            "delete" -> Icons.Default.Delete
-            else -> Icons.Default.History
-        }
-    NyetboxCard(modifier = Modifier.padding(vertical = 4.dp)) {
-        NyetboxListItem(
-            leadingContent = {
-                if (thumbnail == null) {
-                    Box(Modifier.size(56.dp), contentAlignment = Alignment.Center) {
-                        Icon(icon, contentDescription = change.actionLabel, tint = typeColor)
-                    }
-                } else {
-                    RemoteThumbnail(
-                        imageUrl = thumbnail.url,
-                        contentDescription = change.objectRepr,
-                        modifier = Modifier.size(56.dp),
-                        fallbackTint = typeColor,
-                    )
-                }
-            },
-            headlineContent = {
-                Text(change.objectRepr, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            },
-            supportingContent = {
-                Column {
-                    change.targetEndpointPath?.let { endpointPath ->
-                        ObjectTypeBadge(
-                            label =
-                                objectTypeLabel(
-                                    modelLabel,
-                                    endpointPath,
-                                    stringResource(R.string.common_object),
-                                ),
-                            icon = AppIcons.forEndpointPath(endpointPath),
-                            color = typeColor,
-                        )
-                        Spacer(Modifier.height(4.dp))
-                    }
-                    Text(
-                        stringResource(
-                            R.string.dashboard_by,
-                            change.actionLabel,
-                            change.userDisplay,
-                        )
-                    )
-                    Text(
-                        formatTimestamp(change.time),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
-            },
-            // A separate affordance from the row tap (which navigates to the object's *current*
-            // state) - the diff view shows what this specific change actually did, which the user
-            // explicitly asked for as its own destination rather than folded into the object page.
-            trailingContent = {
-                IconButton(onClick = onDiffClick) {
-                    Icon(
-                        Icons.Default.Difference,
-                        contentDescription = stringResource(R.string.dashboard_view_change_diff),
-                    )
-                }
-            },
-            modifier = Modifier.clickable(enabled = hasTarget, onClick = onClick),
-        )
-    }
-}
-
-@Composable
-private fun EmptyHint(isRefreshing: Boolean, idleText: String) {
     Text(
         if (isRefreshing) stringResource(R.string.dashboard_loading) else idleText,
         color = MaterialTheme.colorScheme.onSurfaceVariant,
-        modifier = Modifier.padding(vertical = 8.dp),
+        modifier = modifier.padding(vertical = 8.dp),
     )
 }
 
-/**
- * "2026-07-25T16:33:05.946712Z" -> "2026-07-25 16:33" - a first-pass, good-enough human format; no
- * timezone conversion, matches how timestamps are shown elsewhere in the app (e.g. Journal
- * entries) - just raw-ish ISO trimmed to the minute.
- */
-private fun formatTimestamp(iso: String): String = formatNetBoxDateTime(iso)
+/** A failed or never finished sync is worth a card at the top; a routine one is not. */
+internal fun syncNeedsAttention(overview: SyncOverview, lastSuccessfulSyncAt: Long?): Boolean =
+    lastSuccessfulSyncAt == null ||
+        (!overview.isSyncing && overview.lastRun?.outcome?.isProblem() == true)
 
-/** The tile label: the catalog's resource for the endpoint, else the legacy cached text. */
+/** How fresh the data is, or what the running sync is doing. Opens the sync details. */
 @Composable
-private fun statLabel(stat: DashboardStatEntity): String =
-    NetBoxEndpointCatalog.forPath(stat.endpointPath)?.let { stringResource(it.labelRes) }
-        ?: stat.label
+private fun SyncStatusLine(
+    overview: SyncOverview,
+    lastSuccessfulSyncAt: Long?,
+    onClick: () -> Unit,
+) {
+    TextButton(
+        onClick = onClick,
+        colors =
+            ButtonDefaults.textButtonColors(
+                contentColor = MaterialTheme.colorScheme.onSurfaceVariant
+            ),
+        modifier = Modifier.padding(horizontal = 12.dp),
+    ) {
+        if (overview.isSyncing) {
+            CircularProgressIndicator(modifier = Modifier.size(18.dp), strokeWidth = 2.dp)
+        } else {
+            Icon(
+                overview.headlineIcon(lastSuccessfulSyncAt),
+                contentDescription = null,
+                modifier = Modifier.size(18.dp),
+            )
+        }
+        Spacer(Modifier.width(8.dp))
+        Text(
+            if (overview.isSyncing) overview.headline(lastSuccessfulSyncAt).asString()
+            else formatRelativeSyncTime(lastSuccessfulSyncAt, rememberSyncClock()).asString(),
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
+    }
+}
+
+@Composable
+private fun HomeMenu(
+    onRefresh: () -> Unit,
+    onShowSyncStatus: () -> Unit,
+    onOrganize: () -> Unit,
+    onOpenSettings: () -> Unit,
+) {
+    var expanded by remember { mutableStateOf(false) }
+    Box {
+        IconButton(onClick = { expanded = true }) {
+            Icon(
+                Icons.Default.MoreVert,
+                contentDescription = stringResource(R.string.home_more_options),
+            )
+        }
+        DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
+            listOf(
+                    Triple(R.string.home_check_for_changes, Icons.Default.Refresh, onRefresh),
+                    Triple(R.string.home_sync_status, Icons.Default.Sync, onShowSyncStatus),
+                    Triple(R.string.home_organize, Icons.Default.Tune, onOrganize),
+                    Triple(R.string.sidebar_settings, Icons.Default.Settings, onOpenSettings),
+                )
+                .forEach { (label, icon, action) ->
+                    DropdownMenuItem(
+                        text = { Text(stringResource(label)) },
+                        leadingIcon = { Icon(icon, contentDescription = null) },
+                        onClick = {
+                            expanded = false
+                            action()
+                        },
+                    )
+                }
+        }
+    }
+}

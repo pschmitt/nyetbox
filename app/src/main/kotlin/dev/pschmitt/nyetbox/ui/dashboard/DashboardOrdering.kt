@@ -8,12 +8,13 @@ import dev.pschmitt.nyetbox.data.schema.NetBoxEndpointMetadata
 
 /** [key] is the persisted identity (saved order/hidden set); [titleRes] is display only. */
 enum class DashboardSection(val key: String, @StringRes val titleRes: Int) {
+    RecentChanges("recent_changes", R.string.dashboard_section_recent_changes),
+    RecentlyViewed("recently_viewed", R.string.dashboard_section_recently_viewed),
+    Racks("racks", R.string.home_section_racks),
     Stats("stats", R.string.dashboard_section_stats),
+    Bookmarks("bookmarks", R.string.dashboard_section_bookmarks),
     Search("search", R.string.dashboard_section_search_netbox),
     News("news", R.string.dashboard_section_netbox_news),
-    RecentlyViewed("recently_viewed", R.string.dashboard_section_recently_viewed),
-    Bookmarks("bookmarks", R.string.dashboard_section_bookmarks),
-    RecentChanges("recent_changes", R.string.dashboard_section_recent_changes),
 }
 
 fun orderedDashboardSections(

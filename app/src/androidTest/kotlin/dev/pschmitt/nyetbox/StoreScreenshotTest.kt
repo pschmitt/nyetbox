@@ -101,7 +101,7 @@ class StoreScreenshotTest : NetBoxJourneyTest() {
         // change that resolves fast enough on phone for the old Back-based path to still work
         // there, but not on the larger/slower tablet emulators - wait for the real destination
         // directly instead of asserting anything about the Settings screen surviving the click.
-        waitForText("Dashboard", 30_000)
+        waitForTag("e2e-home-title", 30_000)
     }
 
     private fun captureJourney(suffix: String) {
@@ -168,10 +168,13 @@ class StoreScreenshotTest : NetBoxJourneyTest() {
         // bug (fixed alongside this test): the rail's first item was laid out underneath the
         // TopAppBar, present and "clickable" in the semantics tree at its true occluded bounds but
         // invisible and unreachable by a real tap - performClick() alone doesn't catch that.
-        composeRule.onNodeWithText("Home").assertIsDisplayed().performClick()
-        waitForTag("e2e-search-card", 30_000)
+        composeRule.onNodeWithTag("e2e-tab-dashboard").assertIsDisplayed().performClick()
+        waitForTag("e2e-tab-global_search", 30_000)
         // See clickUntilTagAppears's doc for why a single wait-then-click isn't reliable here.
-        clickUntilTagAppears(clickTag = "e2e-search-card", destinationTag = "e2e-global-search")
+        clickUntilTagAppears(
+            clickTag = "e2e-tab-global_search",
+            destinationTag = "e2e-global-search",
+        )
         composeRule.onNodeWithTag("e2e-global-search").performTextInput("core-sw-01")
         // Wait for an actual result card, not text that may also be present in the search field or
         // in a previous composition. A missing result must fail the capture instead of silently
@@ -188,8 +191,8 @@ class StoreScreenshotTest : NetBoxJourneyTest() {
         captureScreenshot("04_search$suffix")
 
         composeRule.onNodeWithContentDescription("Back").performClick()
-        composeRule.onNodeWithText("Home").performClick()
-        waitForText("Search NetBox", 30_000)
+        composeRule.onNodeWithTag("e2e-tab-dashboard").performClick()
+        waitForTag("e2e-home-title", 30_000)
         composeRule.onNodeWithContentDescription("Open navigation").performClick()
         waitForContentDescription("Settings", 30_000)
         composeRule.onNodeWithContentDescription("Settings").performClick()

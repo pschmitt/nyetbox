@@ -55,7 +55,7 @@ class NetBoxE2eTest : NetBoxJourneyTest() {
         // A configured activity must survive recreation without falling back to onboarding or
         // blocking the cached dashboard while its best-effort refresh runs.
         composeRule.activityRule.scenario.recreate()
-        waitForText("Dashboard", timeoutMillis = 45_000)
+        waitForTag("e2e-home-title", 45_000)
 
         // Exercise a warm deep link and the notification-to-summary route after onboarding has
         // configured the instance. The target ID comes from the disposable seed response.
@@ -72,7 +72,7 @@ class NetBoxE2eTest : NetBoxJourneyTest() {
         waitForText("CI E2E Device", timeoutMillis = 30_000)
         captureE2eScreenshot("03-device-detail")
         composeRule.onNodeWithContentDescription("Back").performClick()
-        waitForText("Dashboard", timeoutMillis = 30_000)
+        waitForTag("e2e-home-title", 30_000)
         composeRule.activity.runOnUiThread {
             composeRule.activity.startActivity(
                 Intent(composeRule.activity, MainActivity::class.java)
@@ -85,7 +85,7 @@ class NetBoxE2eTest : NetBoxJourneyTest() {
         }
         waitForText("Uploaded changes", timeoutMillis = 30_000)
         composeRule.onNodeWithContentDescription("Back").performClick()
-        waitForText("Dashboard", timeoutMillis = 30_000)
+        waitForTag("e2e-home-title", 30_000)
 
         // MainActivity.onNewIntent (called by both startActivity() round-trips above) calls
         // setIntent(), which permanently changes what activity.getIntent() returns from the
@@ -125,12 +125,15 @@ class NetBoxE2eTest : NetBoxJourneyTest() {
         // Return to the dashboard and use the actual global-search card, not a test-only data
         // source. The result is expected to come from the cache after the sync above.
         composeRule.onNodeWithContentDescription("Back").performClick()
-        composeRule.onNodeWithText("Home").performClick()
-        waitForText("Search NetBox", timeoutMillis = 30_000)
+        composeRule.onNodeWithTag("e2e-tab-dashboard").performClick()
+        waitForTag("e2e-home-title", 30_000)
         // waitForText above only confirms the node exists somewhere in the tree, not that it's
         // actually reachable - see clickUntilTagAppears's doc for why a single wait-then-click
         // isn't reliable here.
-        clickUntilTagAppears(clickTag = "e2e-search-card", destinationTag = "e2e-global-search")
+        clickUntilTagAppears(
+            clickTag = "e2e-tab-global_search",
+            destinationTag = "e2e-global-search",
+        )
         composeRule.onNodeWithTag("e2e-global-search").performTextInput("CI E2E Device")
         waitForText("CI E2E Device", timeoutMillis = 30_000)
         captureE2eScreenshot("04-global-search")
@@ -149,7 +152,7 @@ class NetBoxE2eTest : NetBoxJourneyTest() {
         // Go back through the same UI and pause all network access (no longer a setting, NBC-508).
         // The device list must remain available without any network refresh once this is enabled.
         composeRule.onNodeWithContentDescription("Back").performClick()
-        composeRule.onNodeWithText("Home").performClick()
+        composeRule.onNodeWithTag("e2e-tab-dashboard").performClick()
         clickUntilTagAppears(destinationTag = "e2e-device-list-entry") {
             composeRule.onNodeWithContentDescription("Open navigation").performClick()
         }
@@ -163,10 +166,10 @@ class NetBoxE2eTest : NetBoxJourneyTest() {
         // every other post-click transition in this journey - needs a beat before the bottom bar's
         // own "Home" tab has actually composed. Every other click after a navigation-triggering
         // action in this file waits for its target first; this one didn't.
-        waitForText("Home", timeoutMillis = 30_000)
-        composeRule.onNodeWithText("Home").performClick()
+        waitForTag("e2e-tab-dashboard", 30_000)
+        composeRule.onNodeWithTag("e2e-tab-dashboard").performClick()
         waitForText("Showing cached data; network sync is paused", timeoutMillis = 30_000)
-        waitForText("Search NetBox", timeoutMillis = 30_000)
+        waitForTag("e2e-home-title", 30_000)
         captureE2eScreenshot("05-offline-dashboard")
         // Two consecutive runs failed only in teardown after this point - the test body itself
         // passed both times (zero assertion failures), but ActivityScenarioRule.after() then hung

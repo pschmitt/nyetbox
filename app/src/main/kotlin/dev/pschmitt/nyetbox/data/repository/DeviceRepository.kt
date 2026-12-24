@@ -57,6 +57,14 @@ constructor(
     /** See [DeviceLookup] - backs dashboard/search list-row thumbnail, asset tag, and status. */
     fun observeDeviceLookup(): Flow<List<DeviceLookup>> = dao.observeLookup()
 
+    /** The devices NetBox lists as offline, for the drawings that mark them. */
+    fun observeOfflineDeviceIds(): Flow<Set<Int>> =
+        dao.observeLookup().map { devices ->
+            devices
+                .filter { it.statusLabel.equals("offline", ignoreCase = true) }
+                .mapTo(mutableSetOf()) { it.id }
+        }
+
     /** Narrow rows of the devices named [names] only, see [DeviceDao.observeByNames]. */
     fun observeConnectedDevices(names: Collection<String>): Flow<List<ConnectedDeviceRow>> {
         val limited = names.filter { it.isNotBlank() }.distinct().take(MAX_NAME_LOOKUP)

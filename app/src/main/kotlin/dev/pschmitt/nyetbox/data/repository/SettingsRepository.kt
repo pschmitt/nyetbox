@@ -1792,7 +1792,8 @@ internal constructor(
         const val KEY_SCHEDULED_BACKUP_PASSWORD_SET = SettingsKeys.SCHEDULED_BACKUP_PASSWORD_SET
         const val KEY_LAST_BACKUP_AT = "last_backup_at"
         const val KEY_BACKUP_ERROR = "backup_error"
-        val DEFAULT_HIDDEN_DASHBOARD_SECTIONS = setOf("news")
+        // Search has its own tab; the card stays available for bars without that tab.
+        val DEFAULT_HIDDEN_DASHBOARD_SECTIONS = setOf("news", "search")
         // Only the four stat tiles that used to be the entire, hardcoded set (Devices, Device
         // Types, Sites, Racks) stay visible by default (NBC-437) - the rest of the shared
         // core-model registry is opt-in, so an existing install's dashboard doesn't suddenly

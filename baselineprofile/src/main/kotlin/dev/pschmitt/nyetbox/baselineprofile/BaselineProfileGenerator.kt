@@ -102,8 +102,11 @@ class BaselineProfileGenerator {
             device.waitForIdle()
 
             // Global search.
-            device.wait(Until.hasObject(By.res(TARGET_PACKAGE, "e2e-search-card")), UI_TIMEOUT_MS)
-            device.findObject(By.res(TARGET_PACKAGE, "e2e-search-card"))?.click()
+            device.wait(
+                Until.hasObject(By.res(TARGET_PACKAGE, "e2e-tab-global_search")),
+                UI_TIMEOUT_MS,
+            )
+            device.findObject(By.res(TARGET_PACKAGE, "e2e-tab-global_search"))?.click()
             device.wait(Until.hasObject(By.res(TARGET_PACKAGE, "e2e-global-search")), UI_TIMEOUT_MS)
             device.findObject(By.res(TARGET_PACKAGE, "e2e-global-search"))?.text = "benchmark"
             device.waitForIdle()

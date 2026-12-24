@@ -37,6 +37,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextOverflow
@@ -79,6 +80,8 @@ private fun shortLabelFor(item: NavBarItem): String =
         else -> item.target?.label ?: stringResource(item.action.labelRes)
     }
 
+private fun tabTestTag(item: NavBarItem): String = "e2e-tab-${item.action.storageKey}"
+
 @Composable
 fun NetBoxBottomBar(onNavigate: (Route) -> Unit) {
     val viewModel: NavBarViewModel = hiltViewModel()
@@ -95,6 +98,7 @@ fun NetBoxBottomBar(onNavigate: (Route) -> Unit) {
                     onClick = { onNavigate(route) },
                     icon = { Icon(iconForGestureAction(item.action), contentDescription = null) },
                     label = { Text(shortLabelFor(item)) },
+                    modifier = Modifier.testTag(tabTestTag(item)),
                 )
             }
         }
@@ -106,6 +110,7 @@ fun NetBoxBottomBar(onNavigate: (Route) -> Unit) {
                     onClick = { onNavigate(route) },
                     icon = iconForGestureAction(item.action),
                     label = shortLabelFor(item),
+                    modifier = Modifier.testTag(tabTestTag(item)),
                 )
             }
         }
@@ -136,6 +141,7 @@ private fun RowScope.RoundedNavigationBarItem(
     onClick: () -> Unit,
     icon: ImageVector,
     label: String,
+    modifier: Modifier = Modifier,
 ) {
     val colors = MaterialTheme.colorScheme
     val background by
@@ -146,7 +152,8 @@ private fun RowScope.RoundedNavigationBarItem(
     val foreground = if (selected) colors.onPrimary else colors.onSurfaceVariant
     Column(
         modifier =
-            Modifier.weight(1f)
+            modifier
+                .weight(1f)
                 .clip(RoundedCornerShape(20.dp))
                 .background(background)
                 .selectable(selected = selected, role = Role.Tab, onClick = onClick)

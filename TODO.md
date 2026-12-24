@@ -47,6 +47,14 @@ Status: done, 2026-12-24 - unit tests and lint on a remote worker, the server sw
 
 Status: done, 2026-12-24 - unit tests and lint on a remote worker, the restart and recovery against real databases in an emulator (`FirstRunDatabaseTest`).
 
+## NBC-510: home led by recent changes
+
+- [x] Recent changes come first and say what changed, not only who changed what. Last viewed is a row of chips, counts are small links, racks appear as miniatures if NetBox has any.
+- [x] Sections can still be hidden and reordered. Search is hidden by default, it has its own tab.
+- [x] The sync card only shows when something needs attention, otherwise one quiet line at the end.
+
+Status: in progress on the branch `redesign`.
+
 ## NBC-509: Redesign - theme and navigation
 
 - [x] Barlow and Barlow Semi Condensed as the app's typeface, listed under About > Libraries.

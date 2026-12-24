@@ -91,7 +91,7 @@ abstract class NetBoxJourneyTest {
     // settle delay after the tag reads absent buys margin against exactly that gap.
     protected fun clickConnectAndWaitForDashboard() {
         tapConnect()
-        waitForText("Dashboard", timeoutMillis = 45_000)
+        waitForTag("e2e-home-title", 45_000)
         logDiagnostic("Dashboard text visible")
         waitForLogcatMarker(E2E_SYNC_COMPLETE_MARKER, timeoutMillis = 90_000)
         logDiagnostic("sync-complete marker observed")
