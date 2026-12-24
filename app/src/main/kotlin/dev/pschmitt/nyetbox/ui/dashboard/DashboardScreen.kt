@@ -657,8 +657,7 @@ fun DashboardScreen(
             issue = issue,
             onDismiss = { syncIssueDetails = null },
             onCopyLogs = {
-                val report =
-                    buildSyncIssueReport(context.textResolver(), issue, activeServer, offlineMode)
+                val report = buildSyncIssueReport(context.textResolver(), issue, activeServer)
                 context
                     .getSystemService<ClipboardManager>()
                     ?.setPrimaryClip(

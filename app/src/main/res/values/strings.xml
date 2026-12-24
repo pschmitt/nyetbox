@@ -357,7 +357,7 @@
     <string name="settings_scanner_default_camera">Scanner default camera</string>
     <string name="settings_scheduled_backup_password">Scheduled backup password</string>
     <string name="settings_scheduled_backups">Scheduled backups</string>
-    <string name="settings_send_crash_diagnostics_to_sentry">Send crash diagnostics to Sentry. Paused in offline mode.</string>
+    <string name="settings_send_crash_diagnostics_to_sentry">Send crash diagnostics to Sentry.</string>
     <string name="settings_send_error_reports">Send error reports</string>
     <string name="settings_settings_backup">Settings backup</string>
     <string name="settings_share_connection_setup">Share connection setup</string>
@@ -902,7 +902,6 @@
     <string name="sync_issue_report_server">Server: %1$s (%2$s)</string>
     <string name="sync_issue_report_unknown">unknown</string>
     <string name="sync_issue_report_occurred">Occurred: %1$s</string>
-    <string name="sync_issue_report_offline_mode">Offline mode: %1$s</string>
     <string name="sync_issue_report_reasons">Reasons (%1$d):</string>
     <string name="dashboard_sync_issue_clip_label">Sync issue</string>
     <string name="main_crash_report_clip_label">Crash report</string>

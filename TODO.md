@@ -11,6 +11,14 @@ numbered sequentially (never reuse or renumber an id). See `AGENTS.md` for the f
 
 Status: done, 2026-12-24 - unit tests with generated pictures (`CodeReaderTest`) and lint on a remote worker, both kinds of code through the camera of an emulator.
 
+## NBC-518: no more mentions of the removed offline mode
+
+- [x] "Send error reports" no longer says that it pauses in offline mode, and sending no longer looks at that flag.
+- [x] The copied sync issue report has no "Offline mode" line anymore.
+- The other texts about offline mode only show with the in-memory flag that the end-to-end journey sets (NBC-508).
+
+Status: in progress on the branch `redesign`.
+
 ## NBC-517: unsent changes stay within reach of their server
 
 - [x] Restoring a backup keeps a server that is not in it if it still has unsent changes, with its token and cache.

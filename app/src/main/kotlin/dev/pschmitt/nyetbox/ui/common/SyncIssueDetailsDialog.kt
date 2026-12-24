@@ -44,7 +44,6 @@ fun buildSyncIssueReport(
     text: TextResolver,
     issue: SyncIssue,
     server: ServerProfile?,
-    offlineMode: Boolean,
 ): String {
     val occurredAt =
         DateTimeFormatter.ofLocalizedDateTime(FormatStyle.MEDIUM, FormatStyle.SHORT)
@@ -70,7 +69,6 @@ fun buildSyncIssueReport(
             )
         )
         appendLine(text.string(R.string.sync_issue_report_occurred, occurredAt))
-        appendLine(text.string(R.string.sync_issue_report_offline_mode, offlineMode))
         appendLine()
         appendLine(text.string(R.string.sync_issue_report_reasons, reasons.size))
         reasons.forEachIndexed { index, reason -> appendLine("${index + 1}. $reason") }

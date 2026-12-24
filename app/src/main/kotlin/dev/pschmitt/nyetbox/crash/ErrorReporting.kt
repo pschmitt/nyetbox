@@ -4,7 +4,6 @@ import android.content.Context
 import androidx.core.content.edit
 import dagger.hilt.android.qualifiers.ApplicationContext
 import dev.pschmitt.nyetbox.BuildConfig
-import dev.pschmitt.nyetbox.data.repository.SettingsRepository
 import io.sentry.Sentry
 import io.sentry.SentryEvent
 import io.sentry.android.core.SentryAndroid
@@ -16,12 +15,7 @@ import kotlinx.coroutines.flow.asStateFlow
 
 /** Controls crash reporting independently of the local crash report. */
 @Singleton
-class ErrorReporting
-@Inject
-constructor(
-    @ApplicationContext private val context: Context,
-    private val settings: SettingsRepository,
-) {
+class ErrorReporting @Inject constructor(@ApplicationContext private val context: Context) {
     private val prefs = context.getSharedPreferences("error-reporting", Context.MODE_PRIVATE)
     private val enabledState = MutableStateFlow(prefs.getBoolean("enabled", true))
     val enabled = enabledState.asStateFlow()
@@ -50,13 +44,10 @@ constructor(
             options.shutdownTimeoutMillis = 0
             val networkGate = options.transportGate
             options.setTransportGate(
-                ITransportGate {
-                    enabledState.value && !settings.offlineMode.value && networkGate.isConnected
-                }
+                ITransportGate { enabledState.value && networkGate.isConnected }
             )
             options.setBeforeSend { event, _ ->
-                if (enabledState.value && !settings.offlineMode.value) scrubErrorEvent(event)
-                else null
+                if (enabledState.value) scrubErrorEvent(event) else null
             }
             options.setBeforeBreadcrumb { _, _ -> null }
         }
