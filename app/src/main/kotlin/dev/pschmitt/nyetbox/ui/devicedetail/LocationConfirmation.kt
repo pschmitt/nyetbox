@@ -17,12 +17,16 @@ internal fun locationConfirmedComment(device: DeviceEntity): String {
     val place =
         listOfNotNull(
                 device.siteName?.takeIf(String::isNotBlank),
-                device.rackName?.takeIf(String::isNotBlank)?.let { "rack $it" },
+                device.rackName?.takeIf(String::isNotBlank)?.let(::rackInSentence),
                 device.position?.let { "unit ${formatRackUnit(it)}" },
             )
             .joinToString(", ")
     return if (place.isEmpty()) LOCATION_CONFIRMED_PREFIX else "$LOCATION_CONFIRMED_PREFIX: $place"
 }
+
+/** Many racks are already called "Rack B04". */
+internal fun rackInSentence(name: String): String =
+    if (name.startsWith("rack", ignoreCase = true)) name else "rack $name"
 
 /** NetBox stores positions as decimals; only half units need to show one. */
 internal fun formatRackUnit(position: Double): String =

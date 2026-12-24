@@ -83,4 +83,29 @@ class DevicePortsTest {
     fun brokenJsonStillShowsThePort() {
         assertEquals("port 9", port(9, "{").toDevicePort()?.name)
     }
+
+    @Test
+    fun portsWithTheSameNumberAreGroupedByWhatComesBeforeIt() {
+        val names = listOf("Gi1/0/1", "Gi1/0/2", "Te1/1/1", "mgmt")
+        val ports =
+            devicePorts(
+                names.mapIndexed { i, name -> port(i, """{"name":"$name"}""") },
+                emptyList(),
+            )
+        assertEquals(
+            listOf("Gi1/0" to 2, "mgmt" to 1, "Te1/1" to 1),
+            groupPorts(ports).map { it.title to it.ports.size },
+        )
+    }
+
+    @Test
+    fun portsWithDifferentNumbersStayTogether() {
+        val ports =
+            devicePorts(
+                listOf(port(1, """{"name":"Port 1"}"""), port(2, """{"name":"mgmt"}""")),
+                emptyList(),
+            )
+        assertEquals(listOf<String?>(null), groupPorts(ports).map { it.title })
+        assertEquals(emptyList<PortGroup>(), groupPorts(emptyList()))
+    }
 }

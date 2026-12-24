@@ -4,11 +4,12 @@ import androidx.compose.material3.ColorScheme
 import androidx.compose.ui.graphics.Color
 import dev.pschmitt.nyetbox.data.repository.ThemeAccent
 
-/** Stable, subtle accents make adjacent NetBox object types easier to distinguish at a glance. */
+/** The accent of a page about one object type: the phone's own colour unless the user chose one. */
 fun ColorScheme.detailAccentFor(endpointPath: String, override: ThemeAccent? = null): Color =
-    visualColorForEndpointPath(endpointPath, override, this)
+    if (override == null || override == ThemeAccent.System) primary
+    else visualColorForEndpointPath(endpointPath, override, this)
 
-/** Deterministic per-object-type colors used by search badges and detail screens. */
+/** Deterministic per-object-type colors that tell search results and sidebar entries apart. */
 fun visualColorForEndpointPath(
     endpointPath: String,
     override: ThemeAccent? = null,

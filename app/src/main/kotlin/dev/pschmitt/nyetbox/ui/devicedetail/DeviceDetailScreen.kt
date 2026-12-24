@@ -64,6 +64,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontStyle
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.core.content.getSystemService
 import androidx.core.net.toUri
@@ -364,7 +365,6 @@ fun DeviceDetailScreen(
         snackbarHostState = snackbarHostState,
         topBar = {
             ItemDetailTopBar(
-                detailAccent = detailAccent,
                 onBack = onBack,
                 title = {
                     Row(verticalAlignment = Alignment.CenterVertically) {
@@ -376,6 +376,7 @@ fun DeviceDetailScreen(
                         Text(
                             device?.name ?: stringResource(R.string.device_detail_device),
                             maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
                             modifier = Modifier.padding(start = 8.dp),
                         )
                     }
@@ -650,6 +651,9 @@ fun DeviceDetailScreen(
                     if (visibleSelectedTab == 0) {
                         item {
                             LocationCheck(
+                                rackName = current.rackName,
+                                position = current.position,
+                                siteName = current.siteName,
                                 confirmation =
                                     remember(journalEntries) {
                                         lastLocationConfirmation(journalEntries)

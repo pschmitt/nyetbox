@@ -53,6 +53,37 @@ class ChangeSummaryTest {
     }
 
     @Test
+    fun `an empty snapshot also means created or deleted`() = runTest {
+        assertNull(summarize("{}", """{"status":"active","name":"a"}"""))
+        assertNull(summarize("""{"status":"active","name":"a"}""", "{}"))
+    }
+
+    @Test
+    fun `a new journal entry shows its object and text`() = runTest {
+        fun entry(action: String) =
+            Json.parseToJsonElement(
+                    """{"changed_object_type":"extras.journalentry","changed_object_id":7,
+                    "action":{"value":"$action"},"prechange_data":{},
+                    "postchange_data":{"comments":"Location confirmed:\n rack B04"}}"""
+                )
+                .jsonObject
+        suspend fun line(action: String, name: String?) =
+            summarizeChange(
+                entry(action),
+                labels,
+                resolveJournalObject = { id -> name.takeIf { id == 7 } },
+            ) { _, _ ->
+                null
+            }
+        assertEquals(
+            JournalNote("core-sw-01", "Location confirmed: rack B04"),
+            line("create", "core-sw-01"),
+        )
+        assertEquals(JournalNote(null, "Location confirmed: rack B04"), line("create", null))
+        assertNull(line("delete", "core-sw-01"))
+    }
+
+    @Test
     fun `times get shorter the closer they are`() {
         val now = Instant.parse("2026-01-15T12:00:00Z")
         fun label(iso: String) = changeTimeLabel(iso, now, ZoneId.of("UTC"), Locale.GERMANY)
@@ -63,7 +94,7 @@ class ChangeSummaryTest {
         assertEquals("soon", label("soon"))
     }
 
-    private suspend fun summarize(pre: String?, post: String): ChangeSummary? =
+    private suspend fun summarize(pre: String?, post: String): ChangeLine? =
         summarizeChange(
             Json.parseToJsonElement(
                     """{"changed_object_type":"dcim.device",

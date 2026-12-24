@@ -54,6 +54,7 @@ fun ItemDetailTabs(
             Tab(
                 selected = selectedTab == index,
                 onClick = { onTabSelected(index) },
+                unselectedContentColor = MaterialTheme.colorScheme.onSurfaceVariant,
                 text = {
                     Row(
                         verticalAlignment = Alignment.CenterVertically,

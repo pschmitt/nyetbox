@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.EditLocationAlt
+import androidx.compose.material.icons.filled.Place
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
@@ -32,6 +33,7 @@ import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.FilterQuality
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
@@ -88,7 +90,7 @@ internal fun DeviceSticker(
                 Text(
                     name,
                     style = MaterialTheme.typography.headlineMedium,
-                    maxLines = 3,
+                    maxLines = 5,
                     overflow = TextOverflow.Ellipsis,
                 )
                 assetTag?.takeIf(String::isNotBlank)?.let {
@@ -102,18 +104,38 @@ internal fun DeviceSticker(
     }
 }
 
-/** "It is here" and "Moved", and when somebody last said so. */
+/** From here on both buttons need the full width for their label. */
+private const val STACK_BUTTONS_FROM_FONT_SCALE = 1.3f
+
+/** Where NetBox says the device is, "It is here" and "Moved", and when somebody last said so. */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 internal fun LocationCheck(
+    rackName: String?,
+    position: Double?,
+    siteName: String?,
     confirmation: LocationConfirmation?,
     isSaving: Boolean,
     onConfirm: () -> Unit,
     onMoved: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val stacked = LocalDensity.current.fontScale >= STACK_BUTTONS_FROM_FONT_SCALE
     Column(modifier = modifier, verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        placeLabel(rackName, position, siteName)?.let {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Icon(
+                    Icons.Default.Place,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.size(20.dp),
+                )
+                Spacer(Modifier.width(8.dp))
+                Text(it, style = MaterialTheme.typography.titleMedium)
+            }
+        }
         FlowRow(
+            maxItemsInEachRow = if (stacked) 1 else 2,
             horizontalArrangement = Arrangement.spacedBy(8.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp),
             modifier = Modifier.fillMaxWidth(),
@@ -163,5 +185,16 @@ internal fun LocationCheck(
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
+    }
+}
+
+/** "Rack B04, unit 41"; a device outside a rack shows its site. */
+@Composable
+private fun placeLabel(rackName: String?, position: Double?, siteName: String?): String? {
+    val rack = rackName?.takeIf(String::isNotBlank)
+    return when {
+        rack == null -> siteName?.takeIf(String::isNotBlank)
+        position == null -> rack
+        else -> stringResource(R.string.device_place_in_rack, rack, formatRackUnit(position))
     }
 }

@@ -54,6 +54,21 @@ internal fun NetBoxObjectEntity.toDevicePort(): DevicePort? {
     )
 }
 
+/** Ports drawn together. [title] is only set where numbers alone would be ambiguous. */
+internal data class PortGroup(val title: String?, val ports: List<DevicePort>)
+
+/**
+ * One group for a plain device. Two sockets that would both read "1" split the grid by what comes
+ * before the number, "GigabitEthernet1/0/" and "TenGigabitEthernet1/1/".
+ */
+internal fun groupPorts(ports: List<DevicePort>): List<PortGroup> {
+    if (ports.isEmpty()) return emptyList()
+    if (ports.distinctBy { it.shortLabel }.size == ports.size) return listOf(PortGroup(null, ports))
+    return ports
+        .groupBy { it.name.replace(TRAILING_NUMBER, "").trim(' ', '/', '-', '.', ':') }
+        .map { (title, members) -> PortGroup(title.ifEmpty { null }, members) }
+}
+
 /** The device's own sockets. A patch panel has no interfaces, its front ports take their place. */
 internal fun devicePorts(
     interfaces: List<NetBoxObjectEntity>,

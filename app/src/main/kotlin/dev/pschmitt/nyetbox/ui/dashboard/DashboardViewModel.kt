@@ -269,7 +269,7 @@ constructor(
 
     /** What each recent change did, by change id. Read from the cache only. */
     @OptIn(ExperimentalCoroutinesApi::class)
-    val changeSummaries: StateFlow<Map<Int, ChangeSummary>> =
+    val changeSummaries: StateFlow<Map<Int, ChangeLine>> =
         combine(
                 changelog
                     .map { changes -> changes.map { it.id } }
@@ -290,6 +290,7 @@ constructor(
                                 change,
                                 labels,
                                 definitions,
+                                genericObjectRepository::cachedJournalObjectName,
                                 genericObjectRepository::cachedDisplay,
                             )
                             ?.let { put(id, it) }

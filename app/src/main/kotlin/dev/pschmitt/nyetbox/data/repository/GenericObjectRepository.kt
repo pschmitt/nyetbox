@@ -34,6 +34,7 @@ import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.booleanOrNull
 import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.intOrNull
+import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import retrofit2.HttpException
 import timber.log.Timber
@@ -353,6 +354,14 @@ constructor(
     /** The cached name of one object, without decoding anything. */
     suspend fun cachedDisplay(endpointPath: String, id: Int): String? =
         dao.getById(endpointPath, id)?.display
+
+    /** The name of the object a cached journal entry was written for. */
+    suspend fun cachedJournalObjectName(journalEntryId: Int): String? {
+        val cached = dao.getById(JOURNAL_ENTRY_ENDPOINT_PATH, journalEntryId) ?: return null
+        val entry = runCatching { json.parseToJsonElement(cached.json).jsonObject }.getOrNull()
+        val target = entry?.get("assigned_object") as? JsonObject
+        return (target?.get("display") as? JsonPrimitive)?.contentOrNull
+    }
 
     suspend fun cachedCount(endpointPath: String): Int = dao.count(endpointPath)
 

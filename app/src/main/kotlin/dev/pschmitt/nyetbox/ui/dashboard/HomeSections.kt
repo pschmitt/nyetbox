@@ -155,16 +155,18 @@ internal fun WaitingChangesButton(count: Int, onClick: () -> Unit) {
 @Composable
 internal fun ChangeRow(
     change: ObjectChangeEntity,
-    summary: ChangeSummary?,
+    summary: ChangeLine?,
     onClick: () -> Unit,
     onDiffClick: () -> Unit,
 ) {
     HomeListRow(onClick = onClick) {
         Column(Modifier.weight(1f)) {
             Text(
-                change.objectRepr,
+                if (summary is JournalNote)
+                    summary.objectName ?: stringResource(R.string.home_journal_entry)
+                else change.objectRepr,
                 style = MaterialTheme.typography.titleLarge,
-                maxLines = 1,
+                maxLines = 2,
                 overflow = TextOverflow.Ellipsis,
             )
             ChangeSentence(change, summary)
@@ -190,13 +192,19 @@ internal fun ChangeRow(
 
 /** "mara changed status ~~Active~~ Offline"; plain words when the change has no summary. */
 @Composable
-private fun ChangeSentence(change: ObjectChangeEntity, summary: ChangeSummary?) {
+private fun ChangeSentence(change: ObjectChangeEntity, summary: ChangeLine?) {
     val user = change.userDisplay
     val spoken = spokenChange(change, summary)
     val style = MaterialTheme.typography.bodyMedium
     val soft = MaterialTheme.colorScheme.onSurfaceVariant
-    if (summary == null) {
-        Text(spoken, style = style, color = soft)
+    if (summary !is ChangeSummary) {
+        Text(
+            spoken,
+            style = style,
+            color = soft,
+            maxLines = 3,
+            overflow = TextOverflow.Ellipsis,
+        )
         return
     }
     FlowRow(
@@ -259,9 +267,11 @@ private fun ChangeSentence(change: ObjectChangeEntity, summary: ChangeSummary?) 
 }
 
 @Composable
-private fun spokenChange(change: ObjectChangeEntity, summary: ChangeSummary?): String {
+private fun spokenChange(change: ObjectChangeEntity, summary: ChangeLine?): String {
     val user = change.userDisplay
-    if (summary == null) {
+    if (summary is JournalNote)
+        return stringResource(R.string.home_change_noted, user, summary.text)
+    if (summary !is ChangeSummary) {
         return when (change.actionValue) {
             "create" -> stringResource(R.string.home_change_created, user)
             "delete" -> stringResource(R.string.home_change_deleted, user)

@@ -75,17 +75,29 @@ internal fun DevicePortGrid(
                 modifier = Modifier.selectableGroup(),
                 verticalArrangement = Arrangement.spacedBy(6.dp),
             ) {
-                shown.chunked(PORTS_PER_ROW).forEach { row ->
-                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        row.forEach { port ->
-                            PortSquare(
-                                port = port,
-                                selected = port.id == selected.id,
-                                onClick = { selectedId = port.id },
-                                modifier = Modifier.weight(1f),
-                            )
+                groupPorts(shown).forEach { group ->
+                    group.title?.let {
+                        Text(
+                            it,
+                            style = MaterialTheme.typography.labelMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.padding(top = 4.dp, start = 4.dp),
+                        )
+                    }
+                    group.ports.chunked(PORTS_PER_ROW).forEach { row ->
+                        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                            row.forEach { port ->
+                                PortSquare(
+                                    port = port,
+                                    selected = port.id == selected.id,
+                                    onClick = { selectedId = port.id },
+                                    modifier = Modifier.weight(1f),
+                                )
+                            }
+                            repeat(PORTS_PER_ROW - row.size) { Spacer(Modifier.weight(1f)) }
                         }
-                        repeat(PORTS_PER_ROW - row.size) { Spacer(Modifier.weight(1f)) }
                     }
                 }
             }

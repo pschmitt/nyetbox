@@ -9,6 +9,14 @@ import java.time.format.DateTimeFormatter
 import java.time.format.FormatStyle
 import java.util.Locale
 import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.contentOrNull
+
+/** What the home screen says about a change. */
+sealed interface ChangeLine
+
+/** A new journal entry: its own name is only a date, so the object and the text stand in for it. */
+data class JournalNote(val objectName: String?, val text: String) : ChangeLine
 
 /** The one field of a change that tells most about it, ready to show on the home screen. */
 data class ChangeSummary(
@@ -19,7 +27,7 @@ data class ChangeSummary(
     val toOffline: Boolean = false,
     /** How many more fields the same change touched. */
     val otherFields: Int = 0,
-)
+) : ChangeLine
 
 /** Fields people look for first; anything else follows in the order of the diff. */
 private val TELLING_FIELDS =
@@ -47,11 +55,16 @@ internal suspend fun summarizeChange(
     change: JsonObject,
     labels: DiffLabels,
     customFieldDefinitions: List<CustomFieldDefinition> = emptyList(),
+    resolveJournalObject: suspend (journalEntryId: Int) -> String? = { null },
     resolveDisplay: suspend (endpointPath: String, id: Int) -> String?,
-): ChangeSummary? {
-    // A created or deleted object has every field in its diff, which says nothing.
-    val pre = change["prechange_data"] as? JsonObject ?: return null
-    val post = change["postchange_data"] as? JsonObject ?: return null
+): ChangeLine? {
+    journalNote(change, resolveJournalObject)?.let {
+        return it
+    }
+    // A created or deleted object has every field in its diff, which says nothing. NetBox leaves
+    // the missing side null or, depending on the version, an empty object.
+    val pre = change.snapshot("prechange_data") ?: return null
+    val post = change.snapshot("postchange_data") ?: return null
     val rows =
         buildDiffRows(pre, post, labels, customFieldDefinitions).filterNot {
             it.fieldKey in BOOKKEEPING_FIELDS
@@ -70,6 +83,25 @@ internal suspend fun summarizeChange(
     )
 }
 
+private suspend fun journalNote(
+    change: JsonObject,
+    resolveObject: suspend (journalEntryId: Int) -> String?,
+): JournalNote? {
+    if (change.text("changed_object_type") != "extras.journalentry") return null
+    if ((change["action"] as? JsonObject)?.text("value") != "create") return null
+    val text = change.snapshot("postchange_data")?.text("comments")?.singleLine() ?: return null
+    val id = change.text("changed_object_id")?.toIntOrNull()
+    return JournalNote(objectName = id?.let { resolveObject(it) }, text = text)
+}
+
+private fun JsonObject.text(key: String): String? = (this[key] as? JsonPrimitive)?.contentOrNull
+
+private fun String.singleLine(): String? =
+    replace(Regex("\\s+"), " ").trim().takeIf(String::isNotEmpty)
+
+private fun JsonObject.snapshot(key: String): JsonObject? =
+    (this[key] as? JsonObject)?.takeIf { it.isNotEmpty() }
+
 /** "Asset Tag" -> "asset tag", but "IP Address" keeps its acronym. */
 private fun String.inSentence(): String =
     split(' ').joinToString(" ") { word ->
@@ -78,7 +110,7 @@ private fun String.inSentence(): String =
     }
 
 private fun String?.presentable(fieldKey: String?): String? {
-    val text = this?.replace(Regex("\\s+"), " ")?.trim()?.takeIf(String::isNotEmpty) ?: return null
+    val text = this?.singleLine() ?: return null
     return when (fieldKey) {
         // Snapshots hold the choice's value, not its label.
         "status" -> text.replace('_', ' ').replaceFirstChar(Char::uppercase)

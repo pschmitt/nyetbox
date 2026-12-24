@@ -48,7 +48,6 @@ fun ItemDetailScaffold(
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun ItemDetailTopBar(
-    detailAccent: Color,
     onBack: () -> Unit,
     title: @Composable () -> Unit,
     isEditing: Boolean = false,
@@ -60,8 +59,7 @@ fun ItemDetailTopBar(
             TopAppBarDefaults.topAppBarColors(
                 containerColor = Color.Transparent,
                 scrolledContainerColor = Color.Transparent,
-                navigationIconContentColor = detailAccent,
-                actionIconContentColor = detailAccent,
+                actionIconContentColor = MaterialTheme.colorScheme.onSurface,
             ),
         title = title,
         navigationIcon = {

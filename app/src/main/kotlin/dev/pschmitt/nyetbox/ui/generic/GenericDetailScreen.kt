@@ -418,7 +418,6 @@ fun GenericDetailScreen(
         snackbarHostState = snackbarHostState,
         topBar = {
             ItemDetailTopBar(
-                detailAccent = detailAccent,
                 onBack = onBack,
                 isEditing = isEditing,
                 onCancelEditing = viewModel::cancelEditing,

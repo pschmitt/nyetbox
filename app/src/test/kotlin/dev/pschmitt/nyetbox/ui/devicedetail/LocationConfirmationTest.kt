@@ -41,4 +41,10 @@ class LocationConfirmationTest {
         assertEquals("41", formatRackUnit(41.0))
         assertEquals("41.5", formatRackUnit(41.5))
     }
+
+    @Test
+    fun aRackThatIsCalledRackIsNotNamedTwice() {
+        assertEquals("rack B04", rackInSentence("B04"))
+        assertEquals("Rack B04", rackInSentence("Rack B04"))
+    }
 }
