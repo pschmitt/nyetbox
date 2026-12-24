@@ -1,0 +1,15 @@
+{
+  "uniqueId": "font:barlow",
+  "artifactVersion": "1.408",
+  "name": "Barlow and Barlow Semi Condensed",
+  "description": "The typeface used throughout the app.",
+  "website": "https://github.com/jpt/barlow",
+  "developers": [
+    {
+      "name": "The Barlow Project Authors"
+    }
+  ],
+  "licenses": [
+    "OFL-1.1"
+  ]
+}

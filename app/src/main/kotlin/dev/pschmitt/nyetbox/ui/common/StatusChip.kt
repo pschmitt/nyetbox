@@ -26,6 +26,8 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import dev.pschmitt.nyetbox.ui.theme.OfflineOrange
+import dev.pschmitt.nyetbox.ui.theme.OnOfflineOrange
 
 @Composable
 fun StatusChip(label: String?, value: String?, highlightQuery: String = "") {
@@ -37,7 +39,7 @@ fun StatusChip(label: String?, value: String?, highlightQuery: String = "") {
         when (value?.lowercase()) {
             "active" -> scheme.primaryContainer to scheme.onPrimaryContainer
             "inventory" -> scheme.tertiaryContainer to scheme.onTertiaryContainer
-            "offline",
+            "offline" -> OfflineOrange to OnOfflineOrange
             "decommissioning",
             "failed" -> scheme.errorContainer to scheme.onErrorContainer
             else -> scheme.secondaryContainer to scheme.onSecondaryContainer

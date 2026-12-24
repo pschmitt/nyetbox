@@ -149,6 +149,9 @@ android {
 // regenerate on a machine that may have no connected device at all.
 baselineProfile { automaticGenerationDuringBuild = false }
 
+// Adds what Gradle cannot see (the bundled fonts) to Settings > About > Libraries.
+aboutLibraries { collect { configPath = rootProject.file("config") } }
+
 dependencies {
     implementation(libs.sentry.android)
     implementation(libs.androidx.activity)

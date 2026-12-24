@@ -57,9 +57,9 @@ internal fun journalKindPresentation(kind: String): JournalKindPresentation {
                 }
             "warning" ->
                 if (darkTheme) {
-                    Color(0xFFFFB86B) to Color(0xFF4A2800)
+                    Color(0xFFF2D35C) to Color(0xFF3B3000)
                 } else {
-                    Color(0xFFB45309) to Color(0xFFFFE4C1)
+                    Color(0xFF6F5B00) to Color(0xFFFFF0A8)
                 }
             "danger" ->
                 if (darkTheme) {

@@ -19,7 +19,7 @@ private val DOCUMENT_TYPE_COLORS =
         DocumentTypeBadgeColors(container = Color(0xFF1565C0), content = Color.White),
         DocumentTypeBadgeColors(container = Color(0xFF6A1B9A), content = Color.White),
         DocumentTypeBadgeColors(container = Color(0xFF2E7D32), content = Color.White),
-        DocumentTypeBadgeColors(container = Color(0xFFEF6C00), content = Color.White),
+        DocumentTypeBadgeColors(container = Color(0xFF6D4C41), content = Color.White),
         DocumentTypeBadgeColors(container = Color(0xFF00838F), content = Color.White),
         DocumentTypeBadgeColors(container = Color(0xFFC62828), content = Color.White),
     )

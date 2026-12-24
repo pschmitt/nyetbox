@@ -72,7 +72,7 @@ private val RACK_DEVICE_PALETTE =
     listOf(
         Color(0xFFDDEBFF),
         Color(0xFFE3F4E7),
-        Color(0xFFFFE5D0),
+        Color(0xFFEFE7DD),
         Color(0xFFEDE0FF),
         Color(0xFFFFF0B3),
         Color(0xFFD9F4F0),

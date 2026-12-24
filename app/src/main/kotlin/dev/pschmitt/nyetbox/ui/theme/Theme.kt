@@ -43,8 +43,32 @@ fun NyetboxTheme(
             else -> customLightColors(accent)
         }
 
-    MaterialTheme(colorScheme = colorScheme, typography = NetBoxTypography, content = content)
+    MaterialTheme(
+        colorScheme = colorScheme.withRaisedCards(darkTheme),
+        shapes = NetBoxShapes,
+        typography = NetBoxTypography,
+        content = content,
+    )
 }
+
+/**
+ * Cards stand out from the page by being lighter than it, in light and dark mode alike. Material's
+ * dark schemes already work that way; in the light ones the page takes the container tone and the
+ * cards the lightest surface tone. Only roles of the same scheme are swapped, so the result still
+ * follows the phone's colours.
+ */
+internal fun ColorScheme.withRaisedCards(darkTheme: Boolean): ColorScheme =
+    if (darkTheme) {
+        this
+    } else {
+        copy(
+            background = surfaceContainerHigh,
+            surface = surfaceContainerHigh,
+            surfaceContainerLow = surfaceBright,
+            surfaceContainer = surfaceBright,
+            surfaceContainerHigh = surfaceContainer,
+        )
+    }
 
 private fun customLightColors(accent: ThemeAccent): ColorScheme =
     when (accent) {

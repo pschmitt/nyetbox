@@ -27,7 +27,7 @@ class DetailAccentTest {
         val withSystem =
             visualColorForEndpointPath("api/dcim/racks/", override = ThemeAccent.System)
         assertEquals(withSystem, withNull)
-        assertEquals(Color(0xFFEF6C00), withNull)
+        assertEquals(Color(0xFF6D4C41), withNull)
     }
 
     @Test
@@ -48,7 +48,7 @@ class DetailAccentTest {
             visualColorForEndpointPath("api/x/", override = ThemeAccent.Purple),
         )
         assertEquals(
-            Color(0xFFEF6C00),
+            Color(0xFF6D4C41),
             visualColorForEndpointPath("api/x/", override = ThemeAccent.Orange),
         )
         assertEquals(

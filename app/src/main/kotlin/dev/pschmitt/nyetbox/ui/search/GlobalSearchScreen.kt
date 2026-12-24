@@ -85,6 +85,9 @@ import dev.pschmitt.nyetbox.ui.common.SearchQueryVisualTransformation
 import dev.pschmitt.nyetbox.ui.common.visualColorForEndpointPath
 import dev.pschmitt.nyetbox.ui.directory.AppIcons
 import dev.pschmitt.nyetbox.ui.navigation.Route
+import dev.pschmitt.nyetbox.ui.theme.OfflineOrange
+import dev.pschmitt.nyetbox.ui.theme.OnOfflineOrange
+import dev.pschmitt.nyetbox.ui.theme.isOfflineStatus
 
 /**
  * Cross-model search (NBC-13) - reachable from a search icon on the Devices/generic list top bars,
@@ -710,7 +713,7 @@ private fun SearchStatusBadge(label: String, value: String) {
         when (value.lowercase()) {
             "active" -> MaterialTheme.colorScheme.primaryContainer
             "inventory" -> if (isSystemInDarkTheme()) Color(0xFF7A1E52) else Color(0xFFFFC7E2)
-            "offline",
+            "offline" -> OfflineOrange
             "decommissioning",
             "failed" -> MaterialTheme.colorScheme.errorContainer
             else -> MaterialTheme.colorScheme.secondaryContainer
@@ -719,7 +722,8 @@ private fun SearchStatusBadge(label: String, value: String) {
         label = label,
         icon = searchStatusIcon(value),
         containerColor = containerColor,
-        contentColor = MaterialTheme.colorScheme.onSurface,
+        contentColor =
+            if (isOfflineStatus(value)) OnOfflineOrange else MaterialTheme.colorScheme.onSurface,
     )
 }
 

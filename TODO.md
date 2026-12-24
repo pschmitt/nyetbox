@@ -47,6 +47,17 @@ Status: done, 2026-12-24 - unit tests and lint on a remote worker, the server sw
 
 Status: done, 2026-12-24 - unit tests and lint on a remote worker, the restart and recovery against real databases in an emulator (`FirstRunDatabaseTest`).
 
+## NBC-509: Redesign - theme and navigation
+
+- [x] Barlow and Barlow Semi Condensed as the app's typeface, listed under About > Libraries.
+- [x] Rounder shapes for every Material component, cards lighter than the page in light and dark mode.
+- [x] Colours follow the phone (Material You); section cards no longer get a tint from their title.
+- [x] Fixed colours only where they carry a meaning: orange is "offline" and nothing else, label tape
+      colours tell the object type.
+- [x] Rounded bottom bar with a filled selected item; the configurable slots and the tablet rail stay.
+
+Status: done, 2026-12-24 - branch `redesign`.
+
 ## NBC-508: two sync switches instead of eight
 
 - [x] Sync settings are now "Use mobile data" and "Keep photos and files on this phone". Offline mode (settings, sidebar, gestures), Wi-Fi only, roaming, sync on launch, concurrency, charging and the interval are gone. Fixed instead: every 6 hours, 3 requests at once, on every launch, regardless of charging, never while roaming.
