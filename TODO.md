@@ -3,6 +3,14 @@
 Running backlog/changelog for Nyetbox. One `## NBC-N:` entry per feature or fix,
 numbered sequentially (never reuse or renumber an id). See `AGENTS.md` for the full convention.
 
+## NBC-517: unsent changes stay within reach of their server
+
+- [x] Restoring a backup keeps a server that is not in it if it still has unsent changes, with its token and cache.
+- [x] Connecting to an address (setup code, by hand, backup, server settings) and every app start look through all cache files no saved server uses, not only `nyetbox.db`. Unsent changes move to the saved server whose address all of them carry. If that is not certain, or if the file is from a newer app version, it stays as it is.
+- [x] Removing a server names the number of unsent changes that are lost with it. The warning for a new server address counts those of the edited server, not of the active one.
+
+Status: done, 2026-12-24 - unit tests and lint on a remote worker, each case against real databases in an emulator (`FirstRunDatabaseTest`).
+
 ## NBC-516: a restored backup never takes over another server's unsent changes
 
 - [x] A profile whose id or cache already stands for another address on this phone gets a new id and a cache of its own. This also holds after logging out, when only the old cache file is left.

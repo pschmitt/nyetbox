@@ -21,7 +21,6 @@ import dev.pschmitt.nyetbox.data.repository.GestureTarget
 import dev.pschmitt.nyetbox.data.repository.NavBarItem
 import dev.pschmitt.nyetbox.data.repository.NetBoxCredentials
 import dev.pschmitt.nyetbox.data.repository.NetBoxUserIdentity
-import dev.pschmitt.nyetbox.data.repository.PendingEditRepository
 import dev.pschmitt.nyetbox.data.repository.PrintSettings
 import dev.pschmitt.nyetbox.data.repository.ScannerLens
 import dev.pschmitt.nyetbox.data.repository.ScannerRearLens
@@ -42,7 +41,6 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.drop
-import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
@@ -76,7 +74,6 @@ constructor(
     private val cacheDatabaseManager: CacheDatabaseManager,
     private val fileDownloadRepository: FileDownloadRepository,
     private val widgetUpdater: WidgetUpdater,
-    private val pendingEditRepository: PendingEditRepository,
 ) : ViewModel() {
 
     private val _isLoadingCurrentUser = MutableStateFlow(false)
@@ -202,12 +199,15 @@ constructor(
         viewModelScope.launch {
             cacheDatabaseManager.switchTo(profile) { settingsRepository.switchServer(profile.id) }
             if (settingsRepository.offlineMode.value) {
+                cacheDatabaseManager.recoverStrandedWrites()
                 refreshCacheCounts()
                 return@launch
             }
             lookupCurrentUser(profile.credentials)
                 .onSuccess {
                     settingsRepository.setCurrentUser(it)
+                    // Not before: a server that does not answer is removed with its cache below.
+                    cacheDatabaseManager.recoverStrandedWrites()
                     syncScheduler.syncNow()
                 }
                 .onFailure {
@@ -238,9 +238,11 @@ constructor(
         return previous != null && serverHostChanged(previous.baseUrl, baseUrl)
     }
 
-    /** How many local changes a cache wipe would discard (shown in the edit dialog). */
-    suspend fun queuedMutationCount(): Int =
-        pendingEditRepository.observeQueuedMutationCount().first()
+    /** How many unsent changes of server [id] are lost with its cache (shown in the dialogs). */
+    suspend fun unsentChangeCount(id: String): Int =
+        settingsRepository.serverProfiles.value
+            .firstOrNull { it.id == id }
+            ?.let { cacheDatabaseManager.unsentChangeCount(it) } ?: 0
 
     /** A blank [token] means "untouched": the stored token is kept (NBC-496). */
     fun updateServer(id: String, baseUrl: String, token: String, displayName: String?) {
@@ -298,6 +300,7 @@ constructor(
     private suspend fun wipeCache(profile: ServerProfile, isActive: Boolean) {
         cacheDatabaseManager.reset(profile)
         fileDownloadRepository.deletePersistentCache(profile)
+        cacheDatabaseManager.recoverStrandedWrites()
         if (isActive) settingsRepository.resetSyncState()
         if (isActive) refreshCacheCounts()
     }

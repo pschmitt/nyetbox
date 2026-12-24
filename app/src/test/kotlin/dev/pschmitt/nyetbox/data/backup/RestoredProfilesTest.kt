@@ -16,9 +16,10 @@ class RestoredProfilesTest {
         local: List<ServerProfile>,
         active: String? = backup.first().id,
         holdsOtherServer: Boolean = false,
+        unsent: Set<String> = emptySet(),
     ) =
         SettingsBackupSettings(serverProfiles = backup, activeServerId = active)
-            .withProfilesForThisPhone(local) { holdsOtherServer }
+            .withProfilesForThisPhone(local, { holdsOtherServer }) { it.id in unsent }
 
     @Test
     fun `the same id for another address becomes a separate profile`() = runTest {
@@ -74,6 +75,43 @@ class RestoredProfilesTest {
         assertNotEquals(
             "legacy",
             restore(backup, emptyList(), holdsOtherServer = true).serverProfiles.single().id,
+        )
+    }
+
+    @Test
+    fun `a server that is not in the backup only stays with unsent changes`() = runTest {
+        val backup = listOf(profile("new", "c"))
+        val a = profile("a", "a", "local")
+        val b = profile("b", "b", "local")
+
+        val restored = restore(backup, listOf(a, b), unsent = setOf("a"))
+
+        assertEquals(backup + a, restored.serverProfiles)
+        assertEquals("new", restored.activeServerId)
+        assertEquals(backup, restore(backup, listOf(a, b)).serverProfiles)
+    }
+
+    @Test
+    fun `a kept server never shares its id or cache with a restored one`() = runTest {
+        val local = profile("legacy", "a", "local")
+
+        val restored =
+            restore(listOf(profile("legacy", "b")), listOf(local), unsent = setOf("legacy"))
+
+        assertEquals(2, restored.serverProfiles.size)
+        assertEquals(local, restored.serverProfiles.last())
+        assertEquals(2, restored.serverProfiles.map { it.id }.toSet().size)
+        assertEquals(2, restored.serverProfiles.map { it.cacheDatabaseName }.toSet().size)
+    }
+
+    @Test
+    fun `a server in the backup is not listed twice`() = runTest {
+        val backup = listOf(profile("legacy", "a"))
+        val local = listOf(profile("here", "a", "local"))
+
+        assertEquals(
+            listOf("here"),
+            restore(backup, local, unsent = setOf("here")).serverProfiles.map { it.id },
         )
     }
 }

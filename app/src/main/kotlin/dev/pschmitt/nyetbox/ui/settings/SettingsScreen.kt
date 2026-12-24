@@ -467,7 +467,7 @@ fun SettingsCategoryScreen(
             onRemove = { id -> viewModel.removeServer(id) { onLoggedOut() } },
             onDismiss = { showEditServerDialog = false },
             updateWipesCache = viewModel::updateWipesCache,
-            queuedMutationCount = viewModel::queuedMutationCount,
+            unsentChangeCount = viewModel::unsentChangeCount,
             tokenFor = viewModel.settingsRepository::tokenFor,
         )
     }

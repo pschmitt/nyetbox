@@ -302,11 +302,14 @@ constructor(
         val envelope = read(uri, password)
         settingsRepository.restoreBackupSettings(
             envelope.settings.withProfilesForThisPhone(
-                local = settingsRepository.serverProfiles.value,
+                // With tokens: a server that is kept has to be able to send its changes.
+                local = settingsRepository.serverProfilesWithTokens(),
                 holdsOtherServer = cacheDatabaseManager::holdsOtherServer,
+                hasUnsentChanges = { cacheDatabaseManager.unsentChangeCount(it) > 0 },
             )
         )
         cacheDatabaseManager.switchToActiveServer()
+        cacheDatabaseManager.recoverStrandedWrites()
         return envelope
     }
 

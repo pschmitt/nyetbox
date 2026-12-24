@@ -722,6 +722,10 @@
     <string name="generic_netbox_did_not_provide_form">NetBox did not provide form metadata; using the core fields</string>
     <string name="onboarding_netbox_did_not_respond_in">NetBox did not respond in time. Check the URL and network connection, then retry.</string>
     <string name="onboarding_netbox_rejected_this_api_token">NetBox rejected this API token. Check that it is still valid and try again.</string>
+    <plurals name="settings_remove_server_unsent">
+        <item quantity="one">%1$d change has not been sent to NetBox yet and will be lost.</item>
+        <item quantity="other">%1$d changes have not been sent to NetBox yet and will be lost.</item>
+    </plurals>
     <!-- server host change warning -->
     <string name="settings_server_host_change_warning">Changing the server host clears this server\'s cached data</string>
     <string name="settings_change_server_host_title">Change server host?</string>

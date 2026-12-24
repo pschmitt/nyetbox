@@ -1,6 +1,7 @@
 package dev.pschmitt.nyetbox.data.db
 
 import android.content.Context
+import android.database.sqlite.SQLiteDatabase
 import androidx.room.Room
 import dagger.hilt.android.qualifiers.ApplicationContext
 import dev.pschmitt.nyetbox.data.api.ServerPin
@@ -8,6 +9,7 @@ import dev.pschmitt.nyetbox.data.repository.ServerProfile
 import dev.pschmitt.nyetbox.data.repository.SettingsRepository
 import javax.inject.Inject
 import javax.inject.Singleton
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -15,6 +17,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
+import timber.log.Timber
 
 /** Owns one Room file per saved server and exposes the currently selected database. */
 @Singleton
@@ -99,30 +102,52 @@ constructor(
     }
 
     /**
-     * Moves changes that a first run before NBC-511 left in the unconfigured database to the
-     * profile they belong to, and returns how many. The file is left alone if a profile uses it as
-     * its own or if the owner is unclear, see [strandedWritesOwner].
+     * Moves unsent changes out of cache files no saved server uses any more to the server they
+     * belong to, and returns how many. Such files are left by a first run before NBC-511, by
+     * logging out and by restoring a backup (NBC-517). Needed at start and after connecting to an
+     * address in any way. If the owner is unclear, see [strandedWritesOwner], the file stays as it
+     * is.
      */
     suspend fun recoverStrandedWrites(): Int = operationMutex.withLock {
         withContext(Dispatchers.IO) {
             val profiles = settingsRepository.serverProfiles.value
-            if (
-                profiles.isEmpty() ||
-                    profiles.any { it.cacheDatabaseName == UNCONFIGURED_DATABASE } ||
-                    unconfiguredKey in databases ||
-                    !context.getDatabasePath(UNCONFIGURED_DATABASE).exists()
-            ) {
-                return@withContext 0
-            }
-            val source = buildDatabase(UNCONFIGURED_DATABASE)
-            try {
-                val owner = strandedWritesOwner(source, profiles) ?: return@withContext 0
-                moveStrandedWrites(source, openDatabase(owner))
-            } finally {
-                source.close()
-            }
+            if (profiles.isEmpty()) return@withContext 0
+            val used = profiles.map { it.cacheDatabaseName }.toSet()
+            context
+                .databaseList()
+                .filter { it.startsWith("nyetbox") && it.endsWith(".db") && it !in used }
+                .sumOf { recoverFrom(it, profiles) }
         }
     }
+
+    /** One unreadable file must not keep the others from being recovered. */
+    private suspend fun recoverFrom(name: String, profiles: List<ServerProfile>): Int =
+        try {
+            val open = openByFile(name)
+            if (open === _activeDatabase.value || (open == null && isFromNewerVersion(name))) 0
+            else
+                withCache(name) { source ->
+                    strandedWritesOwner(source, profiles)?.let {
+                        moveStrandedWrites(source, openDatabase(it))
+                    }
+                } ?: 0
+        } catch (error: CancellationException) {
+            throw error
+        } catch (error: Exception) {
+            Timber.w(error, "Couldn't look for unsent changes in an old cache")
+            0
+        }
+
+    /** Opening such a file would empty it, see [buildDatabase]. */
+    private fun isFromNewerVersion(name: String): Boolean =
+        SQLiteDatabase.openDatabase(
+                context.getDatabasePath(name).path,
+                null,
+                SQLiteDatabase.OPEN_READWRITE,
+                // The default one deletes a damaged file.
+                {},
+            )
+            .use { it.version > MIGRATIONS.last().endVersion }
 
     /**
      * Whether the cache file named in [profile] has data of another address in it. Logging out
@@ -130,23 +155,31 @@ constructor(
      */
     suspend fun holdsOtherServer(profile: ServerProfile): Boolean = operationMutex.withLock {
         withContext(Dispatchers.IO) {
-            val open =
-                databases[profile.id]
-                    ?: databases[unconfiguredKey].takeIf {
-                        profile.cacheDatabaseName == UNCONFIGURED_DATABASE
-                    }
-            when {
-                open != null -> open.holdsOtherServer(profile.baseUrl)
-                !context.getDatabasePath(profile.cacheDatabaseName).exists() -> false
-                else -> {
-                    val left = buildDatabase(profile.cacheDatabaseName)
-                    try {
-                        left.holdsOtherServer(profile.baseUrl)
-                    } finally {
-                        left.close()
-                    }
-                }
-            }
+            withCache(profile.cacheDatabaseName) { it.holdsOtherServer(profile.baseUrl) } ?: false
+        }
+    }
+
+    /** How many changes made for [profile] NetBox does not have yet, active server or not. */
+    suspend fun unsentChangeCount(profile: ServerProfile): Int = operationMutex.withLock {
+        withContext(Dispatchers.IO) {
+            withCache(profile.cacheDatabaseName) { it.unsentWrites().size } ?: 0
+        }
+    }
+
+    private fun openByFile(name: String): AppDatabase? =
+        databases.values.firstOrNull { it.openHelper.databaseName == name }
+
+    /** Runs [block] on the cache file [name], or returns `null` if there is no such file. */
+    private suspend fun <T> withCache(name: String, block: suspend (AppDatabase) -> T): T? {
+        openByFile(name)?.let {
+            return block(it)
+        }
+        if (!context.getDatabasePath(name).exists()) return null
+        val database = buildDatabase(name)
+        return try {
+            block(database)
+        } finally {
+            database.close()
         }
     }
 

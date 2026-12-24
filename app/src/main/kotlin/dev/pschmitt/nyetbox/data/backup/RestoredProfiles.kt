@@ -11,10 +11,14 @@ import dev.pschmitt.nyetbox.data.repository.isSameServerAddress
  *
  * A server this phone already has keeps the cache it has here, whatever its id in the backup.
  * [holdsOtherServer] looks into a cache left behind by a profile that no longer exists.
+ *
+ * A server of this phone that is not in the backup stays in the list if it [hasUnsentChanges]:
+ * without its profile they could not be sent any more (NBC-517).
  */
 internal suspend fun SettingsBackupSettings.withProfilesForThisPhone(
     local: List<ServerProfile>,
     holdsOtherServer: suspend (ServerProfile) -> Boolean,
+    hasUnsentChanges: suspend (ServerProfile) -> Boolean,
 ): SettingsBackupSettings {
     val profiles = serverProfiles.distinctBy { it.id }
     val backupIds = profiles.map { it.id }.toSet()
@@ -41,8 +45,9 @@ internal suspend fun SettingsBackupSettings.withProfilesForThisPhone(
                 else -> profile
             }
     }
+    val kept = local.filter { it.id !in adopted && hasUnsentChanges(it) }
     return copy(
-        serverProfiles = restored.values.toList(),
+        serverProfiles = restored.values + kept,
         activeServerId = activeServerId?.let { restored[it]?.id },
     )
 }

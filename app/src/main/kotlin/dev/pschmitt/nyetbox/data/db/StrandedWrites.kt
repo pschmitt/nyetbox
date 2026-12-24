@@ -10,7 +10,9 @@ import kotlinx.serialization.json.contentOrNull
 /*
  * Until NBC-511 the first process after a login kept using the database of the unconfigured app,
  * and every later start opened the profile's own one. Changes queued in that first run stayed
- * behind in a file no profile owns. The functions here find their owner and move them over.
+ * behind in a file no profile owns. Restoring a backup without the server they were made for, or
+ * logging out, leaves such files as well (NBC-517). The functions here find their owner and move
+ * them over.
  */
 
 /**
@@ -85,7 +87,7 @@ internal suspend fun CacheDaos.holdsOtherServer(baseUrl: String): Boolean {
 private fun PendingEditEntity.addresses(): List<String> =
     listOfNotNull(baseJson, localJson, serverJson).mapNotNull(::objectAddress)
 
-private suspend fun CacheDaos.unsentWrites(): List<PendingEditEntity> =
+internal suspend fun CacheDaos.unsentWrites(): List<PendingEditEntity> =
     (pendingEditDao().getQueuedAndRejected() + pendingEditDao().observeConflicts().first())
         .sortedBy { it.createdAt }
 

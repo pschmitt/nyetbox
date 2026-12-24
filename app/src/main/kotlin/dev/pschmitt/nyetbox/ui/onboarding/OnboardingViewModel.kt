@@ -118,6 +118,7 @@ constructor(
         // Database and credentials change together, and before anything is cached or queued: this
         // run has to use the same database as every later one (NBC-511).
         cacheDatabaseManager.switchTo(profile) { settingsRepository.switchServer(profile.id) }
+        cacheDatabaseManager.recoverStrandedWrites()
         if (leavesServer) syncScheduler.schedulePeriodic()
     }
 

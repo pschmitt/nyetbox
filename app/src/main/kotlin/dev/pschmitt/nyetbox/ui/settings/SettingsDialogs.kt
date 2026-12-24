@@ -172,7 +172,7 @@ internal fun ServerProfilesDialog(
     onRemove: (String) -> Unit,
     onDismiss: () -> Unit,
     updateWipesCache: (String, String) -> Boolean = { _, _ -> false },
-    queuedMutationCount: suspend () -> Int = { 0 },
+    unsentChangeCount: suspend (String) -> Int = { 0 },
     // Awaits the Keystore decryption of a profile's token (NBC-496); never a blank placeholder.
     tokenFor: suspend (String) -> String = { id ->
         profiles.firstOrNull { it.id == id }?.token.orEmpty()
@@ -201,7 +201,8 @@ internal fun ServerProfilesDialog(
         tokenLoading = false
     }
     LaunchedEffect(wipesCache) {
-        unsyncedChangeCount = if (wipesCache) queuedMutationCount() else 0
+        val id = editingProfile?.id
+        unsyncedChangeCount = if (wipesCache && id != null) unsentChangeCount(id) else 0
     }
 
     AlertDialog(
@@ -435,12 +436,30 @@ internal fun ServerProfilesDialog(
     }
 
     pendingRemoval?.let { profile ->
+        // Unknown until counted: removing must not be possible before the warning can show.
+        var unsent by remember(profile.id) { mutableStateOf<Int?>(null) }
+        LaunchedEffect(profile.id) { unsent = unsentChangeCount(profile.id) }
         AlertDialog(
             onDismissRequest = { pendingRemoval = null },
             icon = { Icon(Icons.Default.DeleteOutline, contentDescription = null) },
             title = { Text(stringResource(R.string.settings_remove_3, profile.displayName)) },
             text = {
-                Text(stringResource(R.string.settings_this_removes_the_saved_connection))
+                Column {
+                    Text(stringResource(R.string.settings_this_removes_the_saved_connection))
+                    unsent
+                        ?.takeIf { it > 0 }
+                        ?.let { count ->
+                            Spacer(Modifier.height(12.dp))
+                            Text(
+                                pluralStringResource(
+                                    R.plurals.settings_remove_server_unsent,
+                                    count,
+                                    count,
+                                ),
+                                color = MaterialTheme.colorScheme.error,
+                            )
+                        }
+                }
             },
             confirmButton = {
                 TextButton(
@@ -448,6 +467,7 @@ internal fun ServerProfilesDialog(
                         onRemove(profile.id)
                         pendingRemoval = null
                     },
+                    enabled = unsent != null,
                     colors =
                         ButtonDefaults.textButtonColors(
                             contentColor = MaterialTheme.colorScheme.error

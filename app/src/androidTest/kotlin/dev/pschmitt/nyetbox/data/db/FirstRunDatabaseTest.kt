@@ -1,11 +1,14 @@
 package dev.pschmitt.nyetbox.data.db
 
 import android.content.Context
+import android.database.sqlite.SQLiteDatabase
 import android.net.Uri
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.work.WorkManager
 import dev.pschmitt.nyetbox.data.api.GenericNetBoxApi
+import dev.pschmitt.nyetbox.data.backup.SettingsBackupCrypto
+import dev.pschmitt.nyetbox.data.backup.SettingsBackupEnvelope
 import dev.pschmitt.nyetbox.data.backup.SettingsBackupManager
 import dev.pschmitt.nyetbox.data.backup.SettingsBackupSettings
 import dev.pschmitt.nyetbox.data.repository.ServerProfile
@@ -20,6 +23,7 @@ import java.lang.reflect.Proxy
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
+import kotlinx.serialization.json.Json
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotEquals
@@ -33,7 +37,8 @@ import org.junit.runner.RunWith
 /**
  * NBC-511: the first run after a login uses the same database as every later one. NBC-513: a login
  * while connected (a scanned setup code) leaves the current server alone. NBC-516: so does a backup
- * whose profile has the same id but another address.
+ * whose profile has the same id but another address. NBC-517: unsent changes stay within reach when
+ * their server is not in a restored backup, or is connected again later.
  */
 @RunWith(AndroidJUnit4::class)
 class FirstRunDatabaseTest {
@@ -112,6 +117,7 @@ class FirstRunDatabaseTest {
     }
 
     private val otherUrl = "https://second.invalid"
+    private val thirdUrl = "https://third.invalid"
 
     /** Connected to [baseUrl] with one unsent change. */
     private suspend fun connected() =
@@ -277,16 +283,197 @@ class FirstRunDatabaseTest {
             assertNull(process.outbox.get(devices, 1))
             assertEquals(restored.id, process.manager.capture().server?.serverId)
 
-            // The change is neither sent nor lost: it returns with its own server.
+            // The change is neither sent nor lost: its own server is still in the list.
             val next = Process()
             assertNull(next.outbox.get(devices, 1))
-            assertEquals(0, next.manager.recoverStrandedWrites())
-            next.onboarding().run {
-                connect(baseUrl, "token")
-                awaitSuccess()
-            }
-            assertEquals(1, next.manager.recoverStrandedWrites())
+            val kept = next.settings.serverProfiles.value.single { it.baseUrl == baseUrl }
+            next.manager.switchTo(kept) { next.settings.switchServer(kept.id) }
             assertEquals(edit(), next.outbox.get(devices, 1))
+        }
+    }
+
+    /** Server A with one unsent change, server B without any, and a restore of A's id for C. */
+    @Test
+    fun aRestoreKeepsAServerWithUnsentChanges() = runBlocking {
+        val process = connected()
+        val a = process.settings.serverProfilesWithTokens().single()
+        process.settings.addServer(otherUrl, "other-token")
+
+        process.restore(a.copy(baseUrl = thirdUrl, token = "third-token"))
+
+        val servers = process.settings.serverProfilesWithTokens()
+        assertEquals(listOf(thirdUrl, baseUrl), servers.map { it.baseUrl })
+        assertEquals(a, servers.last())
+        assertEquals(thirdUrl, process.settings.activeServer.value?.baseUrl)
+        assertNull(process.outbox.get(devices, 1))
+
+        // The setup code of A leads back to the change, without a second profile.
+        val next = Process()
+        next.connectTo(baseUrl)
+        assertEquals(a.id, next.settings.activeServer.value?.id)
+        assertEquals(2, next.settings.serverProfiles.value.size)
+        assertEquals(edit(), next.outbox.get(devices, 1))
+    }
+
+    /** What a restore did before NBC-517: A is gone from the list, its cache file is not. */
+    private suspend fun droppedByARestore(vararg rows: PendingEditEntity = arrayOf(edit())) {
+        val old = connected()
+        old.outbox.clear()
+        rows.forEach { old.outbox.upsert(it) }
+        old.settings.restoreBackupSettings(
+            SettingsBackupSettings(
+                serverProfiles =
+                    listOf(ServerProfile("c", "C", thirdUrl, "token", "nyetbox-c.db", "c"))
+            )
+        )
+        old.manager.switchToActiveServer()
+    }
+
+    @Test
+    fun connectingToADroppedServerBringsItsUnsentChangesBackOnce() = runBlocking {
+        droppedByARestore()
+
+        val next = Process()
+        assertEquals(0, next.manager.recoverStrandedWrites())
+        next.connectTo(otherUrl)
+        assertNull(next.outbox.get(devices, 1))
+        next.connectTo(baseUrl)
+        assertEquals(edit(), next.outbox.get(devices, 1))
+
+        // Sent: it must not come back.
+        next.outbox.delete(devices, 1)
+        next.connectTo(baseUrl)
+        assertEquals(0, Process().manager.recoverStrandedWrites())
+        assertNull(next.outbox.get(devices, 1))
+    }
+
+    @Test
+    fun aServerConnectedAgainBeforeTheUpdateGetsItsChangesAtTheNextStart() = runBlocking {
+        droppedByARestore()
+        val old = Process()
+        val again = old.settings.addServer(baseUrl, "token")
+        old.manager.switchTo(again) { old.settings.switchServer(again.id) }
+        assertNull(old.outbox.get(devices, 1))
+
+        val next = Process()
+        assertEquals(1, next.manager.recoverStrandedWrites())
+        assertEquals(edit(), next.outbox.get(devices, 1))
+    }
+
+    @Test
+    fun aRestoreOfADroppedServerBringsItsUnsentChangesBack() = runBlocking {
+        droppedByARestore()
+        val next = Process()
+
+        next.restore(ServerProfile("a2", "A", baseUrl, "token", "nyetbox-a2.db", "a2"))
+
+        assertEquals("a2", next.settings.activeServer.value?.id)
+        assertEquals(edit(), next.outbox.get(devices, 1))
+    }
+
+    @Test
+    fun loggingOutAndConnectingAgainKeepsUnsentChanges() = runBlocking {
+        val process = connected()
+        process.settings.clear()
+
+        // In the same process and, for the second time, in a new one.
+        process.connectTo(baseUrl)
+        assertEquals(edit(), process.outbox.get(devices, 1))
+        process.settings.clear()
+        val next = Process()
+        next.connectTo(baseUrl)
+        assertEquals(edit(), next.outbox.get(devices, 1))
+    }
+
+    @Test
+    fun changesWithoutOneCertainServerStayInTheirFile() = runBlocking {
+        // One change of A and one of B in a single file.
+        droppedByARestore(edit(), edit(otherUrl).copy(id = 2))
+        val file = context.databaseList().single { it.endsWith(".db") && it.length > 20 }
+        val next = Process()
+        next.connectTo(baseUrl)
+        next.connectTo(otherUrl)
+        assertEquals(0, next.manager.recoverStrandedWrites())
+        assertNull(next.outbox.get(devices, 2))
+        assertEquals(2, next.unsentIn(file))
+    }
+
+    @Test
+    fun anotherPortIsAnotherServer() = runBlocking {
+        val first = "http://localhost:8000"
+        droppedByARestore(edit(first))
+        val next = Process()
+        next.connectTo("http://localhost:8001")
+        assertNull(next.outbox.get(devices, 1))
+        next.connectTo(first)
+        assertEquals(edit(first), next.outbox.get(devices, 1))
+    }
+
+    @Test
+    fun aFileOfANewerAppVersionIsNotTouched() = runBlocking {
+        droppedByARestore()
+        val file = context.databaseList().single { it.endsWith(".db") && it.length > 20 }
+        fun raw() =
+            SQLiteDatabase.openDatabase(
+                context.getDatabasePath(file).path,
+                null,
+                SQLiteDatabase.OPEN_READWRITE,
+            )
+        raw().use { it.version = 999 }
+
+        Process().connectTo(baseUrl)
+
+        raw().use { db ->
+            assertEquals(999, db.version)
+            db.rawQuery("SELECT COUNT(*) FROM pending_edits", null).use {
+                it.moveToFirst()
+                assertEquals(1, it.getInt(0))
+            }
+        }
+    }
+
+    @Test
+    fun unsentChangesAreCountedForEveryServer() = runBlocking {
+        val process = connected()
+        val a = process.settings.activeServer.value!!
+        process.connectTo(otherUrl)
+        val b = process.settings.activeServer.value!!
+
+        // From the open database, and from the file alone after a restart.
+        listOf(process, Process()).forEach {
+            assertEquals(1, it.manager.unsentChangeCount(a))
+            assertEquals(0, it.manager.unsentChangeCount(b))
+        }
+    }
+
+    private suspend fun Process.unsentIn(file: String): Int =
+        manager.unsentChangeCount(ServerProfile("file", "", "", "", file))
+
+    private suspend fun Process.connectTo(address: String) =
+        onboarding().run {
+            connect(address, "token")
+            awaitSuccess()
+        }
+
+    /** Restores a backup that contains only [profile]. */
+    private suspend fun Process.restore(profile: ServerProfile) {
+        val file = File(context.cacheDir, "single-server-backup")
+        try {
+            val envelope =
+                backups
+                    .buildEnvelope()
+                    .copy(
+                        settings =
+                            SettingsBackupSettings(
+                                serverProfiles = listOf(profile),
+                                activeServerId = profile.id,
+                            )
+                    )
+            val plain = Json.encodeToString(SettingsBackupEnvelope.serializer(), envelope)
+            file.writeBytes(SettingsBackupCrypto.encode(plain.toByteArray(), null))
+            backups.restore(Uri.fromFile(file), null)
+        } finally {
+            file.delete()
         }
     }
 
