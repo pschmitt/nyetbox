@@ -129,15 +129,8 @@ class StoreScreenshotTest : NetBoxJourneyTest() {
         waitForContentDescription("More actions", 30_000)
         composeRule.onNodeWithContentDescription("More actions").performClick()
         composeRule.onNodeWithText("Sync").performClick()
-        // Wait for the rack name from the loaded identity card. Neither the generic "Device"
-        // app-bar title nor the site name/asset tag work here: the device list row we just left
-        // already renders "<site> · <device type>" plus the asset tag badge as its subtitle, so
-        // waiting on any of those can be satisfied by that screen's residual composition during
-        // the navigation transition instead of the detail screen's own fetch actually completing.
-        // The manufacturer field is a safe value but risks being below the fold in this
-        // LazyColumn and never composed without scrolling - rack name is both distinct from the
-        // list row and rendered above the fold.
-        waitForText("Rack A1", 60_000)
+        // Only the detail screen has the sticker, so the list we just left cannot satisfy this.
+        waitForTag("e2e-device-sticker", 60_000)
         // Let the "Sync queued" / "Sync complete" snackbars clear before capturing - one of
         // them otherwise overlaps the identity card. A text-absence wait raced with the
         // snackbar's exit-fade animation (semantics can report "gone" slightly before the fade
