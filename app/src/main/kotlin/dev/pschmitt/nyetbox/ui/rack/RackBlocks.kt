@@ -85,6 +85,10 @@ internal fun RackBlock.unitLabels(): List<Int> {
     return if (drawnUnits < units) listOf(top, bottom) else (top downTo bottom).toList()
 }
 
+/** The name of a block of at most one unit: half-unit slots of a whole unit go by its number. */
+internal fun RackBlock.unitName(): String =
+    unitLabels().singleOrNull()?.takeIf { units >= 1.0 }?.let { "U$it" } ?: topSlot
+
 /**
  * Where a point of the full drawing lies in the true-to-scale miniature, from 0 (top) to 1. The two
  * differ because the full drawing shortens free space.

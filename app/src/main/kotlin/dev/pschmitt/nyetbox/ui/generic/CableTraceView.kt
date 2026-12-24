@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -147,9 +148,12 @@ private fun TraceHop(
                             style = MaterialTheme.typography.titleLarge,
                             fontWeight = FontWeight.Bold,
                             modifier =
-                                Modifier.clip(MaterialTheme.shapes.small).clickable {
-                                    onNavigate(device.endpointPath, device.id)
-                                },
+                                // The rounded touch area is larger than the text, or it would cut
+                                // off the corners of its first and last letter.
+                                Modifier.offset(x = (-8).dp)
+                                    .clip(MaterialTheme.shapes.small)
+                                    .clickable { onNavigate(device.endpointPath, device.id) }
+                                    .padding(horizontal = 8.dp, vertical = 4.dp),
                         )
                         places[device.id]?.let { TracePlace(it) }
                     }

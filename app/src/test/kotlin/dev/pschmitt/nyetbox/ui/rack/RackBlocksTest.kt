@@ -69,6 +69,14 @@ class RackBlocksTest {
         RackBlock(1, "a", state, "", "", bottom, units)
 
     @Test
+    fun `a single free unit goes by its number and a left-over half by its slot`() {
+        val blocks =
+            rackBlocks(listOf(slot(31.5), slot(31.0), slot(30.5, 1), slot(30.0, 1), slot(29.5)))
+        assertEquals("U31", blocks.first().unitName())
+        assertEquals(blocks.last().topSlot, blocks.last().unitName())
+    }
+
+    @Test
     fun `long free runs are drawn shorter and keep their outer unit numbers`() {
         val free = block(5.0, 20.0, RackBlockState.Free)
         assertEquals(3.0, free.drawnUnits, 0.0)

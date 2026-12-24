@@ -80,6 +80,7 @@ import dev.pschmitt.nyetbox.ui.rack.freeUnits
 import dev.pschmitt.nyetbox.ui.rack.miniatureFraction
 import dev.pschmitt.nyetbox.ui.rack.rackBlocks
 import dev.pschmitt.nyetbox.ui.rack.unitLabels
+import dev.pschmitt.nyetbox.ui.rack.unitName
 import dev.pschmitt.nyetbox.ui.theme.OfflineOrange
 import kotlin.math.ceil
 import kotlin.math.roundToInt
@@ -135,7 +136,10 @@ internal fun RackElevationView(
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
-        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        FlowRow(
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
             FaceButton(face) {
                 face = if (face == RackFace.FRONT) RackFace.REAR else RackFace.FRONT
             }
@@ -373,7 +377,7 @@ private fun FreeBlock(block: RackBlock, onAddDevice: (position: Int) -> Unit) {
                 .padding(horizontal = 12.dp),
     ) {
         Text(
-            if (block.units <= 1.0) stringResource(R.string.rack_slot_free, block.topSlot)
+            if (block.units <= 1.0) stringResource(R.string.rack_slot_free, block.unitName())
             else
                 stringResource(
                     R.string.rack_slots_free,

@@ -46,6 +46,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -384,7 +385,7 @@ private fun RackCard(rack: HomeRack, modifier: Modifier, onClick: () -> Unit) {
         shape = RoundedCornerShape(24.dp),
         color = MaterialTheme.colorScheme.primaryContainer,
         contentColor = content,
-        modifier = modifier,
+        modifier = modifier.testTag("e2e-rack-card"),
     ) {
         Row(
             verticalAlignment = Alignment.CenterVertically,
