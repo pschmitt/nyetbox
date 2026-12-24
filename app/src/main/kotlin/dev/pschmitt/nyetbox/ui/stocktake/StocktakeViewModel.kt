@@ -86,6 +86,7 @@ constructor(
             val device =
                 withTimeoutOrNull(LOOKUP_TIMEOUT_MS) { deviceRepository.getDevice(deviceId) }
             if (device == null) {
+                onNothingFound()
                 _message.value = context.getString(R.string.stocktake_unknown_device)
                 return@launch
             }
@@ -101,7 +102,13 @@ constructor(
         }
     }
 
+    /** The answer to an earlier code must not look like the one to this code. */
+    fun onNothingFound() {
+        _lastScan.value = null
+    }
+
     fun onOtherCodeScanned() {
+        onNothingFound()
         _message.value = context.getString(R.string.stocktake_not_a_device)
     }
 

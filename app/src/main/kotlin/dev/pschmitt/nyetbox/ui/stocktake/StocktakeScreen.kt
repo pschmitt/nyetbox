@@ -158,6 +158,7 @@ fun StocktakeScreen(
                     },
                     keepScanning = true,
                     allowServerSwitch = false,
+                    onNothingFound = viewModel::onNothingFound,
                     modifier =
                         Modifier.padding(horizontal = 16.dp)
                             .clip(MaterialTheme.shapes.extraLarge)

@@ -3,6 +3,14 @@
 Running backlog/changelog for Nyetbox. One `## NBC-N:` entry per feature or fix,
 numbered sequentially (never reuse or renumber an id). See `AGENTS.md` for the full convention.
 
+## NBC-520: the scanner marks the code it read
+
+- [x] The green frame lies on the code. Since 1.5.9 it was turned by 180 degrees around the middle of the picture on every camera whose sensor is mounted sideways, which is nearly every phone.
+- [x] "That doesn't look like a NetBox device link" and "No device found for asset tag" stay for four seconds.
+- [x] In a stocktake, a code that leads nowhere clears the answer to the code before it.
+
+Status: in progress on the branch `redesign`.
+
 ## NBC-519: the scanner reads barcodes again
 
 - [x] Asset tags as Code 128 and Code 39 work wherever the camera scans, held upright or sideways. Since 1.5.9 the decoder only looked for QR codes, although NBC-94 promises both.

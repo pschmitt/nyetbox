@@ -118,7 +118,6 @@ import java.util.concurrent.Executors
 import kotlin.math.abs
 import kotlin.math.ceil
 import kotlin.math.hypot
-import kotlin.math.max
 import kotlin.math.roundToInt
 import kotlinx.coroutines.delay
 import timber.log.Timber
@@ -199,6 +198,7 @@ fun ScannerScreen(
  * The camera with everything that belongs to it: permission, lenses, flashlight, and the answers to
  * a code that leads nowhere. With [keepScanning] it goes on after a hit, for a page that collects
  * several; without [allowServerSwitch] a code of another saved server is only named.
+ * [onNothingFound] tells that page about a code that leads nowhere.
  */
 @Composable
 internal fun ScannerPanel(
@@ -206,6 +206,7 @@ internal fun ScannerPanel(
     modifier: Modifier = Modifier,
     keepScanning: Boolean = false,
     allowServerSwitch: Boolean = true,
+    onNothingFound: () -> Unit = {},
     viewModel: ScannerViewModel = hiltViewModel(),
 ) {
     val context = LocalContext.current
@@ -254,8 +255,10 @@ internal fun ScannerPanel(
             is ScanResultState.NotRecognized,
             is ScanResultState.NotFound,
             is ScanResultState.OtherServer,
-            is ScanResultState.UnknownServer ->
+            is ScanResultState.UnknownServer -> {
                 haptics.performHapticFeedback(HapticFeedbackType.Reject)
+                onNothingFound()
+            }
             else -> Unit
         }
     }
@@ -413,7 +416,7 @@ internal fun ScannerPanel(
             is ScanResultState.NotRecognized -> {
                 ScanMessageOverlay(stringResource(R.string.scanner_that_doesn_t_look_like))
                 LaunchedEffect(current) {
-                    delay(1500)
+                    delay(NO_RESULT_MESSAGE_MS)
                     viewModel.reset()
                 }
             }
@@ -422,7 +425,7 @@ internal fun ScannerPanel(
                     stringResource(R.string.scanner_no_device_found_for_asset, current.assetTag)
                 )
                 LaunchedEffect(current) {
-                    delay(1500)
+                    delay(NO_RESULT_MESSAGE_MS)
                     viewModel.reset()
                 }
             }
@@ -492,6 +495,9 @@ private fun RearLensSelector(
         }
     }
 }
+
+/** Shown once per code, so there must be time to read it. */
+private const val NO_RESULT_MESSAGE_MS = 4_000L
 
 /** Behind controls on top of the camera picture. */
 private val ScannerScrim = Color.Black.copy(alpha = 0.55f)
@@ -1078,42 +1084,3 @@ private fun resolveAnalysisTargetSize(
             if (lowTier) STANDARD_ANALYSIS_SIZE else HIGH_ANALYSIS_SIZE
         }
     }
-
-/**
- * Maps a point in the analysis image's own pixel space (as ZXing sees it) into the displayed
- * PreviewView's pixel space, replicating PreviewView's default FILL_CENTER scale type: rotate by
- * the buffer's sensor-to-display rotation, scale up to cover the view while preserving aspect
- * ratio, center-crop the overflow, then mirror horizontally for a front camera's selfie flip.
- */
-private fun mapImagePointToView(
-    x: Float,
-    y: Float,
-    imageWidth: Int,
-    imageHeight: Int,
-    rotationDegrees: Int,
-    viewWidth: Float,
-    viewHeight: Float,
-    mirror: Boolean,
-): Offset {
-    val (rx, ry, rotatedWidth, rotatedHeight) =
-        when (((rotationDegrees % 360) + 360) % 360) {
-            90 -> Quadruple(y, imageWidth - x, imageHeight.toFloat(), imageWidth.toFloat())
-            180 ->
-                Quadruple(
-                    imageWidth - x,
-                    imageHeight - y,
-                    imageWidth.toFloat(),
-                    imageHeight.toFloat(),
-                )
-            270 -> Quadruple(imageHeight - y, x, imageHeight.toFloat(), imageWidth.toFloat())
-            else -> Quadruple(x, y, imageWidth.toFloat(), imageHeight.toFloat())
-        }
-    val scale = max(viewWidth / rotatedWidth, viewHeight / rotatedHeight)
-    val offsetX = (viewWidth - rotatedWidth * scale) / 2f
-    val offsetY = (viewHeight - rotatedHeight * scale) / 2f
-    val vx = rx * scale + offsetX
-    val vy = ry * scale + offsetY
-    return Offset(if (mirror) viewWidth - vx else vx, vy)
-}
-
-private data class Quadruple(val a: Float, val b: Float, val c: Float, val d: Float)
