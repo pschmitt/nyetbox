@@ -14,6 +14,7 @@ import dev.pschmitt.nyetbox.data.backup.SettingsBackupPasswordRequiredException
 import dev.pschmitt.nyetbox.data.backup.SettingsBackupWrongPasswordException
 import dev.pschmitt.nyetbox.data.repository.BackupFrequency
 import dev.pschmitt.nyetbox.data.repository.SettingsRepository
+import dev.pschmitt.nyetbox.sync.SyncScheduler
 import dev.pschmitt.nyetbox.ui.common.displayMessage
 import javax.inject.Inject
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -41,6 +42,7 @@ constructor(
     val settingsRepository: SettingsRepository,
     private val backupManager: SettingsBackupManager,
     private val backupScheduler: BackupScheduler,
+    private val syncScheduler: SyncScheduler,
 ) : ViewModel() {
     private val _operation = MutableStateFlow<BackupOperationState>(BackupOperationState.Idle)
     val operation: StateFlow<BackupOperationState> = _operation.asStateFlow()
@@ -66,6 +68,8 @@ constructor(
             try {
                 val envelope = backupManager.restore(uri, password?.takeIf { it.isNotEmpty() })
                 backupScheduler.schedule()
+                // The restored server may be a different one, with a cache that is still empty.
+                syncScheduler.scheduleStartup()
                 _operation.value =
                     BackupOperationState.Success(
                         context.getString(

@@ -7,6 +7,7 @@ import androidx.annotation.StringRes
 import dagger.hilt.android.qualifiers.ApplicationContext
 import dev.pschmitt.nyetbox.BuildConfig
 import dev.pschmitt.nyetbox.R
+import dev.pschmitt.nyetbox.data.db.CacheDatabaseManager
 import dev.pschmitt.nyetbox.data.repository.BackupFrequency
 import dev.pschmitt.nyetbox.data.repository.DEFAULT_SYNC_ATTACHMENTS_TO_DISK
 import dev.pschmitt.nyetbox.data.repository.GestureTarget
@@ -200,6 +201,7 @@ class SettingsBackupManager
 @Inject
 constructor(
     private val settingsRepository: SettingsRepository,
+    private val cacheDatabaseManager: CacheDatabaseManager,
     @ApplicationContext private val context: Context,
 ) {
     private val json = Json {
@@ -299,6 +301,7 @@ constructor(
     suspend fun restore(uri: Uri, password: String?): SettingsBackupEnvelope {
         val envelope = read(uri, password)
         settingsRepository.restoreBackupSettings(envelope.settings)
+        cacheDatabaseManager.switchToActiveServer()
         return envelope
     }
 

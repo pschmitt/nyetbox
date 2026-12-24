@@ -6,6 +6,7 @@ import dev.pschmitt.nyetbox.data.api.dto.PagedResponseDto
 import dev.pschmitt.nyetbox.data.db.ActiveServerGuard
 import dev.pschmitt.nyetbox.data.db.ActiveServerToken
 import dev.pschmitt.nyetbox.data.db.CacheDaos
+import dev.pschmitt.nyetbox.data.db.DeviceDao
 import dev.pschmitt.nyetbox.data.db.NetBoxModelDao
 import dev.pschmitt.nyetbox.data.db.NetBoxObjectDao
 import dev.pschmitt.nyetbox.data.db.PendingEditDao
@@ -20,6 +21,7 @@ internal class FakeServerDaos(
     private val models: NetBoxModelDao? = null,
     private val pending: PendingEditDao? = null,
     private val objects: NetBoxObjectDao? = null,
+    private val devices: DeviceDao? = null,
 ) : CacheDaos {
     override fun netBoxModelDao() = models ?: error("unused")
 
@@ -27,7 +29,7 @@ internal class FakeServerDaos(
 
     override fun netBoxObjectDao() = objects ?: error("unused")
 
-    override fun deviceDao() = error("unused")
+    override fun deviceDao() = devices ?: error("unused")
 
     override fun deviceTypeDao() = error("unused")
 

@@ -22,7 +22,7 @@ class CacheDatabaseManager
 @Inject
 constructor(
     @ApplicationContext private val context: Context,
-    settingsRepository: SettingsRepository,
+    private val settingsRepository: SettingsRepository,
 ) : ActiveServerGuard, ActiveServerLock {
     private val databases = mutableMapOf<String, AppDatabase>()
     private val unconfiguredKey = "__unconfigured__"
@@ -37,7 +37,7 @@ constructor(
                         displayName = "",
                         baseUrl = "",
                         token = "",
-                        cacheDatabaseName = "nyetbox.db",
+                        cacheDatabaseName = UNCONFIGURED_DATABASE,
                     )
             )
         )
@@ -89,6 +89,41 @@ constructor(
         }
     }
 
+    /**
+     * Opens the database of the profile that is active in the settings (NBC-511). Needed wherever a
+     * profile becomes active without [switchTo]: this manager is created before the first login, so
+     * it would otherwise stay on the unconfigured database until the next process start.
+     */
+    suspend fun switchToActiveServer() {
+        settingsRepository.activeServer.value?.let { switchTo(it) }
+    }
+
+    /**
+     * Moves changes that a first run before NBC-511 left in the unconfigured database to the
+     * profile they belong to, and returns how many. The file is left alone if a profile uses it as
+     * its own or if the owner is unclear, see [strandedWritesOwner].
+     */
+    suspend fun recoverStrandedWrites(): Int = operationMutex.withLock {
+        withContext(Dispatchers.IO) {
+            val profiles = settingsRepository.serverProfiles.value
+            if (
+                profiles.isEmpty() ||
+                    profiles.any { it.cacheDatabaseName == UNCONFIGURED_DATABASE } ||
+                    unconfiguredKey in databases ||
+                    !context.getDatabasePath(UNCONFIGURED_DATABASE).exists()
+            ) {
+                return@withContext 0
+            }
+            val source = buildDatabase(UNCONFIGURED_DATABASE)
+            try {
+                val owner = strandedWritesOwner(source, profiles) ?: return@withContext 0
+                moveStrandedWrites(source, openDatabase(owner))
+            } finally {
+                source.close()
+            }
+        }
+    }
+
     suspend fun delete(profile: ServerProfile) {
         operationMutex.withLock { withContext(Dispatchers.IO) { deleteFiles(profile) } }
     }
@@ -113,7 +148,7 @@ constructor(
         val databaseKeys =
             databases.keys.filter { key ->
                 key == profile.id ||
-                    (profile.cacheDatabaseName == "nyetbox.db" && key == unconfiguredKey)
+                    (profile.cacheDatabaseName == UNCONFIGURED_DATABASE && key == unconfiguredKey)
             }
         val databasesToClose = databaseKeys.mapNotNull { databases.remove(it) }.distinct()
         databasesToClose.forEach { it.close() }
@@ -128,26 +163,29 @@ constructor(
     }
 
     private fun openDatabase(profile: ServerProfile): AppDatabase {
-        if (profile.cacheDatabaseName == "nyetbox.db") {
+        if (profile.cacheDatabaseName == UNCONFIGURED_DATABASE) {
             databases[unconfiguredKey]?.let {
                 databases[profile.id] = it
                 return it
             }
         }
-        return databases.getOrPut(profile.id) {
-            Room.databaseBuilder(context, AppDatabase::class.java, profile.cacheDatabaseName)
-                .addMigrations(*MIGRATIONS)
-                // The cache is a disposable, sync-repopulated mirror of NetBox (see
-                // GenericObjectRepository) - never the source of truth - so a schema downgrade
-                // (e.g. switching between worktrees/branches with different Room versions on the
-                // same device during development) can safely drop and rebuild it instead of
-                // crashing the app on launch.
-                .fallbackToDestructiveMigrationOnDowngrade(dropAllTables = true)
-                .build()
-        }
+        return databases.getOrPut(profile.id) { buildDatabase(profile.cacheDatabaseName) }
     }
 
+    private fun buildDatabase(name: String): AppDatabase =
+        Room.databaseBuilder(context, AppDatabase::class.java, name)
+            .addMigrations(*MIGRATIONS)
+            // The cache is a disposable, sync-repopulated mirror of NetBox (see
+            // GenericObjectRepository) - never the source of truth - so a schema downgrade
+            // (e.g. switching between worktrees/branches with different Room versions on the
+            // same device during development) can safely drop and rebuild it instead of
+            // crashing the app on launch.
+            .fallbackToDestructiveMigrationOnDowngrade(dropAllTables = true)
+            .build()
+
     private companion object {
+        const val UNCONFIGURED_DATABASE = "nyetbox.db"
+
         val MIGRATIONS =
             arrayOf(
                 MIGRATION_1_2,

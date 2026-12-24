@@ -3,6 +3,17 @@
 Running backlog/changelog for Nyetbox. One `## NBC-N:` entry per feature or fix,
 numbered sequentially (never reuse or renumber an id). See `AGENTS.md` for the full convention.
 
+## NBC-511: the first run uses the same database as every later one
+
+- [x] Connecting (by hand, with the setup QR code or from a backup) switches to the profile's own database. Before, the first process kept writing to `nyetbox.db` and the next start opened an empty `nyetbox-<id>.db`.
+- [x] Changes stranded in `nyetbox.db` move to the profile whose address they carry, at the next app start. Unclear owner: the file stays as it is. A newer change to the same object stays, too.
+- [x] An empty cache is always synced, however recent the last sync was.
+- [x] The sync status names the last sync that happened, not the last one that was skipped, and never a time "in ...". Logging out forgets it.
+- [x] Restoring a backup with several servers reconnects to the active one instead of giving it the first one's address.
+- [x] The URL, token and token name fields tell the keyboard not to correct or capitalize what is typed, on the login screen and in the server settings.
+
+Status: done, 2026-12-24 - unit tests and lint on a remote worker, the restart and recovery against real databases in an emulator (`FirstRunDatabaseTest`).
+
 ## NBC-508: two sync switches instead of eight
 
 - [x] Sync settings are now "Use mobile data" and "Keep photos and files on this phone". Offline mode (settings, sidebar, gestures), Wi-Fi only, roaming, sync on launch, concurrency, charging and the interval are gone. Fixed instead: every 6 hours, 3 requests at once, on every launch, regardless of charging, never while roaming.

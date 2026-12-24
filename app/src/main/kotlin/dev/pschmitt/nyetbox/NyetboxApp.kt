@@ -11,6 +11,7 @@ import dagger.hilt.android.HiltAndroidApp
 import dev.pschmitt.nyetbox.crash.CrashReportInstaller
 import dev.pschmitt.nyetbox.crash.ErrorReporting
 import dev.pschmitt.nyetbox.data.backup.BackupScheduler
+import dev.pschmitt.nyetbox.data.db.CacheDatabaseManager
 import dev.pschmitt.nyetbox.data.repository.SettingsRepository
 import dev.pschmitt.nyetbox.sync.SyncHistoryRepository
 import dev.pschmitt.nyetbox.sync.SyncNotifier
@@ -39,6 +40,7 @@ class NyetboxApp : Application(), Configuration.Provider, SingletonImageLoader.F
     @Inject lateinit var imageLoader: Lazy<ImageLoader>
     @Inject lateinit var errorReporting: Lazy<ErrorReporting>
     @Inject lateinit var settingsRepository: Lazy<SettingsRepository>
+    @Inject lateinit var cacheDatabaseManager: Lazy<CacheDatabaseManager>
 
     private val startupScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
 
@@ -89,9 +91,13 @@ class NyetboxApp : Application(), Configuration.Provider, SingletonImageLoader.F
      * that window is not sent to Sentry. It is still captured by the local crash reporter installed
      * above, which is unchanged.
      */
-    private fun startInBackground() {
+    private suspend fun startInBackground() {
         runCatching { errorReporting.get().start() }
             .onFailure { Timber.w(it, "Error reporting failed to start") }
+        // Before the startup sync is scheduled, which then sends what was recovered (NBC-511).
+        runCatching { cacheDatabaseManager.get().recoverStrandedWrites() }
+            .onSuccess { if (it > 0) Timber.i("Recovered %d unsent changes of the first run", it) }
+            .onFailure { Timber.w(it, "Couldn't recover unsent changes of the first run") }
         runCatching {
                 syncScheduler.get().apply {
                     schedulePeriodic()

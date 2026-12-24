@@ -10,6 +10,7 @@ import dev.pschmitt.nyetbox.R
 import dev.pschmitt.nyetbox.data.api.GenericNetBoxApi
 import dev.pschmitt.nyetbox.data.backup.SettingsBackupManager
 import dev.pschmitt.nyetbox.data.backup.SettingsBackupPasswordRequiredException
+import dev.pschmitt.nyetbox.data.db.CacheDatabaseManager
 import dev.pschmitt.nyetbox.data.repository.SettingsRepository
 import dev.pschmitt.nyetbox.sync.SyncScheduler
 import dev.pschmitt.nyetbox.ui.common.displayMessage
@@ -41,6 +42,7 @@ constructor(
     private val api: GenericNetBoxApi,
     private val syncScheduler: SyncScheduler,
     private val backupManager: SettingsBackupManager,
+    private val cacheDatabaseManager: CacheDatabaseManager,
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow<OnboardingUiState>(OnboardingUiState.Idle)
@@ -66,6 +68,9 @@ constructor(
             // active.
             runCatching { api.getApiRoot(server = null) }
                 .onSuccess {
+                    // Before anything is cached or queued: this run has to use the same database
+                    // as every later one (NBC-511).
+                    cacheDatabaseManager.switchToActiveServer()
                     syncScheduler.scheduleStartup()
                     _uiState.value = OnboardingUiState.Success(restoredBackup)
                 }
@@ -80,9 +85,11 @@ constructor(
         _uiState.value = OnboardingUiState.Validating
         viewModelScope.launch {
             try {
-                val envelope = backupManager.restore(uri, password)
+                backupManager.restore(uri, password)
+                // The active one, not the first: connect() saves these credentials to the active
+                // profile, and another server's would land in its database.
                 val profile =
-                    envelope.settings.serverProfiles.firstOrNull()
+                    settingsRepository.activeServer.value
                         ?: error(context.getString(R.string.onboarding_backup_has_no_connection))
                 // A backup already contains validated connection credentials. Reuse the normal
                 // lightweight connection check so restore goes straight to the dashboard instead
