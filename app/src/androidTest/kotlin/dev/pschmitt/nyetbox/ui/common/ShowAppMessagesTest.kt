@@ -30,4 +30,14 @@ class ShowAppMessagesTest {
         composeRule.mainClock.advanceTimeBy(2_000)
         composeRule.onNodeWithText("Stocktake finished").assertIsDisplayed()
     }
+
+    /** The list pages: "Deleted" after leaving a detail page used to vanish at once. */
+    @Test
+    fun aListPageShowsThatAnObjectWasDeleted() {
+        AppMessages.post("Deleted")
+        composeRule.mainClock.autoAdvance = false
+        composeRule.setContent { NetBoxResponsiveScaffold {} }
+        composeRule.mainClock.advanceTimeBy(2_000)
+        composeRule.onNodeWithText("Deleted").assertIsDisplayed()
+    }
 }
