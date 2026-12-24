@@ -287,12 +287,15 @@ enum class ThemeMode(val storageKey: String, @StringRes val labelRes: Int) {
     }
 }
 
+/**
+ * There is no orange one: orange means "offline". Whoever had chosen it, or restores a backup with
+ * it, gets [System], as for every unknown key.
+ */
 enum class ThemeAccent(val storageKey: String, @StringRes val labelRes: Int) {
     System("system", R.string.theme_accent_system),
     Teal("teal", R.string.theme_accent_teal),
     Blue("blue", R.string.theme_accent_blue),
     Purple("purple", R.string.theme_accent_purple),
-    Orange("orange", R.string.theme_accent_orange),
     Pink("pink", R.string.theme_accent_pink),
     Green("green", R.string.theme_accent_green);
 

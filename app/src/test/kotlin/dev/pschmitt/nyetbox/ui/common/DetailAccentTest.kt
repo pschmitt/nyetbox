@@ -48,10 +48,6 @@ class DetailAccentTest {
             visualColorForEndpointPath("api/x/", override = ThemeAccent.Purple),
         )
         assertEquals(
-            Color(0xFFEF6C00),
-            visualColorForEndpointPath("api/x/", override = ThemeAccent.Orange),
-        )
-        assertEquals(
             Color(0xFF2E7D32),
             visualColorForEndpointPath("api/x/", override = ThemeAccent.Green),
         )

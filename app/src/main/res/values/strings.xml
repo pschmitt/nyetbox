@@ -1122,7 +1122,6 @@
     <string name="theme_accent_teal">Teal</string>
     <string name="theme_accent_blue">Blue</string>
     <string name="theme_accent_purple">Purple</string>
-    <string name="theme_accent_orange">Orange</string>
     <string name="theme_accent_pink">Pink</string>
     <string name="theme_accent_green">Green</string>
     <string name="settings_repo_sync_failed">Sync failed</string>

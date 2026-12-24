@@ -39,8 +39,7 @@ fun NyetboxTheme(
             accent == ThemeAccent.System && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S ->
                 if (darkTheme) dynamicDarkColorScheme(context) else dynamicLightColorScheme(context)
             accent == ThemeAccent.System -> if (darkTheme) DarkColors else LightColors
-            darkTheme -> customDarkColors(accent)
-            else -> customLightColors(accent)
+            else -> accentColorScheme(accent, darkTheme)
         }
 
     MaterialTheme(
@@ -70,6 +69,9 @@ internal fun ColorScheme.withRaisedCards(darkTheme: Boolean): ColorScheme =
         )
     }
 
+internal fun accentColorScheme(accent: ThemeAccent, darkTheme: Boolean): ColorScheme =
+    if (darkTheme) customDarkColors(accent) else customLightColors(accent)
+
 private fun customLightColors(accent: ThemeAccent): ColorScheme =
     when (accent) {
         ThemeAccent.Teal -> LightColors
@@ -84,12 +86,6 @@ private fun customLightColors(accent: ThemeAccent): ColorScheme =
                 primary = Color(0xFF7B1FA2),
                 secondary = Color(0xFF6A1B9A),
                 tertiary = Color(0xFF4527A0),
-            )
-        ThemeAccent.Orange ->
-            lightColorScheme(
-                primary = Color(0xFFEF6C00),
-                secondary = Color(0xFFE65100),
-                tertiary = Color(0xFF8D6E63),
             )
         ThemeAccent.Pink ->
             lightColorScheme(
@@ -120,12 +116,6 @@ private fun customDarkColors(accent: ThemeAccent): ColorScheme =
                 primary = Color(0xFFCE93D8),
                 secondary = Color(0xFFBA68C8),
                 tertiary = Color(0xFFB39DDB),
-            )
-        ThemeAccent.Orange ->
-            darkColorScheme(
-                primary = Color(0xFFFFB74D),
-                secondary = Color(0xFFFF9800),
-                tertiary = Color(0xFFBCAAA4),
             )
         ThemeAccent.Pink ->
             darkColorScheme(

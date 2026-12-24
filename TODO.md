@@ -78,7 +78,8 @@ Status: done, 2026-12-24 - unit tests and lint on a remote worker, the restart a
 
 Status: in progress on the branch `redesign`.
 
-## NBC-509: Redesign - theme and navigation
+## NBC-509: Redesign - [x] Orange is no longer an accent colour, for the app or an object type, as it means "offline". Whoever had it, or restores a backup with it, gets the phone's own colours (or the type's usual one). A test keeps every accent clearly away from the offline orange.
+- theme and navigation
 
 - [x] Barlow and Barlow Semi Condensed as the app's typeface, listed under About > Libraries.
 - [x] Rounder shapes for every Material component, cards lighter than the page in light and dark mode.

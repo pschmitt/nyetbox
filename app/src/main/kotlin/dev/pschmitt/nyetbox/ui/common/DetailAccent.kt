@@ -35,7 +35,6 @@ fun visualColorForEndpointPath(
         ThemeAccent.Teal -> scheme?.primary ?: Color(0xFF008577)
         ThemeAccent.Blue -> Color(0xFF1565C0)
         ThemeAccent.Purple -> Color(0xFF7B1FA2)
-        ThemeAccent.Orange -> Color(0xFFEF6C00)
         ThemeAccent.Pink -> Color(0xFFC2185B)
         ThemeAccent.Green -> Color(0xFF2E7D32)
         ThemeAccent.System -> Color(fallback)
