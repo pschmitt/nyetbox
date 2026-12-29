@@ -3,6 +3,12 @@
 Running backlog/changelog for Nyetbox. One `## NBC-N:` entry per feature or fix,
 numbered sequentially (never reuse or renumber an id). See `AGENTS.md` for the full convention.
 
+## NBC-524: connecting works without typing https
+
+- [x] Connect on the login screen takes an address without a scheme as https. An explicit http address stays http.
+
+Status: done, 2026-12-29 - unit tests on the build host (`LinkOpenerTest`).
+
 ## NBC-523: a link no app can open does not crash Nyetbox
 
 - [x] Links on the login screen, in device and object details, in Settings and in the list of libraries say that no app was found to open them. Reported by Sentry (NYETBOX-2) for the API tokens button on the login screen.

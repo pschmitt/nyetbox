@@ -30,15 +30,18 @@ private fun Context.showNoAppFor(url: String) {
 
 private val HttpScheme = Regex("^https?:", RegexOption.IGNORE_CASE)
 
+/** A server address as typed, with https if it names no scheme (NBC-524). */
+internal fun withDefaultScheme(address: String): String {
+    val typed = address.trim()
+    return if (HttpScheme.containsMatchIn(typed) || "://" in typed) typed else "https://$typed"
+}
+
 /**
  * The page with the user's API tokens on the NetBox at [baseUrl], as typed on the login screen.
  * Without a scheme it is taken as https. Null if it is not a web address.
  */
-internal fun apiTokensUrl(baseUrl: String): String? {
-    val typed = baseUrl.trim()
-    val address =
-        if (HttpScheme.containsMatchIn(typed) || "://" in typed) typed else "https://$typed"
-    return address
+internal fun apiTokensUrl(baseUrl: String): String? =
+    withDefaultScheme(baseUrl)
         .toHttpUrlOrNull()
         ?.newBuilder()
         ?.query(null)
@@ -46,4 +49,3 @@ internal fun apiTokensUrl(baseUrl: String): String? {
         ?.addPathSegments("user/api-tokens/")
         ?.build()
         ?.toString()
-}

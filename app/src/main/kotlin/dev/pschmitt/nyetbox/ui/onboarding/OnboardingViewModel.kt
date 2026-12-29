@@ -17,6 +17,7 @@ import dev.pschmitt.nyetbox.data.repository.SettingsRepository
 import dev.pschmitt.nyetbox.data.repository.isSameServerAddress
 import dev.pschmitt.nyetbox.sync.SyncScheduler
 import dev.pschmitt.nyetbox.ui.common.displayMessage
+import dev.pschmitt.nyetbox.ui.common.withDefaultScheme
 import java.net.SocketTimeoutException
 import javax.inject.Inject
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -65,7 +66,7 @@ constructor(
                 )
             return
         }
-        val credentials = NetBoxCredentials(baseUrl.trim().trimEnd('/'), token.trim())
+        val credentials = NetBoxCredentials(withDefaultScheme(baseUrl).trimEnd('/'), token.trim())
         validateThen(credentials) {
             activate(credentials)
             syncScheduler.scheduleStartup()
