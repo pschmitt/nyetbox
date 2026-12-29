@@ -32,6 +32,7 @@ import dev.pschmitt.nyetbox.sync.SyncOverview
 import dev.pschmitt.nyetbox.sync.SyncProgress
 import dev.pschmitt.nyetbox.sync.SyncScheduler
 import dev.pschmitt.nyetbox.sync.SyncStatusRepository
+import dev.pschmitt.nyetbox.ui.common.withDefaultScheme
 import dev.pschmitt.nyetbox.widget.WidgetUpdater
 import javax.inject.Inject
 import kotlinx.coroutines.flow.Flow
@@ -194,8 +195,10 @@ constructor(
         if (baseUrl.isBlank() || token.isBlank()) return
         val previousId = settingsRepository.activeServerId.value
         val profile =
-            runCatching { settingsRepository.addServer(baseUrl, token, displayName) }.getOrNull()
-                ?: return
+            runCatching {
+                    settingsRepository.addServer(withDefaultScheme(baseUrl), token, displayName)
+                }
+                .getOrNull() ?: return
         viewModelScope.launch {
             cacheDatabaseManager.switchTo(profile) { settingsRepository.switchServer(profile.id) }
             if (settingsRepository.offlineMode.value) {
@@ -249,7 +252,7 @@ constructor(
         viewModelScope.launch {
             // The rollback below needs the real previous token, not a not-yet-decrypted blank.
             settingsRepository.awaitTokens()
-            updateServerWithTokens(id, baseUrl, token, displayName)
+            updateServerWithTokens(id, withDefaultScheme(baseUrl), token, displayName)
         }
     }
 

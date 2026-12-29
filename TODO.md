@@ -3,11 +3,17 @@
 Running backlog/changelog for Nyetbox. One `## NBC-N:` entry per feature or fix,
 numbered sequentially (never reuse or renumber an id). See `AGENTS.md` for the full convention.
 
+## NBC-526: servers in Settings work without typing https
+
+- [x] Adding or editing a server in Settings takes an address without a scheme as https, like the login screen (NBC-524).
+
+Status: done, 2026-12-29 - unit tests on the build host.
+
 ## NBC-525: Sentry knows a version as soon as it is tagged
 
 - [x] A version tag registers the version with Sentry (`.github/workflows/sentry-release.yaml`), so issues can be resolved in it before the first error report from it arrives. It can be run by hand for an older tag.
 
-Status: in progress.
+Status: done, 2026-12-29 - registered 1.6.1 with a manual run.
 
 ## NBC-524: connecting works without typing https
 
