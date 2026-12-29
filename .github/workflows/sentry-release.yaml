@@ -30,17 +30,12 @@ jobs:
         with:
           ref: refs/tags/${{ env.TAG }}
 
-      - name: Register the version with Sentry
-        env:
-          SENTRY_AUTH_TOKEN: ${{ secrets.SENTRY_AUTH_TOKEN }}
-          SENTRY_URL: https://de.sentry.io
-          SENTRY_ORG: brknlol
-          SENTRY_PROJECT: nyetbox
-          APPLICATION_ID: dev.pschmitt.nyetbox
+      - name: Read the version code
+        id: version
+        # The same defaults the tagged build embeds.
         run: |
           set -euo pipefail
 
-          # The same defaults the tagged build embeds.
           gradle_default() {
             grep -A4 "gradleProperty(\"$1\")" app/build.gradle.kts |
               sed -n 's/.*orElse("\([^"]*\)").*/\1/p' | head -n1
@@ -53,20 +48,13 @@ jobs:
             echo "::error::$TAG does not match version '$version_name' ($version_code) in app/build.gradle.kts"
             exit 1
           fi
+          echo "code=$version_code" >> "$GITHUB_OUTPUT"
 
+      - name: Register the version with Sentry
+        uses: pschmitt/ci-workflows/.github/actions/sentry-release@main
+        with:
+          project: nyetbox
           # The name the Sentry SDK reports: package@versionName+versionCode.
-          release="$APPLICATION_ID@$version_name+$version_code"
-          released="$(TZ=UTC git log -1 --date=format-local:%Y-%m-%dT%H:%M:%SZ --format=%cd)"
-
-          # Registering a version that Sentry already knows updates it. The token goes in through
-          # stdin to keep it out of the process list.
-          jq -n --arg version "$release" --arg project "$SENTRY_PROJECT" --arg released "$released" \
-            '{version: $version, projects: [$project], dateReleased: $released}' > release.json
-          curl --config - --fail-with-body --silent --show-error --retry 3 --output response.json \
-            --header 'Content-Type: application/json' --data @release.json \
-            "$SENTRY_URL/api/0/organizations/$SENTRY_ORG/releases/" \
-            <<< "header = \"Authorization: Bearer $SENTRY_AUTH_TOKEN\"" || {
-            jq -r '.detail // .' response.json || true
-            exit 1
-          }
-          echo "Registered $(jq -r .version response.json)" | tee -a "$GITHUB_STEP_SUMMARY"
+          release: dev.pschmitt.nyetbox@{version}+${{ steps.version.outputs.code }}
+          tag: ${{ env.TAG }}
+          auth-token: ${{ secrets.SENTRY_AUTH_TOKEN }}

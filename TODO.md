@@ -3,6 +3,13 @@
 Running backlog/changelog for Nyetbox. One `## NBC-N:` entry per feature or fix,
 numbered sequentially (never reuse or renumber an id). See `AGENTS.md` for the full convention.
 
+## NBC-527: Use the shared action to register versions with Sentry
+
+- [x] `sentry-release.yaml` (NBC-525) calls `sentry-release` from `pschmitt/ci-workflows`, which the
+      other apps use too. Nyetbox still adds its version code to the name itself
+
+Status: done, 2026-12-29.
+
 ## NBC-526: servers in Settings work without typing https
 
 - [x] Adding or editing a server in Settings takes an address without a scheme as https, like the login screen (NBC-524).
