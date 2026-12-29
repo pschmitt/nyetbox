@@ -3,7 +3,6 @@ package dev.pschmitt.nyetbox.ui.devicedetail
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
-import android.content.Intent
 import android.net.Uri
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.clickable
@@ -67,7 +66,6 @@ import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.core.content.getSystemService
-import androidx.core.net.toUri
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.pschmitt.nyetbox.R
@@ -114,6 +112,7 @@ import dev.pschmitt.nyetbox.ui.common.displayName
 import dev.pschmitt.nyetbox.ui.common.fileViewIntent
 import dev.pschmitt.nyetbox.ui.common.formatNetBoxDateTime
 import dev.pschmitt.nyetbox.ui.common.journalKindPresentation
+import dev.pschmitt.nyetbox.ui.common.openLink
 import dev.pschmitt.nyetbox.ui.common.shareIntent
 import dev.pschmitt.nyetbox.ui.common.toImageViewerItem
 import dev.pschmitt.nyetbox.ui.directory.AppIcons
@@ -451,9 +450,7 @@ fun DeviceDetailScreen(
                                         Icon(Icons.Default.OpenInBrowser, contentDescription = null)
                                     },
                                     onClick = {
-                                        context.startActivity(
-                                            Intent(Intent.ACTION_VIEW, url.toUri())
-                                        )
+                                        context.openLink(url)
                                         actionMenuExpanded = false
                                     },
                                 )
@@ -697,9 +694,7 @@ fun DeviceDetailScreen(
                                             viewModel.downloadAttachment(url, document.filename)
                                         }
                                         ?: document.externalUrl?.let { url ->
-                                            context.startActivity(
-                                                Intent(Intent.ACTION_VIEW, url.toUri())
-                                            )
+                                            context.openLink(url)
                                         }
                                 },
                                 onAddMedia = { uri, defaultKind ->
@@ -991,7 +986,7 @@ fun DeviceDetailScreen(
                             },
                             onRelatedItems = {},
                             onOpenUrl = { url ->
-                                context.startActivity(Intent(Intent.ACTION_VIEW, url.toUri()))
+                                context.openLink(url)
                             },
                             netboxBaseUrl = netboxBaseUrl,
                             onDownloadAttachment = viewModel::downloadAttachment,
@@ -1115,7 +1110,7 @@ fun DeviceDetailScreen(
                             viewModel.downloadAttachment(url, document.filename)
                         }
                             ?: document.externalUrl?.let { url ->
-                                context.startActivity(Intent(Intent.ACTION_VIEW, url.toUri()))
+                                context.openLink(url)
                             }
                     }
             },

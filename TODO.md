@@ -3,6 +3,13 @@
 Running backlog/changelog for Nyetbox. One `## NBC-N:` entry per feature or fix,
 numbered sequentially (never reuse or renumber an id). See `AGENTS.md` for the full convention.
 
+## NBC-523: a link no app can open does not crash Nyetbox
+
+- [x] Links on the login screen, in device and object details, in Settings and in the list of libraries say that no app was found to open them. Reported by Sentry (NYETBOX-2) for the API tokens button on the login screen.
+- [x] That button takes an address without a scheme as https, and is disabled while the field does not hold a web address.
+
+Status: done, 2026-12-29 - unit tests on the build host (`LinkOpenerTest`).
+
 ## NBC-522: notices on the home page stay in sight
 
 - [x] Sync problems, the offline notice and edit conflicts share one place at the top of the home page. As list entries of their own they were inserted above the visible part of the page, and stayed scrolled out of sight when the page was opened again.

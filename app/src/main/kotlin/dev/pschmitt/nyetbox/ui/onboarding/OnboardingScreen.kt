@@ -1,7 +1,6 @@
 package dev.pschmitt.nyetbox.ui.onboarding
 
 import android.content.ClipboardManager
-import android.content.Intent
 import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -53,7 +52,6 @@ import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import androidx.core.content.getSystemService
 import androidx.core.graphics.drawable.toBitmap
-import androidx.core.net.toUri
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.pschmitt.nyetbox.R
@@ -64,7 +62,9 @@ import dev.pschmitt.nyetbox.scanner.NetBoxTarget
 import dev.pschmitt.nyetbox.ui.common.ServerUrlKeyboard
 import dev.pschmitt.nyetbox.ui.common.TokenKeyboard
 import dev.pschmitt.nyetbox.ui.common.TokenNameKeyboard
+import dev.pschmitt.nyetbox.ui.common.apiTokensUrl
 import dev.pschmitt.nyetbox.ui.common.centeredMaxWidth
+import dev.pschmitt.nyetbox.ui.common.openLink
 
 private enum class TokenEntryMode {
     Split,
@@ -260,12 +260,10 @@ fun OnboardingScreen(
                 singleLine = true,
                 keyboardOptions = ServerUrlKeyboard,
                 trailingIcon = {
+                    val tokensUrl = remember(baseUrl) { apiTokensUrl(baseUrl) }
                     IconButton(
-                        onClick = {
-                            val tokensUrl = baseUrl.trim().trimEnd('/') + "/user/api-tokens/"
-                            context.startActivity(Intent(Intent.ACTION_VIEW, tokensUrl.toUri()))
-                        },
-                        enabled = baseUrl.isNotBlank(),
+                        onClick = { tokensUrl?.let(context::openLink) },
+                        enabled = tokensUrl != null,
                     ) {
                         Icon(
                             Icons.AutoMirrored.Filled.OpenInNew,

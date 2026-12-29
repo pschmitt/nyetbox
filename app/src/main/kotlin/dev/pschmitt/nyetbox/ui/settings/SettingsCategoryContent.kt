@@ -1,7 +1,6 @@
 package dev.pschmitt.nyetbox.ui.settings
 
 import android.content.Context
-import android.content.Intent
 import android.widget.Toast
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.clickable
@@ -24,7 +23,6 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import androidx.core.graphics.drawable.toBitmap
-import androidx.core.net.toUri
 import dev.pschmitt.nyetbox.BuildConfig
 import dev.pschmitt.nyetbox.R
 import dev.pschmitt.nyetbox.data.db.NetBoxModelEntity
@@ -39,6 +37,7 @@ import dev.pschmitt.nyetbox.ui.common.SyncStatusCard
 import dev.pschmitt.nyetbox.ui.common.UiText
 import dev.pschmitt.nyetbox.ui.common.asString
 import dev.pschmitt.nyetbox.ui.common.iconForGestureAction
+import dev.pschmitt.nyetbox.ui.common.openLink
 import kotlinx.coroutines.flow.Flow
 
 internal fun formatBytes(bytes: Long): String =
@@ -1392,8 +1391,7 @@ private fun ExternalLinkRow(
     subtitle: String,
 ) {
     SettingsListItem(
-        modifier =
-            Modifier.clickable { context.startActivity(Intent(Intent.ACTION_VIEW, url.toUri())) },
+        modifier = Modifier.clickable { context.openLink(url) },
         leadingContent = { Icon(icon, contentDescription = null) },
         headlineContent = { Text(title) },
         supportingContent = { Text(subtitle) },

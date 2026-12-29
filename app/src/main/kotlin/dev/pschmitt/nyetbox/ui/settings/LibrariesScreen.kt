@@ -13,11 +13,12 @@ import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalUriHandler
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import com.mikepenz.aboutlibraries.ui.compose.android.produceLibraries
 import com.mikepenz.aboutlibraries.ui.compose.m3.LibrariesContainer
 import dev.pschmitt.nyetbox.R
+import dev.pschmitt.nyetbox.ui.common.openLink
 
 /**
  * OSS dependency + license list (NBC-448) - entirely generated at build time by the AboutLibraries
@@ -31,7 +32,7 @@ import dev.pschmitt.nyetbox.R
 @Composable
 fun LibrariesScreen(onBack: () -> Unit) {
     val libraries by produceLibraries(R.raw.aboutlibraries)
-    val uriHandler = LocalUriHandler.current
+    val context = LocalContext.current
 
     Scaffold(
         topBar = {
@@ -54,7 +55,7 @@ fun LibrariesScreen(onBack: () -> Unit) {
             onLibraryClick = { library ->
                 val url = library.website ?: library.scm?.url
                 if (url != null) {
-                    uriHandler.openUri(url)
+                    context.openLink(url)
                     true
                 } else {
                     false

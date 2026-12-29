@@ -2,7 +2,6 @@ package dev.pschmitt.nyetbox.ui.generic
 
 import android.content.ClipData
 import android.content.ClipboardManager
-import android.content.Intent
 import android.net.Uri
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.combinedClickable
@@ -55,7 +54,6 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.unit.dp
 import androidx.core.content.getSystemService
-import androidx.core.net.toUri
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.pschmitt.nyetbox.R
@@ -96,6 +94,7 @@ import dev.pschmitt.nyetbox.ui.common.fileViewIntent
 import dev.pschmitt.nyetbox.ui.common.formatNetBoxDateTime
 import dev.pschmitt.nyetbox.ui.common.journalKindPresentation
 import dev.pschmitt.nyetbox.ui.common.objectTypeLabel
+import dev.pschmitt.nyetbox.ui.common.openLink
 import dev.pschmitt.nyetbox.ui.common.shareIntent
 import dev.pschmitt.nyetbox.ui.common.toImageViewerItem
 import dev.pschmitt.nyetbox.ui.directory.AppIcons
@@ -642,9 +641,7 @@ fun GenericDetailScreen(
                                             )
                                         },
                                         onClick = {
-                                            context.startActivity(
-                                                Intent(Intent.ACTION_VIEW, url.toUri())
-                                            )
+                                            context.openLink(url)
                                             actionMenuExpanded = false
                                         },
                                     )
@@ -952,12 +949,7 @@ fun GenericDetailScreen(
                                                         )
                                                     }
                                                     ?: document.externalUrl?.let { url ->
-                                                        context.startActivity(
-                                                            Intent(
-                                                                Intent.ACTION_VIEW,
-                                                                url.toUri(),
-                                                            )
-                                                        )
+                                                        context.openLink(url)
                                                     }
                                             },
                                             onAddMedia = { uri, defaultKind ->
@@ -987,9 +979,7 @@ fun GenericDetailScreen(
                                     },
                                     viewModel::showRelatedItems,
                                     onOpenUrl = { url ->
-                                        context.startActivity(
-                                            Intent(Intent.ACTION_VIEW, url.toUri())
-                                        )
+                                        context.openLink(url)
                                     },
                                     netboxBaseUrl = netboxBaseUrl,
                                     onDownloadAttachment = viewModel::downloadAttachment,
@@ -1284,7 +1274,7 @@ fun GenericDetailScreen(
                             viewModel.downloadAttachment(url, document.filename)
                         }
                             ?: document.externalUrl?.let { url ->
-                                context.startActivity(Intent(Intent.ACTION_VIEW, url.toUri()))
+                                context.openLink(url)
                             }
                     }
             },
