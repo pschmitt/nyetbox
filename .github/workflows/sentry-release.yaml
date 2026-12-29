@@ -1,0 +1,72 @@
+name: Sentry Release
+
+# Tells Sentry about every tagged version, so that an issue can be resolved in it before the first
+# error report from that version arrives (NBC-525). Run by hand for a tag that was missed.
+
+on:
+  push:
+    tags:
+      - v*
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Version tag to register, e.g. v1.6.1
+        type: string
+        required: true
+
+permissions:
+  contents: read
+
+jobs:
+  register:
+    name: Register version
+    runs-on: ubuntu-26.04
+    timeout-minutes: 5
+    env:
+      TAG: ${{ inputs.tag || github.ref_name }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+        with:
+          ref: refs/tags/${{ env.TAG }}
+
+      - name: Register the version with Sentry
+        env:
+          SENTRY_AUTH_TOKEN: ${{ secrets.SENTRY_AUTH_TOKEN }}
+          SENTRY_URL: https://de.sentry.io
+          SENTRY_ORG: brknlol
+          SENTRY_PROJECT: nyetbox
+          APPLICATION_ID: dev.pschmitt.nyetbox
+        run: |
+          set -euo pipefail
+
+          # The same defaults the tagged build embeds.
+          gradle_default() {
+            grep -A4 "gradleProperty(\"$1\")" app/build.gradle.kts |
+              sed -n 's/.*orElse("\([^"]*\)").*/\1/p' | head -n1
+          }
+          version_name="$(gradle_default versionName)"
+          version_code="$(gradle_default versionCode)"
+
+          if [[ "$version_name" != "${TAG#v}" || ! "$version_code" =~ ^[0-9]+$ ]]
+          then
+            echo "::error::$TAG does not match version '$version_name' ($version_code) in app/build.gradle.kts"
+            exit 1
+          fi
+
+          # The name the Sentry SDK reports: package@versionName+versionCode.
+          release="$APPLICATION_ID@$version_name+$version_code"
+          released="$(TZ=UTC git log -1 --date=format-local:%Y-%m-%dT%H:%M:%SZ --format=%cd)"
+
+          # Registering a version that Sentry already knows updates it. The token goes in through
+          # stdin to keep it out of the process list.
+          jq -n --arg version "$release" --arg project "$SENTRY_PROJECT" --arg released "$released" \
+            '{version: $version, projects: [$project], dateReleased: $released}' > release.json
+          curl --config - --fail-with-body --silent --show-error --retry 3 --output response.json \
+            --header 'Content-Type: application/json' --data @release.json \
+            "$SENTRY_URL/api/0/organizations/$SENTRY_ORG/releases/" \
+            <<< "header = \"Authorization: Bearer $SENTRY_AUTH_TOKEN\"" || {
+            jq -r '.detail // .' response.json || true
+            exit 1
+          }
+          echo "Registered $(jq -r .version response.json)" | tee -a "$GITHUB_STEP_SUMMARY"
